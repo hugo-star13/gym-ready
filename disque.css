@@ -1,0 +1,101 @@
+/* Un seul rouge sur fond blanc, titres et chiffres en Archivo large */
+:root{--f:#c9261b;--c:#c9261b;--cd:#8f150d;--ca:#c9261b;--fond:#fff;--feuille:#fff;--texte:#111;--gris:#575757;--trait:#dcdcdc;--cl:#f3f4f5;--cr:#e3e6e8;--plein:#161616;--trame:#161616;--band:#161616;--repos:#c4c8ce;--pile:#161616;--l:Large,Archivo,Roboto,sans-serif}
+.nuit{--c:#d0342a;--ca:#ff6a5c;--pile:#c4c8cb;--fond:#171717;--feuille:#202020;--texte:#f1f1f1;--gris:#b3b7ba;--trait:#363636;--cl:#242424;--cr:#3a3a3a;--plein:#50565a;--trame:#3a3a3a;--band:#000;--repos:#50565a}
+.gros{font-family:var(--l);font-weight:800;font-size:17px;letter-spacing:-.02em}
+.bande h1,.page h1,.tete h1,.repos h1,.feuille h2{font-family:var(--l);font-weight:900;letter-spacing:-.045em}
+.tete{padding:20px 20px 14px;align-items:baseline;flex-wrap:wrap;gap:2px 12px;background:var(--band);color:#fff}.tete h1{font-size:28px;white-space:nowrap}.tete p{font-size:15px;font-weight:500;color:#c3cad0;white-space:nowrap}
+nav button{position:relative}nav [aria-current]::before{content:"";position:absolute;top:0;left:14px;right:14px;height:4px;background:var(--c)}
+nav [aria-current]{color:var(--ca)}.opt>b{width:100px;font-size:18px}
+/* le même bandeau noir partout : il fait ressortir le bouton rouge du bas */
+.bande,.repos header,.page h1{background:var(--band);color:#fff}.pill{background:#fff;color:#111}.repos header{padding:12px 20px 14px}.repos header p{color:#c3cad0}.repos header p b{color:#fff}
+.page{padding-top:0}.page h1{margin:0 -20px 18px;padding:20px 20px 16px;font-size:28px}
+/* accueil : quatre tuiles, chacune sous le bandeau noir qui deviendra celui de l'aperçu */
+.tuiles{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:12px;padding:12px}
+.tuile{position:relative;display:flex;flex-direction:column;min-height:0;text-align:left;background:var(--fond);color:var(--texte);border:2px solid var(--trame);border-radius:4px;overflow:hidden}.tuile:active{background:var(--cl)}
+.tt{background:var(--band);color:#fff;padding:9px 10px 10px}.tt b{display:block;font-family:var(--l);font-weight:900;font-size:clamp(19px,6vw,28px);letter-spacing:-.045em;line-height:1}.tt b,.tt span{white-space:nowrap}.tt span{display:block;font-size:14px;line-height:1.2;font-weight:500;color:#c3cad0;margin-top:4px}
+.tuile img{flex:1;min-height:0;width:100%;object-fit:contain;padding:8px 6px}.tuile.pro img{padding-top:2px}.tuile i{align-self:flex-start;margin:8px 0 0 8px;font-style:normal;font-size:14px;font-weight:700;padding:4px 9px;background:var(--c);color:#fff;border-radius:4px}
+/* aperçu */
+.scr:not(.sol)>.bande.seance h1{font-size:40px;line-height:1}.lg .ligne{gap:12px;min-height:88px}.lg .ligne img{width:76px;height:76px}
+.tp{height:auto;min-height:50px;padding-block:8px}.tr{padding-block:8px}
+/* série */
+.sol .bande h1{font-size:26px;line-height:1.05}
+.vis{grid-template-columns:158px minmax(0,1fr);gap:10px;min-height:0;padding:10px 20px 10px 10px}.vis .an{width:158px;height:158px}.vis b{font-size:16px;font-weight:750}.vis span{font-size:15px}
+.outil{display:block;width:100%;min-height:44px;margin-top:8px;padding:4px 6px;border:2px solid var(--texte);border-radius:4px;font-weight:700;font-size:15px;line-height:1.15}
+.rangs .rang{min-height:54px}
+.fixe{background:var(--fond);border-top:1px solid var(--trait);box-shadow:0 -6px 18px rgba(0,0,0,.07)}.fixe .pt b{font-size:18px}.pt>span{white-space:nowrap}
+.panneau .compte,.corr .compte{background:var(--cl)}.champ{border:2px solid var(--texte);background:var(--fond);padding:0 12px 0 4px}.champ:focus-within{border:2px solid var(--c)}.champ input,.compte b{font-family:var(--l);font-weight:900;font-size:40px;letter-spacing:-.06em}
+/* pause */
+.repos h1{font-size:23px}
+.cad{--d:min(70vw,33vh,340px);position:relative;width:var(--d);height:var(--d);margin:12px auto 0}.cad svg{display:block;width:100%;height:100%}.cad circle{fill:none;stroke-width:16}.cad .fond{stroke:none;fill:var(--fond)}.piste{stroke:var(--cr)}#arc{stroke:var(--c);transition:stroke-dashoffset .25s linear}
+.cad b{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;align-items:center;justify-content:center;font:900 calc(var(--d)*.27)/1 var(--l);letter-spacing:-.07em;font-variant-numeric:tabular-nums}.cad[data-l="5"] b{font-size:calc(var(--d)*.215)}.cad[data-l="6"] b,.cad[data-l="7"] b{font-size:calc(var(--d)*.17)}
+.cad.fini .fond{fill:var(--c);animation:fond 1s infinite}.cad.fini b{color:#fff;animation:chiffre 1s infinite}
+@keyframes fond{0%,50%{fill:var(--c)}60%,90%{fill:var(--fond)}}@keyframes chiffre{0%,50%{color:#fff}60%,90%{color:var(--ca)}}
+.cadr{display:grid;grid-template-columns:104px 104px;justify-content:center;gap:12px;padding:12px 20px 14px}
+.repos .suite{padding:14px 20px 12px;background:var(--cl)}.repos .suite strong{font-family:var(--l);font-weight:900;font-size:clamp(34px,13vw,54px);line-height:1;letter-spacing:-.065em}.sv .an{width:112px;margin:-26px -6px -8px 0}
+/* séance complète, bilan, historique */
+.bande.haut h1{font-size:27px;max-width:none}.temps .p,.tl span .p{background:var(--gris)}.barre,.tl span i{background:var(--repos)}.tl span .t{background:var(--c)}.tl span .p{background:var(--gris)}
+.graph .n{font:800 15px var(--l);fill:var(--texte);letter-spacing:-.03em}.grand b{font-family:var(--l);font-weight:900;font-size:44px;letter-spacing:-.065em}.aide.sous{margin-top:8px}
+@media(max-width:374px){.sol .bande h1{font-size:24px}.champ input,.compte b{font-size:36px}}
+@media(max-height:680px){.vis{grid-template-columns:132px minmax(0,1fr)}.vis .an{width:132px;height:132px}.vis span{display:none}}
+/* audit : le rouge est réservé à l'action principale, à la séance ou série en cours et aux progrès */
+.compte button,.pm{color:var(--texte)}.rang.ici em{color:var(--gris)}.pc .f{background:var(--plein);border-color:var(--plein)}
+.repos .suite strong{white-space:nowrap}.repos .suite strong.long{font-size:clamp(26px,8.6vw,38px)}
+.feuille>.gris:last-child{position:sticky;bottom:0;flex:none;box-shadow:0 0 0 12px var(--feuille)}
+.nom{position:fixed;z-index:4;pointer-events:none;color:#fff;font-family:var(--l);font-weight:900;letter-spacing:-.045em;line-height:1;white-space:nowrap;transform-origin:0 0}
+/* saisie d'une série : charge et reps sur deux rangées, un gros bouton de chaque côté */
+.saisie{display:grid;gap:8px}.charge{height:72px;border-radius:8px;background:var(--cl);display:flex;align-items:center}.charge .champ{flex:1;min-width:0;height:64px}
+.charge button{width:72px;height:72px;flex:none;font-size:32px;font-weight:600;color:var(--texte)}.saisie .compte button{width:72px}
+@media(max-width:340px){.charge button,.saisie .compte button{width:56px}}
+.aprog{font-size:15px;line-height:1.35;color:var(--gris)}.aprog b{color:var(--texte);font-weight:750}
+/* série validée : une coche dans le bouton, le temps de 0,3 s */
+.gros.valide{display:grid;place-items:center;pointer-events:none}.gros.valide svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;animation:coche .12s cubic-bezier(.2,.8,.2,1) both}
+@keyframes coche{from{opacity:0;transform:scale(.6)}}
+/* − et + : ils réagissent dès l'appui (fond plus foncé, signe à 90 %), retour en 120 ms */
+.compte button,.charge button{border-radius:8px;transition:background-color .12s,font-size .12s;-webkit-tap-highlight-color:transparent}
+.compte button:active,.charge button:active{background:var(--trait);font-size:29px;transition:none}
+
+/* pause : la série faite, centrée entre les boutons et la série suivante, qui reste au-dessus du bouton */
+.repos .cadr{padding:8px 20px 0}
+.repos .faite,.repos .corr{margin-block:auto}
+.repos .corr{padding-block:12px}
+.repos .faite{padding:14px 20px;gap:10px}
+.repos .faite>svg{width:22px;height:22px;flex:none}
+.repos .faite b{font-size:16px;line-height:1.3}.repos .faite .msg{font-size:13.5px;line-height:1.3;margin:2px 0 0}
+.repos .faite .msg svg{width:16px;height:16px}
+.repos .faite .lien{min-height:44px;font-size:15px;margin:0}
+.repos .cadr+.suite{margin-top:auto} /* pas de série faite à montrer (montée en charge) */
+.repos .bas{margin-top:0}
+@media (max-height:700px){.repos .cad{--d:min(62vw,27vh,340px);margin-top:6px}.repos .cadr{padding:6px 20px 0}.repos .faite{padding-block:9px}.repos .suite{padding:10px 20px}}
+@media (max-height:600px){.repos .cad{--d:min(50vw,21vh,340px)}.repos .faite .msg:not(.fort){display:none}}
+/* un prénom long passe à la ligne au lieu de déborder */
+.tete h1.salut,.page h1.salut{white-space:normal;overflow-wrap:anywhere;min-width:0}
+/* pause : un titre long passe à la ligne au lieu de filer sous « Voir tout », et le nom de la série suivante laisse sa place au personnage */
+.repos h1{white-space:normal}:lang(pl) .repos h1{font-size:clamp(17px,4.9vw,23px)}
+.repos .suite h2{margin-right:106px;overflow-wrap:break-word;hyphens:auto}
+/* correction d'une série : Annuler à côté d'Enregistrer, le message de l'objectif se lit hors correction */
+.repos .corr #cm{display:none}.cactions{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px}.cactions .gris{width:auto;padding-inline:18px}.cactions [data-a=corr]{background:var(--texte);color:var(--fond)}
+.repos .bas .avert{margin:0 0 8px;font-size:14px;font-weight:650;line-height:1.3;text-align:center}
+@media(max-height:700px){.repos.avec-avis .cad{--d:min(52vw,21vh,340px)}}
+/* corriger une séance terminée */
+.bl{position:relative;padding-right:92px}.bl .corrh{position:absolute;right:0;top:50%;transform:translateY(-50%);min-height:44px;margin:0;padding:0 0 0 8px;width:auto;font-size:16px}
+.hliste button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:48px;padding:0 12px;border:2px solid transparent;border-bottom:1px solid var(--trait);border-radius:4px;text-align:left}.hliste [aria-pressed=true]{border:2px solid var(--texte)}.hliste b{white-space:nowrap}.hliste+.saisie{margin-top:12px}
+.feuille>.hbas:last-child{position:sticky;bottom:0;flex:none;display:grid;gap:10px;padding-top:8px;background:var(--feuille);box-shadow:0 20px 0 var(--feuille)}
+@media (max-height:700px){.hliste{flex:none;max-height:150px;overflow:auto}.hliste button{min-height:44px}.feuille>.hbas:last-child{grid-template-columns:auto 1fr}.hbas .gris{order:-1;width:auto;padding:0 14px}#hsaisie{flex:none}}
+@media (max-height:600px){.hliste{max-height:100px}.feuille>h2+p:has(+#hsaisie){display:none}}
+/* durée, distance, calories, élastique, hauteur */
+.charge.val .champ input{width:0}.crans{height:80px}.crans b{font-size:30px;white-space:nowrap}.niv{display:inline-flex;gap:3px;vertical-align:middle;margin-right:6px}.niv i{width:14px;height:8px;border-radius:2px;background:var(--trait)}.niv i.on{background:var(--c)}
+.allure{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;padding:0 4px;border-bottom:1px solid var(--trait)}.allure span{color:var(--gris);font-weight:700}.allure b{font-size:22px;font-variant-numeric:tabular-nums}
+.saisie .noter{justify-self:center;min-height:44px}
+@media(max-width:374px){.crans b{font-size:24px}.niv i{width:9px}}
+.repos .suite .sv strong{min-width:0}.repos .suite strong.long.tres{font-size:clamp(22px,7vw,30px)}
+.repos .suite strong small{display:block;margin-top:4px;font-family:inherit;font-size:19px;line-height:1.2;letter-spacing:0}
+.opt>b input{width:100%;height:44px;border:2px solid var(--texte);border-radius:8px;background:var(--fond);text-align:center;font:inherit;font-weight:750;font-size:18px;padding:0}.opt>b input:focus{outline:0;border-color:var(--c)}.sr+.faute{margin:6px 0 0}
+/* recherche avec le clavier ouvert (classe posée par editeur.js) */
+.tape .bande{padding-top:4px;padding-bottom:6px}.tape .bande h1,.tape .ed h1{font-size:18px!important;margin:0}.tape .bande p,.tape .bande .hl,.tape .cherche label+label{display:none}.tape .cherche{padding-top:8px;padding-bottom:8px}
+.tape .bas.colle{bottom:var(--clavier,0px);padding-top:6px;padding-bottom:6px}.tape .bas.colle .lien,.tape .bas.colle .aide{display:none}.tape .bas.colle:not(:has(.gros)){display:none}
+.grand b small{display:block;font-size:19px;line-height:1.2;letter-spacing:0;font-family:var(--l)}
+.grand strong{white-space:nowrap}@media(max-width:340px){.grand b{font-size:38px}}
+/* poignée de déplacement (glisser.js) */
+.poignee{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:grab;color:var(--gris)}.li.glisse{background:var(--fond);box-shadow:0 6px 18px #0004;border-radius:4px}.li.glisse .poignee{cursor:grabbing;color:var(--texte)}
+.copie{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;border-bottom:1px solid var(--trait);font-weight:650}.copie .lien{flex:none;min-width:64px;min-height:44px}
+.cad.proche b{color:var(--ca)}.suite .pt .neuf{color:var(--ca)}

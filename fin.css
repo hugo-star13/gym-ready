@@ -1,0 +1,23 @@
+/* Encart de fin de séance (fin.js). Couleurs : --feuille, --texte, --gris, --trait, police des chiffres : --l */
+.encart-fin{position:fixed;inset:0;margin:auto;width:calc(100% - 32px);max-width:400px;height:fit-content;max-height:calc(100% - 32px);padding:0;border:0;border-radius:12px;background:var(--feuille);color:var(--texte);overflow:visible;animation:ef-entre .3s cubic-bezier(.2,.8,.2,1)}
+.encart-fin::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgba(0,0,0,.6);animation:ef-voile .2s}
+.ef{padding:24px 20px 20px;display:flex;flex-direction:column}
+.ef h2{position:relative;font:900 26px/1.1 var(--l);letter-spacing:-.045em;margin:0;outline:0}
+.ef-lu{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+/* la barre garde des pixels entiers ; l'onde de choc et les étincelles débordent sous les textes et hors de l'encart : ne pas couper */
+.ef-barre{--g:2;position:relative;align-self:center;width:calc(131px*var(--g));height:calc(84px*var(--g));margin:26px 0 24px}
+.ef-barre canvas{position:absolute;left:calc(-39px*var(--g));top:calc(-44px*var(--g));width:calc(208px*var(--g));height:calc(148px*var(--g));max-width:none;pointer-events:none;image-rendering:pixelated}
+.ef-textes,.ef .gros{position:relative}.ef p{margin:0}
+.ef-sem,.ef-streak{display:flex;align-items:baseline;gap:8px;padding:10px 0;border-top:1px solid var(--trait)}
+.ef-sem span,.ef-streak span{margin-right:auto;font-weight:650}
+.ef-sem b{font:900 22px/1.2 var(--l);letter-spacing:-.045em}
+.ef-streak strong{font:900 44px/1 var(--l);letter-spacing:-.06em}.ef-streak b{font-size:16px;font-weight:700}
+.ef .ef-suite{color:var(--gris);line-height:1.4;padding:10px 0 18px;border-top:1px solid var(--trait)}
+.gagne .ef-streak strong{animation:ef-gagne .4s cubic-bezier(.2,.8,.2,1)}.fait:not(.gagne) .ef-sem b{animation:ef-gagne .3s cubic-bezier(.2,.8,.2,1)}
+@keyframes ef-entre{from{opacity:0;transform:translateY(24px)}}@keyframes ef-voile{from{opacity:0}}@keyframes ef-gagne{from{transform:scale(1.35)}}
+/* très gros texte ou écran très bas : l'encart défile */
+@media(max-height:480px){.encart-fin{overflow:hidden auto}}
+@media(max-height:600px){.ef{padding-block:16px}.ef-barre{margin:8px 0 4px}}
+@media(max-width:309px){.ef-barre{--g:1}}
+@media(prefers-reduced-motion:reduce){.encart-fin,.encart-fin::backdrop,.encart-fin *{animation:none!important}}
+@media(max-width:340px){.ef h2{font-size:22px}.ef-streak span{white-space:nowrap}.ef-streak b{font-size:14px;white-space:nowrap}}

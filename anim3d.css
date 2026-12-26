@@ -1,0 +1,5 @@
+/* 3D en direct : même taille et mêmes pixels que l'image, posée dans la marge intérieure */
+.an>.d3{display:block;width:100%;aspect-ratio:1;image-rendering:pixelated}.an.en3d:not(.voile *){background-image:none!important}
+.vis .an{touch-action:pan-y}.grand3{touch-action:none}
+/* sans image à montrer dessous : le symbole jusqu'à ce que la 3D soit là */
+.an.vide:not(.en3d) .d3,.an.vide.en3d:not(.voile *) img{display:none}

@@ -1,0 +1,5 @@
+/* aide : le doigt qui montre que le personnage se tourne, aux pixels du personnage */
+.an.en3d{position:relative}
+.doigt3d{position:absolute;left:44.5%;top:69%;pointer-events:none;image-rendering:pixelated;opacity:0;transition:opacity .2s;z-index:1}
+.doigt3d+.fleche{left:41.5%;top:61%}.doigt3d:has(+.fleche),.fleche{opacity:1}
+.aide3d-dit{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

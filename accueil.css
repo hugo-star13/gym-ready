@@ -1,0 +1,21 @@
+/* accueil */
+nav{grid-template-columns:repeat(4,minmax(0,1fr))}
+.reg1{display:grid;grid-template-columns:minmax(0,1fr) 172px;align-items:center;gap:8px;padding:4px 8px 4px 20px;background:var(--cl);flex:1 1 auto;min-height:172px}
+.acc h2,.acc small{display:block;font-size:15px;font-weight:600;line-height:1.3;color:var(--gris)}
+.reg1 strong{display:block;font:900 64px/.95 var(--l);letter-spacing:-.06em;margin:6px 0 8px}.reg1 b{display:block;font-size:17px;font-weight:750}
+.reg1 .cadre{height:168px;display:grid;place-items:center;min-width:0}.perso-s,.sema img,.pro1 img{image-rendering:pixelated;display:block}
+.sema{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 24px 6px 20px;border-bottom:1px solid var(--trait)}.sema strong{display:block;font:900 26px/1.2 var(--l);letter-spacing:-.045em}
+.pro1{padding:12px 20px 4px}.pro1 .h{display:grid;width:100%;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;text-align:left;margin-bottom:10px}.pro1 .h strong{display:block;font:900 28px/1.1 var(--l);letter-spacing:-.045em;margin:4px 0 6px;overflow-wrap:anywhere}
+.pro1 img{width:var(--w,88px);height:var(--w,88px);margin:calc((88px - var(--w,88px))/2)}.rien1{margin:4px 0 14px;font-weight:550}
+.autre{display:block;width:100%;min-height:48px;font-size:16px;font-weight:650;text-align:center;text-decoration:underline;text-underline-offset:3px;color:var(--texte)}
+@media(min-height:760px){.reg1{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:12px 20px 8px}.reg1>div:first-child{display:grid;grid-template-columns:auto 1fr;column-gap:14px}.reg1 h2{grid-column:1/-1}.reg1 strong{grid-row:2/4;margin:6px 0 0}.reg1 b{align-self:end}.reg1 .cadre{flex:1;height:auto;min-height:180px}}
+@media(max-height:759px){.sema{padding-block:2px}.pro1{padding-top:8px}.pro1 .h{margin-bottom:8px}}
+.reg1 .cadre{position:relative}.perso-s{position:absolute;inset:0;margin:auto}.pro1 .h>img{position:relative;top:-6px}
+/* petit écran, ou avis d'installation affiché : le personnage se réduit pour laisser « Commencer » visible */
+@media(max-height:600px){.reg1{min-height:0;grid-template-columns:minmax(0,1fr) 124px;padding-block:6px}.reg1 .cadre{height:124px}.reg1 strong{font-size:44px;margin:2px 0 4px}.reg1 b{font-size:16px}.sema strong,.pro1 .h strong{font-size:24px}}
+@media(max-height:759px){.poser+.reg1{min-height:0;grid-template-columns:minmax(0,1fr) 124px;padding-block:6px}.poser+.reg1 .cadre{height:124px}.poser+.reg1 strong{font-size:44px;margin:2px 0 4px}.acc .poser{padding-block:6px;font-size:15px;line-height:1.3}}
+/* téléphone couché : les tuiles gardent une hauteur lisible, la page défile */
+@media(orientation:landscape) and (max-height:500px){.plein{height:auto}.tuiles{grid-template-rows:none;grid-auto-rows:190px;flex:none}}
+.rap{flex-wrap:wrap;gap:0 24px}.rap p{flex:1 0 100%}.rap b{display:block}.rap button{min-height:44px}.rap button+button{color:var(--ca)}
+/* avis affiché sur un grand écran : le personnage laisse la place, rien ne passe sous la barre du bas */
+@media(min-height:760px){.poser+.reg1{min-height:0;padding-block:6px}.poser+.reg1 .cadre{min-height:96px}}
