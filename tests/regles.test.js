@@ -48,9 +48,9 @@ Object.assign(global, { propre: P.propre, JOURS: P.JOURS, LIM: P.LIM, neufId: P.
 const ex = (nom, plus) => Object.assign({ nom, texte_origine: '', unite: 'reps', series: [{ min: 8, max: 12 }, { min: 8, max: 12 }], pause: 90, charge: 'meme', echauffement: false, degressive: false, superset: null, note: '' }, plus);
 const progI = (exercices, plus) => Object.assign({ format: I.FORMAT, version: 1, nom: 'Test', seances: [{ nom: 'Haut', jour: 'lundi', exercices }], remarques: [] }, plus);
 test('texte pour l’outil d’IA : exemple reconnu, taille raisonnable, exemple importable', () => {
-  const t = I.texteClaude(); ok.ok(t.length < 14000, t.length); const o = I.lireReponse(t.slice(t.indexOf('Forme exacte'), t.indexOf('Règles :'))), r = I.analyser(o); ok.ok(r.seances[0].ex[0].id); ok.deepEqual(r.averts, []); ok.equal(I.aChoisir(r), 0);
+  const t = I.texteClaude(); ok.ok(t.length < 30000, t.length); /* tous les noms d'exercices y sont, condensés */ const o = I.lireReponse(t.slice(t.indexOf('Forme exacte'), t.indexOf('Règles :'))), r = I.analyser(o); ok.ok(r.seances[0].ex[0].id); ok.deepEqual(r.averts, []); ok.equal(I.aChoisir(r), 0);
 });
-test('chaque nom donné à l’outil d’IA revient au bon exercice', () => { const l = I.texteClaude().split('Exercices connus de l\'application :\n')[1].split('\n'); ok.ok(l.length > 300); for (const n of l) ok.equal(EX[I.reconnaitre(n).id].n, n); });
+test('chaque nom donné à l’outil d’IA revient au bon exercice', () => { const l = I.texteClaude().split('Exercices connus de l\'application :\n')[1].split('\n').flatMap((l) => { const m = l.match(/^(.*) \{(.*)\}$/); return m ? m[2].split(';').map((s) => m[1] + ' ' + s) : [l]; }); ok.equal(new Set(l).size, Object.values(EX).filter((e) => !e.perso && !e.retire).length); ok.ok(l.length > 1000, l.length); for (const n of l) ok.equal(EX[I.reconnaitre(n).id].n, n); });
 test('réponse lisible avec du texte autour, un bloc de code ou des guillemets courbes', () => {
   const j = JSON.stringify(progI([ex('Dips')])); for (const t of [j, 'Voici :\n```json\n' + j + '\n```\nBonne séance {ok}', 'Voici ' + j + ' fin', j.replace(/"/g, '”'), j.replace(/\}/g, ',\n}').replace(/\]/g, ', ]')]) ok.equal(I.lireReponse(t).nom, 'Test');
   for (const t of ['', 'bonjour', '{', '[1]', 'null', j.slice(0, -9), '{}'.padEnd(300002, ' ')]) ok.equal(I.lireReponse(t), null);

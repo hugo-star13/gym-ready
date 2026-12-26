@@ -619,7 +619,12 @@ t: {
 "Nouvel exercice":"Nowe ćwiczenie",
 "Change l’ordre des exercices et des séances en glissant la poignée.":"Zmieniaj kolejność ćwiczeń i treningów, przeciągając uchwyt.",
 "Un lien copie les séries, les reps et la pause sur tous les exercices d’une séance.":"Jednym dotknięciem skopiujesz serie, powtórzenia i przerwę do wszystkich ćwiczeń treningu.",
-"Pendant la pause : « Nouvel exercice » quand tu changes, et le chrono rouge sur les 3 dernières secondes.":"Podczas przerwy: „Nowe ćwiczenie”, gdy je zmieniasz, i ostatnie 3 sekundy na czerwono."},
+"Pendant la pause : « Nouvel exercice » quand tu changes, et le chrono rouge sur les 3 dernières secondes.":"Podczas przerwy: „Nowe ćwiczenie”, gdy je zmieniasz, i ostatnie 3 sekundy na czerwono.",
+"et {0} autres":"i jeszcze {0}",
+"À l’accueil, les exercices de ta prochaine séance défilent : tu peux aussi les faire glisser du doigt, dans les deux sens.":"Na ekranie Start ćwiczenia następnego treningu przewijają się same: możesz też przesuwać je palcem w obie strony.",
+"L’écran Séances écrit tous les exercices de chaque séance.":"Ekran Treningi pokazuje wszystkie ćwiczenia każdego treningu.",
+"S’il n’y a qu’une séance, sa grande tuile fait défiler tous les exercices.":"Jeśli jest tylko jeden trening, jego duży kafel przewija wszystkie ćwiczenia.",
+"Le texte à copier pour l’IA liste tous les exercices de l’app et dit comment noter les charges.":"Tekst do skopiowania dla AI zawiera wszystkie ćwiczenia z aplikacji i mówi, jak zapisywać ciężary."},
 p: {
 "série":["seria","serie","serii"],
 "exercice":["ćwiczenie","ćwiczenia","ćwiczeń"],
@@ -3926,6 +3931,7 @@ Dokładna postać:
 }
 
 Zasady:
+- Lista nazw na końcu jest skrócona: „Przysiad {bułgarski;przedni}” oznacza dwa ćwiczenia, „Przysiad bułgarski” i „Przysiad przedni”. Zawsze wpisuj jedną pełną nazwę, bez nawiasów i średników.
 - "nom" ćwiczenia: przepisz dokładnie nazwę z poniższej listy, jeśli to to samo ćwiczenie z tym samym sprzętem. W przeciwnym razie wpisz jego zwykłą polską nazwę razem ze sprzętem. Nigdy nie wybieraj ćwiczenia, które jest tylko podobne.
 - "texte_origine": to, co jest napisane w moim planie, najwyżej 80 znaków.
 - "materiel" (sprzęt): "barre" (sztanga), "halteres" (hantle), "machine" (maszyna ze stosem lub wyciąg), "disques" (maszyna na talerze), "poids_du_corps" (masa ciała) albo "assistance" (maszyna wspomagająca). Najbliższa wartość.
@@ -3946,6 +3952,7 @@ Zasady:
 - "degressive": true, jeśli ostatnia seria to drop set.
 - "superset": null albo { "nom": "...", "texte_origine": "...", "materiel": "...", "muscle": "..." } dla drugiego ćwiczenia wykonywanego bez przerwy. Ma te same serie i powtórzenia i nie pojawia się drugi raz w "exercices". Od trzech ćwiczeń z rzędu albo gdy powtórzenia się różnią, wpisz je osobno i zaznacz to w "remarques".
 - "note": najwyżej 60 znaków. Wpisz tu tempo, RPE lub zaplanowany ciężar, jeśli są podane.
+- Ciężary: aplikacja nie importuje żadnej liczby jako ciężaru. Jeśli mój plan go przewiduje, wpisz go w "note" i zaznacz, czego dotyczy. Maszyna na talerze: talerze tylko z jednej strony („40 kg na stronę”); jeśli mój plan mówi, że to suma talerzy, podziel ją na pół. Hantle lub kettlebelle: ciężar jednej sztuki. Sztanga: całość, razem z gryfem. Jeśli mój plan tego nie precyzuje, przepisz liczbę bez zmian.
 - "jour": dzień tygodnia małymi literami albo null.
 - Najwyżej ${LIM.seances} treningów i ${LIM.places} ćwiczeń na trening. Nazwa planu: najwyżej 30 znaków. Nazwa treningu: najwyżej 18. Jeśli plan zmienia się co tydzień, przygotuj pierwszy tydzień i zaznacz to w "remarques".
 - "remarques": krótkie zdania o tym, czego nie udało się odczytać, co odgadnięto lub przekształcono. Jeśli nic takiego nie ma, zostaw pustą listę.

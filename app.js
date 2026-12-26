@@ -1,6 +1,6 @@
 'use strict';
 /* Même app que la version Android ; ce qui dépend du téléphone est dans iphone.js, les programmes dans programmes.js et editeur.js. */
-const VERSION = '0.1.8', CLE = 'gym-ready';
+const VERSION = '0.1.9', CLE = 'gym-ready';
 /* enregistrement illisible : l'app repart de zéro, mais le texte d'origine est mis de côté et proposé à la personne */
 let abime = '';
 function charger() { let t = null; try { t = localStorage.getItem(CLE); } catch (e) {} try { return JSON.parse(t) || {}; } catch (e) { abime = t; try { localStorage.setItem(CLE + '-abime', t); } catch (x) {} return {}; } }
@@ -71,11 +71,17 @@ function bouger(c) {
 const animer = () => { AN = [...document.querySelectorAll('.an[data-x]')]; PS = [...document.querySelectorAll('.perso-s')]; if (calme) PS.forEach(bouger); caler(); defiler(); };
 /* images en pixels de 110 × 110 : agrandies d'un nombre entier de points de l'écran, sinon les pixels sont inégaux. La marge intérieure absorbe le reste */
 const COTE = 110, entierPx = (n, arr = (x) => Math.floor(x + .01)) => Math.max(1, arr(n * devicePixelRatio / COTE)) * COTE / devicePixelRatio;
+/* écran trop court pour la liste : seul le nom montré reste, pour que « Commencer » reste visible */
+function tenir() {
+  const o = document.querySelector('#app .pro1 .df-l'), b = o && document.querySelector('#app .pro1 .gros'), n = b && document.querySelector('#app .acc nav'); if (!n) return;
+  o.classList.remove('serre'); if (b.getBoundingClientRect().bottom + scrollY > innerHeight - n.offsetHeight) o.classList.add('serre');
+}
 function caler() {
+  tenir();
   document.documentElement.style.setProperty('--v', entierPx(76) + 'px'); /* vignettes des listes */ document.documentElement.style.setProperty('--w', entierPx(88, Math.round) + 'px');
   for (const i of document.querySelectorAll('.sema img')) { if (i.complete && i.naturalWidth) i.style.width = i.naturalWidth * Math.max(1, Math.round(devicePixelRatio)) / devicePixelRatio + 'px'; else i.onload = caler; }
   for (const c of PS) c.style.width = c.style.height = entierPx(Math.min(c.parentNode.clientWidth, c.parentNode.clientHeight, 330)) + 'px';
-  const l = [...document.querySelectorAll('.an[data-x],.tuile img,.perso img,.rienh img')]; l.forEach((e) => { e.style.padding = ''; });
+  const l = [...document.querySelectorAll('.an[data-x],.tuile:not(.ecrite) img,.perso img,.rienh img')]; l.forEach((e) => { e.style.padding = ''; });
   l.map((e) => { const s = getComputedStyle(e), n = (c) => parseFloat(s['padding' + c]), w = e.clientWidth - n('Left') - n('Right'), h = e.clientHeight - n('Top') - n('Bottom'), c = entierPx(Math.min(w, h)), x = (w - c) / 2, y = (h - c) / 2; return x >= 0 && y >= 0 ? `${n('Top') + y}px ${n('Right') + x}px ${n('Bottom') + y}px ${n('Left') + x}px` : ''; }).forEach((p, i) => { l[i].style.padding = p; });
 }
 window.addEventListener('resize', caler);
@@ -397,6 +403,8 @@ function prochaineSeance() {
   return { s, q };
 }
 const choisie = (k) => k.alt.includes(S.alts[k.k]) ? S.alts[k.k] : k.alt[0];
+/* les exercices d'une séance dans l'ordre, variante choisie, superset = deux à la suite ; pendant la séance, ceux qu'on y fait */
+const exosDe = (z) => { const w = W(), ici = w && w.sid === z.id; return (ici ? w.def : z).slots.flatMap((k, i) => [ici ? w.slots[i].alt : choisie(k), k.ss]).filter(Boolean); };
 const derniereFois = (sid) => { for (let i = S.hist.length - 1; i >= 0; i--) if (S.hist[i].sid === sid) return S.hist[i]; };
 /* séances par semaine : celles prévues le jour où la séance a été faite, sinon celles du programme aujourd'hui. Modifier un programme ne change donc pas les semaines passées */
 const prevuesDe = (sid, h) => { if (h && h.pv) return h.pv; const p = progs().find((q) => q.seances.some((z) => z.id === sid)); return p ? compiler(p).length || null : null; };
@@ -409,7 +417,9 @@ function pAccueil() {
   const restaurer = !w && !S.hist.length && !S.progs.length && (Pont.installee() || !Pont.iOS) ? `<button class="autre" data-a="importer">${L`Restaurer une sauvegarde`}</button>` : '';
   if (w || SEANCES.length) {
     const { s, q } = w ? { s: w.def } : prochaineSeance(), n = w ? w.slots.reduce((t, sl) => t + sl.data.reduce((u, d) => u + d.filter((x) => x.done).length, 0), 0) : 0;
-    suite = `<section class="pro1"><button class="h" data-a="${w ? 'reprendre' : 'voir'}" data-v="${s.id}"><span><small>${w ? L`Séance en cours` : L`Prochaine séance` + q}</small><strong>${s.n}</strong><small>${w ? plur(n, 'série faite', 'séries faites') : plur(s.slots.length, 'exercice')}</small></span>${vignette(w ? w.slots[0].alt : choisie(s.slots[0]))}</button>
+    /* la liste écrite tient six lignes (accueil.css cache la suite) ; l'image défile à travers tous les exercices qui en ont une */
+    const ids = exosDe(s), long = ids.length > 6, images = ids.map((id, rang) => ({ img: img(id), rang })).filter((x) => x.img !== SANS);
+    suite = `<section class="pro1"><div class="df-enc"><button class="h" data-a="${w ? 'reprendre' : 'voir'}" data-v="${s.id}"><span><small>${w ? L`Séance en cours` : L`Prochaine séance` + q}</small><strong>${s.n}</strong>${w ? `<small>${plur(n, 'série faite', 'séries faites')}</small>` : ''}<ol class="df-l${long ? ' long' : ''}">${ids.map((id) => `<li>${EX[id].n}</li>`).join('')}${long ? `<li class="plus">${L`et ${ids.length - 5} autres`}</li>` : ''}</ol></span>${images.length ? Defile.html(images) : `<img src="${SANS}" alt="">`}</button></div>
     <button class="gros" data-a="${w ? 'reprendre' : 'demarrer'}" data-v="${s.id}">${w ? L`Reprendre` : L`Commencer`}</button><button class="autre" data-a="nav" data-v="home">${w ? L`Voir les séances` : L`Choisir une autre séance`}</button></section>`;
   } else if (S.progs.length) suite = `<section class="pro1"><p class="rien1">${L`Ton programme n’a pas encore d’exercice.`}</p><button class="gros" data-a="progs">${L`Voir les programmes`}</button></section>`;
   else suite = `<section class="pro1"><p class="rien1">${L`Aucun programme pour l’instant. Importe le tien ou crée-le.`}</p><button class="gros" data-a="importprog">${L`Importer avec un outil d’IA`}</button><button class="autre" data-a="creerprog">${L`Créer un programme`}</button>${restaurer}</section>`;
@@ -426,7 +436,8 @@ function pHome() {
   if (!SEANCES.length) return `<div class="scr">${suite}<div class="page"><h1>${L`Mes séances`}</h1><div class="rienh"><img src="${img('squat')}" alt=""><b>${L`Aucune séance pour l’instant`}</b><p>${S.progs.length ? L`Ton programme n’a pas encore d’exercice.` : L`Aucun programme pour l’instant. Importe le tien ou crée-le.`}</p></div><button class="gros" data-a="progs">${S.progs.length ? L`Voir les programmes` : L`Ajouter un programme`}</button></div>${nav('home')}</div>`;
   const { s, q } = prochaineSeance(), e = streak(), w = W(), auj = new Date().setHours(0, 0, 0, 0);
   const quand = (z) => { const h = derniereFois(z.id); return !h ? L`Jamais faite` : h.t >= auj ? L`Faite aujourd’hui` : h.t >= auj - 864e5 ? L`Faite hier` : L`Faite le ${jourC(h.t)}`; };
-  const tuile = (z) => { const enc = w && w.sid === z.id, pro = !w && z === s; return `<button class="tuile${enc || pro ? ' pro' : ''}" data-a="voir" data-v="${z.id}"><div class="tt"><b>${z.n}</b><span>${enc ? L`Reprendre` : pro && q ? maj(q.slice(2)) : quand(z)}</span></div>${enc || pro ? `<i>${enc ? L`En cours` : L`Prochaine`}</i>` : ''}<img src="${img(choisie(z.slots[0]))}" alt=""></button>`; };
+  const tuile = (z) => { const enc = w && w.sid === z.id, pro = !w && z === s; const ids = exosDe(z), images = ids.map((id, rang) => ({ img: img(id), rang })).filter((x) => x.img !== SANS), seule = SEANCES.length === 1 && images.length > 0; /* une seule séance : grande tuile, les exercices y défilent */
+    return `<button class="tuile ecrite${seule ? ' seule df-enc' : ''}${enc || pro ? ' pro' : ''}" data-a="voir" data-v="${z.id}"><div class="tt"><b>${z.n}</b><span>${enc ? L`Reprendre` : pro && q ? maj(q.slice(2)) : quand(z)}</span></div>${enc || pro ? `<i>${enc ? L`En cours` : L`Prochaine`}</i>` : ''}${seule ? `<div class="df-g">${Defile.html(images, { taille: 'max' })}</div>` : `<img src="${img(ids[0])}" alt="">`}<ol class="noms${seule ? ' df-l' : ''}">${ids.map((id) => `<li>${EX[id].n}</li>`).join('')}</ol></button>`; };
   return `<div class="scr${SEANCES.length < 5 ? ' plein' : ''}"><header class="tete"><h1>${L`Mes séances`}</h1><p>${jourC(Date.now())}</p><p>${L`${Math.min(e.faites, e.prevues)} sur ${e.prevues} cette semaine`}</p></header>
   ${suite}<button class="prog" data-a="progs"><b>${PROGRAMME.n}</b><span>${L`Programmes`}</span></button><div class="tuiles nb${SEANCES.length}">${SEANCES.map(tuile).join('')}</div>${nav('home')}</div>`;
 }
@@ -612,7 +623,7 @@ function dessiner(...haut0) {
   const bouger = avant && avant.k !== ici.k && haut !== false && !calme ? passage(avant, ici) : null;
   $('#app').innerHTML = p(); animer(); viser(avant && avant.k !== ici.k, choix); if (haut !== false) window.scrollTo(0, 0);
   Aide3D.proposer(premiereSerie() ? $('.vis .an') : null, W() && W().t, L`Astuce : fais glisser un doigt sur le personnage pour le voir sous un autre angle.`, calme);
-  teinter();
+  Defile.poser(); teinter();
   battre(); if (bouger) bouger();
   if (finBlocs) finBlocs(); if (bouger && ici.neuf) finBlocs = blocs();
 }
@@ -794,6 +805,7 @@ if (W()) { if (W().rest && !W().rest.deb) W().rest.deb = W().rest.end - W().rest
 /* app rechargée pendant un import : retour au même endroit */
 if (S.imp.p && toutS(S.imp.p).every((c) => !c.id || EX[c.id])) IMP = S.imp.p; else delete S.imp.p;
 if (!W() && Date.now() - S.ou < 36e5) V = { p: IMP ? 'apercu' : 'import' };
+Defile.regler({ bloque: () => !!M || !!document.querySelector('.fantome') });
 noterProg(); dessiner(); annoncer(); oubliee();
 if (abime) ouvrir({ t: L`Données illisibles`, p: L`L’app n’a pas pu relire tes données et repart de zéro. Enregistre la copie d’origine avant de continuer.`, ok: L`Enregistrer la copie`, no: L`Fermer`, fn: () => Pont.exporter('gym-ready-copie.txt', abime) });
 alarme(); veiller(); setTimeout(() => Pont.horsLigne(S.reg.sexe), 3000); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});

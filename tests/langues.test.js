@@ -1,6 +1,6 @@
 /* node --test : traductions complètes, noms uniques, import dans chaque langue. Aucune dépendance. */
 const test = require('node:test'), ok = require('node:assert/strict'), fs = require('fs'), path = require('path'), vm = require('vm'), R = path.join(__dirname, '..');
-const lire = (f) => fs.readFileSync(path.join(R, f), 'utf8'), LISTE = [...lire('index.html').matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]).filter((f) => !/^(passages|iphone|editeur|app|perso3d|anim3d)\.js$/.test(f));
+const lire = (f) => fs.readFileSync(path.join(R, f), 'utf8'), LISTE = [...lire('index.html').matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]).filter((f) => !/^(passages|iphone|editeur|app|perso3d|anim3d|defile)\.js$/.test(f));
 /* la page sans ses écrans, dans la langue choisie */
 function page(langue, langues = ['de-DE']) {
   const c = vm.createContext({ localStorage: { getItem: () => JSON.stringify(langue ? { reg: { langue } } : {}) }, navigator: { languages: langues }, module: undefined, console });
@@ -23,8 +23,9 @@ for (const [k, p] of Object.entries(AUTRES)) {
     ok.equal(json(p, 'Object.keys(MUSCLES_TOUS).map((l) => Object.keys(MUSCLES_TOUS[l]).sort().join())').filter((x, i, l) => l.indexOf(x) === i).length, 1);
   });
   test(k + ' : texte pour l’outil d’IA', () => {
-    const t = p('texteClaude()'); ok.ok(t.length < 16000, t.length); ok.ok(!/undefined|\$\{/.test(t)); const i = t.indexOf('{\n  "format"'), o = t.slice(i, t.indexOf('\n}\n', i) + 2), r = json(p, `analyser(lireReponse(${JSON.stringify(o)}))`); ok.equal(r.seances[0].ex[0].id, 'couche_h'); ok.equal(r.seances[0].ex[0].mu, 'pec'); ok.equal(r.seances[0].j, 1); ok.deepEqual(r.averts, []); ok.deepEqual(r.seances[0].ex[0].av, []);
-    const noms = t.split('\n').slice(-300); for (const n of noms) ok.equal(p(`EX[reconnaitre(${JSON.stringify(n)}).id].n`), n);
+    const t = p('texteClaude()'); /* la liste porte tous les exercices de l'app, condensés : sans elle, l'outil d'IA invente des noms et l'app doit demander lequel */
+    ok.ok(t.length < 30000, t.length); ok.ok(!/undefined|\$\{/.test(t)); const i = t.indexOf('{\n  "format"'), o = t.slice(i, t.indexOf('\n}\n', i) + 2), r = json(p, `analyser(lireReponse(${JSON.stringify(o)}))`); ok.equal(r.seances[0].ex[0].id, 'couche_h'); ok.equal(r.seances[0].ex[0].mu, 'pec'); ok.equal(r.seances[0].j, 1); ok.deepEqual(r.averts, []); ok.deepEqual(r.seances[0].ex[0].av, []);
+    const noms = t.slice(t.lastIndexOf('\n\n') + 2).split('\n').slice(1).flatMap((l) => { const m = l.match(/^(.*) \{(.*)\}$/); return m ? m[2].split(';').map((s) => m[1] + ' ' + s) : [l]; }); ok.ok(noms.length > 1000, noms.length); for (const n of noms) ok.equal(p(`(EX[reconnaitre(${JSON.stringify(n)}).id] || {}).n`), n);
   });
   test(k + ' : un programme préparé en français se lit aussi', () => {
     const e = (nom, muscle) => ({ nom, muscle, materiel: 'halteres', unite: 'secondes', series: [{ min: 30, max: 40 }], pause: 60, charge: 'meme' }), r = json(p, `analyser(${JSON.stringify({ format: 'programme-muscu', version: 1, nom: 'x', seances: [{ nom: 'a', jour: 'mercredi', exercices: [e('Planche avant-bras', 'Épaules, avant')] }] })})`);

@@ -619,7 +619,12 @@ t: {
 "Nouvel exercice":"New exercise",
 "Change l’ordre des exercices et des séances en glissant la poignée.":"Change the order of exercises and workouts by dragging the handle.",
 "Un lien copie les séries, les reps et la pause sur tous les exercices d’une séance.":"One link copies sets, reps and rest to every exercise of a workout.",
-"Pendant la pause : « Nouvel exercice » quand tu changes, et le chrono rouge sur les 3 dernières secondes.":"During rest: “New exercise” when you switch, and a red timer for the last 3 seconds."},
+"Pendant la pause : « Nouvel exercice » quand tu changes, et le chrono rouge sur les 3 dernières secondes.":"During rest: “New exercise” when you switch, and a red timer for the last 3 seconds.",
+"et {0} autres":"and {0} more",
+"À l’accueil, les exercices de ta prochaine séance défilent : tu peux aussi les faire glisser du doigt, dans les deux sens.":"On the home screen, the exercises of your next workout scroll by: you can also swipe through them, both ways.",
+"L’écran Séances écrit tous les exercices de chaque séance.":"The Workouts screen lists every exercise of each workout.",
+"S’il n’y a qu’une séance, sa grande tuile fait défiler tous les exercices.":"If there is only one workout, its large tile scrolls through all its exercises.",
+"Le texte à copier pour l’IA liste tous les exercices de l’app et dit comment noter les charges.":"The text to copy for the AI lists every exercise in the app and says how to note weights."},
 p: {
 "série":["set","sets"],
 "exercice":["exercise","exercises"],
@@ -3801,6 +3806,7 @@ Exact shape:
 }
 
 Rules:
+- The list of names at the end is condensed: “Cable {curl;row}” means two exercises, “Cable curl” and “Cable row”. Always write one whole name, without braces or semicolons.
 - "nom" of an exercise: copy a name from the list below exactly if it is the same exercise with the same equipment. Otherwise, write its usual English name with the equipment. Never pick an exercise that is only similar.
 - "texte_origine": what is written in my program, 80 characters at most.
 - "materiel" (equipment): "barre" (barbell), "halteres" (dumbbells), "machine" (weight stack machine or cable), "disques" (plate-loaded machine), "poids_du_corps" (body weight) or "assistance" (assisting machine). The closest one.
@@ -3821,6 +3827,7 @@ Rules:
 - "degressive": true if the last set is a drop set.
 - "superset": null, or { "nom": "...", "texte_origine": "...", "materiel": "...", "muscle": "..." } for the second exercise done with no rest in between. It follows the same sets and reps, and doesn't appear a second time in "exercices". From three exercises in a row, or if their reps differ, write them separately and say so in "remarques".
 - "note": 60 characters at most. Put the tempo, RPE or planned weight there if there is one.
+- Weights: the app doesn't import any weight as a number. If my program plans one, write it in "note" and say what it counts. Plate-loaded machine: the plates on one side only (“40 kg per side”); if my program says it is the total of the plates, halve it. Dumbbells or kettlebells: the weight of one. Barbell: the total, bar included. If my program doesn't say, copy the number unchanged.
 - "jour": a day of the week in lowercase, or null.
 - ${LIM.seances} workouts and ${LIM.places} exercises per workout at most. Program name: 30 characters at most. Workout name: 18 at most. If the program changes from week to week, prepare the first week and say so in "remarques".
 - "remarques": short sentences about what you couldn't read, guessed or converted. Leave the list empty if there is nothing.

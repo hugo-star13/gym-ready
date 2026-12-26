@@ -40,9 +40,20 @@ if (DICO[LANGUE]) { const d = DICO[LANGUE], autres = { ...COURANTS }; for (const
 const cleI = (m) => [...m].sort().join(' ');
 const motsI = (t) => new Set(SYN.reduce((q, [x, y]) => q.replace(x, y), platI(t)).split(' ').filter((m) => m && !VIDES.has(m)).map((m) => m.length > 3 ? m.replace(/[sx]$/, '') : m));
 
+/* la liste des noms donnée à l'outil d'IA, condensée : « Adduction {à la poulie;élastique} » vaut deux noms (un seul niveau, jamais de case vide) */
+function condenser(noms) {
+  const mots = (n) => n.split(' ');
+  const faire = (l, p) => { if (l.length === 1) return l[0]; const seul = l.filter((n) => mots(n).length === p), suite = l.filter((n) => mots(n).length > p), t = new Map();
+    for (const n of suite) { const k = mots(n)[p]; if (!t.has(k)) t.set(k, []); t.get(k).push(n); }
+    if (!seul.length && t.size === 1) return faire(l, p + 1);
+    const fendu = [...seul, ...[...t.values()].map((g) => faire(g, p + 1))].join('\n'), tete = mots(l[0]).slice(0, p).join(' ');
+    if (suite.length < 2) return fendu; const groupe = [...seul, tete + ' {' + suite.map((n) => mots(n).slice(p).join(' ')).join(';') + '}'].join('\n'); return groupe.length < fendu.length ? groupe : fendu; };
+  const t = new Map(); for (const n of noms) { const k = mots(n)[0]; if (!t.has(k)) t.set(k, []); t.get(k).push(n); }
+  return [...t.values()].map((g) => faire(g, 1)).join('\n');
+}
 function texteClaude() {
-  const noms = Object.values(EX).filter((e) => !e.perso && (e.v1 || 1) <= 2).map((e) => e.n).sort((a, b) => a.localeCompare(b, LANGUE)), d = DICO[LANGUE];
-  if (d) return d.prompt({ FORMAT, FORMAT_V, LIM, pec: MUSCLES.pec, muscles: Object.values(MUSCLES).join(' ; '), noms: noms.join('\n') });
+  const noms = Object.values(EX).filter((e) => !e.perso && !e.retire).map((e) => e.n).sort((a, b) => a.localeCompare(b, LANGUE)), d = DICO[LANGUE];
+  if (d) return d.prompt({ FORMAT, FORMAT_V, LIM, pec: MUSCLES.pec, muscles: Object.values(MUSCLES).join(' ; '), noms: condenser(noms) });
   return `Tu prépares un programme de musculation pour l'importer dans mon application. Si mon programme n'est pas encore dans la discussion, réponds seulement : « Envoie-moi ton programme : texte, photo ou PDF. »
 
 Quand tu l'as, traduis-le sans rien inventer. N'ajoute, ne retire et n'améliore aucun exercice. S'il manque une information indispensable, comme le nombre de séries, pose-moi une seule question courte. Sinon, réponds avec un seul bloc de code JSON complet, sans texte autour.
@@ -84,6 +95,7 @@ Forme exacte :
 }
 
 Règles :
+- La liste des noms, à la fin, est condensée : « Adduction {à la poulie;élastique} » désigne deux exercices, « Adduction à la poulie » et « Adduction élastique ». Écris toujours un nom entier, sans accolades ni point-virgule.
 - "nom" d'un exercice : copie exactement un nom de la liste ci-dessous si c'est le même exercice avec le même matériel. Sinon, écris son nom français habituel avec le matériel. Ne choisis jamais un exercice seulement ressemblant.
 - "texte_origine" : ce qui est écrit dans mon programme, 80 caractères au plus.
 - "materiel" : "barre", "halteres", "machine" (machine à poids ou poulie), "disques" (machine à charger avec des disques), "poids_du_corps" ou "assistance" (machine qui aide). Le plus proche.
@@ -104,12 +116,13 @@ Règles :
 - "degressive" : true si la dernière série est dégressive (drop set).
 - "superset" : null, ou { "nom": "...", "texte_origine": "...", "materiel": "...", "muscle": "..." } pour le deuxième exercice enchaîné sans pause. Il suit les mêmes séries et les mêmes reps, et ne figure pas une deuxième fois dans "exercices". À partir de trois exercices enchaînés, ou si leurs reps diffèrent, écris-les séparément et dis-le dans "remarques".
 - "note" : 60 caractères au plus. Mets-y le tempo, le RPE ou la charge prévue s'il y en a.
+- Charges : l'application n'importe aucun poids chiffré. Si mon programme en prévoit un, écris-le dans "note" en disant ce qu'il compte. Machine à disques : les disques d'un seul côté (« 40 kg par côté ») ; si mon programme précise que c'est le total des disques, divise par deux. Haltères ou kettlebells : le poids d'un seul. Barre : le total, barre comprise. Si mon programme ne précise pas, recopie le nombre sans le changer.
 - "jour" : un jour en minuscules, ou null.
 - ${LIM.seances} séances et ${LIM.places} exercices par séance au plus. Nom du programme : 30 caractères au plus. Nom d'une séance : 18 au plus. Si le programme change selon les semaines, prépare la première semaine et dis-le dans "remarques".
 - "remarques" : phrases courtes sur ce que tu n'as pas pu lire, deviné ou traduit. Laisse la liste vide s'il n'y a rien.
 
 Exercices connus de l'application :
-${noms.join('\n')}`;
+${condenser(noms)}`;
 }
 
 /* réponse collée entière, avec ou sans texte autour ; null si aucun objet lisible */

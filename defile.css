@@ -1,0 +1,22 @@
+/* Encarts des séances. Couleurs : celles de l'app, rien de plus. */
+/* accueil : l'exercice glisse de droite à gauche */
+.defile.defile.defile{position:relative;display:block;overflow:hidden;flex:none;width:var(--df,110px);margin-top:0}
+.df-f{display:block;width:100%}.df-f+.df-f{position:absolute;top:0;left:0}
+.defile.defile .df-f img{display:block;width:var(--df,110px);height:var(--df,110px);margin:0;padding:0;flex:none;object-fit:contain;image-rendering:pixelated;position:static}
+/* liste écrite : l'exercice montré reste noir, les autres passent en gris */
+.df-l li{transition:color .3s}.df-l.suit li:not(.ici){color:var(--gris)}
+.pro1 .df-l{list-style:none;margin:0;padding:0;font-size:15px;line-height:1.35;font-weight:600}.pro1 .df-enc{margin-bottom:10px}.pro1 .df-enc .h{margin:0;padding-bottom:0;align-items:center}
+/* le doigt : horizontal pour les exercices, vertical pour la page */
+.df-enc,.df-enc *{touch-action:pan-y}.df-enc{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.df-enc img{-webkit-user-drag:none}
+/* accueil : la liste prend de la hauteur, le personnage la rend, « Commencer » reste visible */
+@media(min-height:760px){.acc .reg1 .cadre{min-height:110px}}
+@media(max-height:700px){.pro1 .df-l{font-size:14px;line-height:1.25}.acc .reg1{min-height:0;grid-template-columns:minmax(0,1fr) 124px;padding-block:4px}.acc .reg1 .cadre{height:108px}.acc .reg1 strong{font-size:44px;margin:2px 0 4px}}
+/* écran des séances, sans mouvement : tous les exercices en toutes lettres ; la tuile prend la hauteur de son contenu, la page défile si besoin */
+.tuile .noms{list-style:none;margin:0;padding:4px 10px 12px;display:grid;gap:5px;font-size:15px;line-height:1.2;font-weight:600;overflow-wrap:break-word}
+.tuile.ecrite{min-height:auto}.tuile.ecrite>img{flex:none;align-self:flex-end;width:var(--v,74px);height:var(--v,74px);padding:0;margin:4px 6px 0;image-rendering:pixelated}.tuile.ecrite>i{position:relative;z-index:1;margin-bottom:-35px}
+.plein:has(.ecrite){height:auto;min-height:100dvh}.tuiles:has(.ecrite){grid-template-rows:none;grid-auto-rows:minmax(min-content,auto);align-content:start}
+/* programme d'une seule séance : grande tuile, l'exercice défile, tous les noms dessous ; l'image prend la place que la liste laisse */
+.tuiles:has(.seule){grid-template-rows:minmax(min-content,1fr);align-content:stretch}.tuile.seule>i{margin-bottom:0}.tuile.seule .noms{padding:4px 14px 14px;font-size:16px;gap:6px}
+.df-g{position:relative;flex:1 1 auto;min-height:176px;margin:4px 0}.df-g>.defile.defile.defile{position:absolute;inset:0;width:100%;height:100%}.df-g .df-f{height:100%;display:flex;align-items:center;justify-content:center}
+/* app client, autres séances : l'image de gauche glisse, le nom montré passe en noir */
+.beta .tuile .tous{line-height:1.35}.beta .tuile .tous>span{transition:color .3s}.beta .tuile .tous.suit>.ici{color:var(--texte)}

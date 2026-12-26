@@ -19,3 +19,7 @@ nav{grid-template-columns:repeat(4,minmax(0,1fr))}
 .rap{flex-wrap:wrap;gap:0 24px}.rap p{flex:1 0 100%}.rap b{display:block}.rap button{min-height:44px}.rap button+button{color:var(--ca)}
 /* avis affiché sur un grand écran : le personnage laisse la place, rien ne passe sous la barre du bas */
 @media(min-height:760px){.poser+.reg1{min-height:0;padding-block:6px}.poser+.reg1 .cadre{min-height:96px}}
+/* prochaine séance : au-delà de six exercices, cinq noms puis « et n autres » */
+.pro1 .df-l.long li:nth-child(n+6):not(.plus){display:none}.df-l.suit.long:has(li:nth-child(n+6).ici) .plus{color:var(--texte)}
+/* écran court : un seul nom, celui de l'image, sur deux lignes au plus */
+.pro1 .df-l.serre li{display:none}.pro1 .df-l.serre li.ici{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-height:2.5em}

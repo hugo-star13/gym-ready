@@ -2,6 +2,13 @@
 
 Les versions montent par petits pas : 0.1, 0.1.1, 0.1.2… Un passage à 0.2 ou à 1.0 se décide à part.
 
+## 0.1.9
+
+- À l’accueil, les exercices de ta prochaine séance défilent : tu peux aussi les faire glisser du doigt, dans les deux sens.
+- L’écran Séances écrit tous les exercices de chaque séance.
+- S’il n’y a qu’une séance, sa grande tuile fait défiler tous les exercices.
+- Le texte à copier pour l’IA liste tous les exercices de l’app et dit comment noter les charges.
+
 ## 0.1.8
 
 - Change l’ordre des exercices et des séances en glissant la poignée.
