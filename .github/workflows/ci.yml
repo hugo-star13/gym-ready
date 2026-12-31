@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  unit:
+    name: unit (${{ matrix.tz }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tz:
+          - UTC
+          - Europe/Zurich
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: 'lts/*'
+
+      - name: Run unit tests
+        env:
+          TZ: ${{ matrix.tz }}
+        run: node --test tests/alerte.test.js tests/langues.test.js tests/nouveautes.test.js tests/regles.test.js tests/streak.test.js
+
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    env:
+      PLAYWRIGHT_VERSION: '1.52.0'
+      PW_DIR: ${{ runner.temp }}/pw
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: 'lts/*'
+
+      - name: Cache Playwright
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/pw
+            ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ env.PLAYWRIGHT_VERSION }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
+
+      - name: Install Playwright in isolated temporary directory
+        run: |
+          mkdir -p "$PW_DIR"
+          if [ ! -d "$PW_DIR/node_modules/playwright" ]; then
+            (cd "$PW_DIR" && npm install --no-save --no-package-lock "playwright@${PLAYWRIGHT_VERSION}")
+          fi
+          if [ -x /usr/bin/google-chrome ]; then
+            echo "CHROME=/usr/bin/google-chrome" >> "$GITHUB_ENV"
+          else
+            "$PW_DIR/node_modules/.bin/playwright" install chromium
+          fi
+
+      - name: Run Playwright E2E tests
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          REQUIRE_E2E: '1'
+        run: node --test tests/parcours.test.js
