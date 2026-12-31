@@ -624,7 +624,9 @@ t: {
 "À l’accueil, les exercices de ta prochaine séance défilent : tu peux aussi les faire glisser du doigt, dans les deux sens.":"Na ekranie Start ćwiczenia następnego treningu przewijają się same: możesz też przesuwać je palcem w obie strony.",
 "L’écran Séances écrit tous les exercices de chaque séance.":"Ekran Treningi pokazuje wszystkie ćwiczenia każdego treningu.",
 "S’il n’y a qu’une séance, sa grande tuile fait défiler tous les exercices.":"Jeśli jest tylko jeden trening, jego duży kafel przewija wszystkie ćwiczenia.",
-"Le texte à copier pour l’IA liste tous les exercices de l’app et dit comment noter les charges.":"Tekst do skopiowania dla AI zawiera wszystkie ćwiczenia z aplikacji i mówi, jak zapisywać ciężary."},
+"Le texte à copier pour l’IA liste tous les exercices de l’app et dit comment noter les charges.":"Tekst do skopiowania dla AI zawiera wszystkie ćwiczenia z aplikacji i mówi, jak zapisywać ciężary.",
+"Changer de langue recharge l’app.":"Zmiana języka przeładuje aplikację.",
+"Appliquer la langue":"Zastosuj język"},
 p: {
 "série":["seria","serie","serii"],
 "exercice":["ćwiczenie","ćwiczenia","ćwiczeń"],
