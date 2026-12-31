@@ -6,7 +6,9 @@
      mode  class = même charge partout ; top = série lourde puis on allège ; pyr = la charge monte
    L'app est livrée sans programme : ceux que la personne importe ou crée restent dans le téléphone. */
 const JOURS = JOURS_TOUS[LANGUE];
-const MODES = { class: [L`Même charge à chaque série`, L`Garde la même charge sur toutes les séries`], top: [L`Lourd d’abord, puis plus léger`, L`Série lourde, puis environ 10 % de moins`], pyr: [L`De plus en plus lourd`, L`Monte la charge à chaque série`] };
+const MODES = {};
+function traduireModes() { Object.assign(MODES, { class: [L`Même charge à chaque série`, L`Garde la même charge sur toutes les séries`], top: [L`Lourd d’abord, puis plus léger`, L`Série lourde, puis environ 10 % de moins`], pyr: [L`De plus en plus lourd`, L`Monte la charge à chaque série`] }); }
+traduireModes();
 const LIM = { seances: 7, places: 15, series: 20 };
 
 /* ---------- Ce que compte un exercice ----------

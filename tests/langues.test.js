@@ -1,6 +1,7 @@
 /* node --test : traductions complètes, noms uniques, import dans chaque langue. Aucune dépendance. */
 const test = require('node:test'), ok = require('node:assert/strict'), fs = require('fs'), path = require('path'), vm = require('vm'), R = path.join(__dirname, '..');
-const lire = (f) => fs.readFileSync(path.join(R, f), 'utf8'), LISTE = [...lire('index.html').matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]).filter((f) => !/^(passages|iphone|editeur|app|perso3d|anim3d|defile)\.js$/.test(f));
+const lire = (f) => fs.readFileSync(path.join(R, f), 'utf8'), COEUR = [...lire('index.html').matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]).filter((f) => !/^(passages|iphone|editeur|app|perso3d|anim3d|defile)\.js$/.test(f));
+const iLangue = COEUR.indexOf('langue.js'), LISTE = [...COEUR.slice(0, iLangue), 'langues/en.js', 'langues/pl.js', ...COEUR.slice(iLangue), 'import.js', 'mots-cles.js', 'recherche.js'];
 /* la page sans ses écrans, dans la langue choisie */
 function page(langue, langues = ['de-DE']) {
   const c = vm.createContext({ localStorage: { getItem: () => JSON.stringify(langue ? { reg: { langue } } : {}) }, navigator: { languages: langues }, module: undefined, console });

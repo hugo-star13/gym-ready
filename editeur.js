@@ -1,12 +1,8 @@
 'use strict';
 /* ---------- Programmes : liste, création à la main, exercices ajoutés ----------
    Chaque changement est enregistré tout de suite. Une séance commencée garde le contenu qu'elle avait au départ. */
-const progs = () => S.progs, prog = (id) => progs().find((p) => p.id === id);
 const seanceE = () => prog(V.id).seances.find((z) => z.id === V.s), placeE = () => seanceE().places.find((q) => q.k === V.k);
 const plages = (s) => { const l = s.map((x) => x[0] === x[1] ? x[0] : x[0] + '-' + x[1]); return s.length + ' × ' + (l.every((x) => x === l[0]) ? l[0] : l.join(', ')); };
-function maj2() { const p = installerProgrammes(S.progs, S.prog); if (p) S.prog = p.id; S.mod = Date.now(); garder(); }
-/* un exercice ajouté par la personne : pas d'image, mais des muscles comptés dans le bilan */
-function installerExos() { for (const [k, x] of Object.entries(S.exos)) { EX[k] = { n: x.n, c: x.c, m: MUSCLES[x.mu], mu: x.mu, alt: [], f: [x.mu], perso: 1, ...(x.d ? { d: 1 } : {}), ...(x.ms ? { ms: x.ms } : {}) }; TRAVAIL[k] = { p: [x.mu], s: [] }; } }
 
 const tete = (titre, sous, ret) => `<header class="bande seance ed"><div class="hl"><button class="ret" data-a="${ret || 'remonter'}" aria-label="${L`Retour`}">${ico.ret}</button></div><h1>${titre}</h1>${sous ? `<p>${sous}</p>` : ''}</header>`;
 const ligneE = (a, v, corps, n, nom) => `<div class="li" data-glisse="${a}"><button data-a="${a}" data-v="${v}">${corps}</button>${n > 1 ? `<button class="mt poignee" data-a="deplacer" data-v="${v}" data-g="${a}" aria-label="${L`Déplacer ${nom}`}">${Glisser.ico}</button>` : ''}</div>`;
@@ -39,7 +35,6 @@ function pSeanceE() {
   <label class="txt" style="margin-top:24px">${L`Nom de la séance`}<input data-c="seance" maxlength="18" autocomplete="off" enterkeyhint="done" value="${z.n}"></label><label class="txt">${L`Jour`}<select data-c="jour"><option value="0">${L`Pas de jour fixe`}</option>${JOURS.map((j, i) => `<option value="${i + 1}" ${z.j === i + 1 ? 'selected' : ''}>${j}</option>`).join('')}</select></label><button class="lien fin" data-a="supseance">${L`Supprimer cette séance`}</button></div><div class="bas colle">${n ? `<button class="gros" data-a="finiS">${L`Terminé`}</button>${p.seances.length < LIM.seances ? `<button class="lien fin" data-a="ajseance">${L`Ajouter : ${nomSeance(p)}`}</button>` : ''}` : `<button class="gros" data-a="ajplace">${L`Ajouter des exercices`}</button>`}</div></div>`;
 }
 /* ce que la case d'une série attend : reps, secondes, minutes, mètres, kilomètres ou calories */
-const sorte = (u, e, id) => u === 'reps' ? 'reps' : u === 's' ? e.ms === 'cardio' ? 'min' : 'sec' : u === 'm' ? enKm(e, id) ? 'km' : 'm' : 'kcal';
 const PLAGES = { reps: [[3, 5], [6, 8], [8, 12], [12, 15], [15, 20]], sec: [[20, 20], [30, 30], [45, 45], [60, 60]], min: [[600, 600], [900, 900], [1200, 1200], [1800, 1800]], m: [[20, 20], [30, 30], [40, 40], [50, 50]], km: [[1000, 1000], [2000, 2000], [5000, 5000], [10000, 10000]], kcal: [[10, 10], [15, 15], [20, 20], [30, 30]], m_cardio: [[500, 500], [1000, 1000], [2000, 2000], [5000, 5000]] };
 const UNITES = { reps: L`Reps`, s: L`Durée`, m: L`Distance`, cal: L`Calories` };
 const dansCase = (v, k) => k === 'min' ? v % 60 ? mmss(v) : v / 60 : k === 'km' ? fmtKg(v / 1000) : v;
@@ -51,7 +46,6 @@ function lireCase(t, k, u) {
     : k === 'sec' ? /[:]/.test(s) ? lireDuree(s) : entier && (un === 's' || !un) ? v : 0 : entier && !un ? v : 0;
   return n >= 1 && n <= BORNES[u] ? n : 0;
 }
-const REFUS = { reps: L`Écris un nombre entier de reps.`, sec: L`Écris des secondes (45) ou une durée (1:30).`, min: L`Écris des minutes (10) ou une durée (8:30).`, m: L`Écris des mètres, en chiffres seulement (400).`, km: L`Écris des kilomètres (2,5).`, kcal: L`Écris un nombre entier de calories.` };
 function refuserE(apres, message) { const p = $('#refus'); if (p) p.remove(); if (message) apres.insertAdjacentHTML('afterend', `<p class="faute" id="refus" role="alert">${message}</p>`); }
 function reglageSeries(q) {
   const e = EX[q.id], n = q.s.length, meme = q.s.every((x) => x[0] === q.s[0][0] && x[1] === q.s[0][1]), det = V.det || !meme;
@@ -120,7 +114,6 @@ function ficheExo(id) {
   ouvrir({ html: `<h2>${id ? L`Modifier la fiche` : L`Créer un exercice`}</h2><label class="txt">${L`Nom`}<input id="xn" maxlength="40" autocomplete="off" enterkeyhint="done" value="${x.n}"></label><label class="txt">${L`Charge`}<select id="xc" ${fige ? 'disabled' : ''}>${Object.entries(T).map(([k, t]) => `<option value="${k}" ${x.c === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>${fige ? `<p>${L`La charge ne change plus : cet exercice a déjà un historique.`}</p>` : ''}<label class="txt">${L`Compté en`}<select id="xd" ${id ? 'disabled' : ''}>${[['', L`Reps`], ['1', L`Secondes`], ['m', L`Mètres`], ['c', L`Cardio : temps, distance ou calories`]].map(([v, t]) => `<option value="${v}" ${compte2(x) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label class="txt">${L`Muscle principal`}<select id="xm">${Object.entries(MUSCLES).map(([k, t]) => `<option value="${k}" ${x.mu === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label><button class="gros" data-a="gardexo" data-v="${id}">${L`Enregistrer`}</button><button class="gris" data-a="mno">${L`Annuler`}</button>` });
 }
 const ECRANS_E = { import: pImport, apercu: pApercu, progs: pProgs, prog: pProg, seanceE: pSeanceE, placeE: pPlaceE, choix: pChoix };
-const reglerProfondeur = () => Object.assign(PROF, { progs: 1, prog: 2, import: 2, apercu: 3, seanceE: 3, placeE: 4, choix: 5 });
 /* où mène la flèche de retour */
 const dessus = () => V.but === 'imp' ? { p: 'apercu' } : ({ import: { p: 'progs' }, apercu: { p: 'import' }, progs: { p: 'home' }, prog: { p: 'progs' }, seanceE: { p: 'prog', id: V.id }, placeE: { p: 'seanceE', id: V.id, s: V.s }, choix: V.k ? { p: 'placeE', id: V.id, s: V.s, k: V.k } : { p: 'seanceE', id: V.id, s: V.s } })[V.p];
 

@@ -29,8 +29,21 @@ test('sauvegarde : une séance d’un programme absent est gardée', () => {
 });
 test('séance suivante : les autres programmes ne comptent pas', () => { P.installerProgrammes([ESSAI], ''); ok.equal(L.apresSeance([{ sid: 'base1' }, { sid: 'autre' }]), 'base2'); ok.equal(L.apresSeance([{ sid: 'base3' }]), 'base1'); ok.equal(L.apresSeance([]), null); });
 test('hors ligne : même version partout, tous les fichiers de la page sont gardés', () => {
-  const sw = lire('sw.js'), v = /VERSION = '([\d.]+)'/.exec(sw)[1]; ok.equal(v, /VERSION = '([\d.]+)'/.exec(lire('app.js'))[1]); const l = eval(/FICHIERS = (\[.*?\]);/s.exec(sw)[1]);
-  for (const f of l) if (f !== './') ok.ok(fs.existsSync(path.join(R, f)), f); for (const m of lire('index.html').matchAll(/(?:src|href)="([^"]+)"/g)) ok.ok(l.includes(m[1]), m[1]);
+  const sw = lire('sw.js'), v = /VERSION = '([\d.]+)'/.exec(sw)[1]; ok.equal(v, /VERSION = '([\d.]+)'/.exec(lire('app.js'))[1]);
+  const coeur = eval(/COEUR = (\[.*?\]);/s.exec(sw)[1]), differe = eval(/DIFFERE = (\[.*?\]);/s.exec(sw)[1]), l = [...coeur, ...differe];
+  const lazy = ['langues/en.js', 'langues/pl.js', 'import.js', 'mots-cles.js', 'recherche.js', 'glisser.js', 'editeur.js'];
+  for (const f of l) if (f !== './') ok.ok(fs.existsSync(path.join(R, f)), f);
+  for (const m of lire('index.html').matchAll(/(?:src|href)="([^"]+)"/g)) ok.ok(coeur.includes(m[1]), m[1]);
+  for (const f of lazy) { ok.ok(differe.includes(f), f); ok.ok(!coeur.includes(f), f); }
+  ok.ok(!/fetch\(f,\s*\{\s*cache:\s*'reload'\s*\}\)/.test(sw), 'sw.js ne doit pas forcer cache: reload à la première installation');
+});
+test('démarrage léger : scripts différés, ni langues inutiles ni éditeur au premier chargement', () => {
+  const html = lire('index.html'), scripts = [...html.matchAll(/<script\b([^>]*src="([^"]+)"[^>]*)>/g)];
+  ok.ok(scripts.length > 0);
+  for (const [, attrs, src] of scripts) ok.match(attrs, /\bdefer\b/, src + ' doit porter defer');
+  const srcs = scripts.map((m) => m[2]);
+  for (const f of ['langues/en.js', 'langues/pl.js', 'import.js', 'mots-cles.js', 'recherche.js', 'glisser.js', 'editeur.js']) ok.ok(!srcs.includes(f), f + ' ne doit pas être chargé au démarrage');
+  for (const css of ['police.css', 'fin.css', 'anim3d.css', 'aide3d.css']) ok.match(html, new RegExp(`<link rel="stylesheet" href="${css.replace('.', '\\.')}" media="print"`), css + ' ne doit pas bloquer le premier affichage');
 });
 test('série faite en avance : on finit l’exercice avant de passer au suivant', () => {
   const f = (...l) => ({ data: [l.map((done) => ({ done: !!done }))] });

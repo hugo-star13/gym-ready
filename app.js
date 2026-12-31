@@ -12,14 +12,21 @@ let plein = false;
 
 const S0 = charger();
 const S = { hist: ranger(S0.hist || []), reg: Object.assign({}, REGLAGES, S0.reg), alts: S0.alts || {}, w: S0.w || null, exp: S0.exp || 0, exos: S0.exos || {}, progs: S0.progs || [], prog: S0.prog || '', pose: S0.pose || 0, averti: S0.averti || 0, vu: S0.vu || '', mod: S0.mod || 0, plus: S0.plus || 0, imp: S0.imp || {}, ou: S0.ou || 0 };
-installerExos(); retires(); migrer(S.hist, EX); installerProgrammes(S.progs, S.prog); reglerProfondeur();
+const progs = () => S.progs, prog = (id) => progs().find((p) => p.id === id);
+function maj2() { const p = installerProgrammes(S.progs, S.prog); if (p) S.prog = p.id; S.mod = Date.now(); garder(); }
+/* un exercice ajouté par la personne : pas d'image, mais des muscles comptés dans le bilan */
+function installerExos() { for (const [k, x] of Object.entries(S.exos)) { EX[k] = { n: x.n, c: x.c, m: MUSCLES[x.mu], mu: x.mu, alt: [], f: [x.mu], perso: 1, ...(x.d ? { d: 1 } : {}), ...(x.ms ? { ms: x.ms } : {}) }; TRAVAIL[k] = { p: [x.mu], s: [] }; } }
+const reglerProfondeur = () => Object.assign(PROF, { progs: 1, prog: 2, import: 2, apercu: 3, seanceE: 3, placeE: 4, choix: 5 });
+const sorte = (u, e, id) => u === 'reps' ? 'reps' : u === 's' ? e.ms === 'cardio' ? 'min' : 'sec' : u === 'm' ? enKm(e, id) ? 'km' : 'm' : 'kcal';
+const REFUS = {};
+function traduireRefus() { Object.assign(REFUS, { reps: L`Écris un nombre entier de reps.`, sec: L`Écris des secondes (45) ou une durée (1:30).`, min: L`Écris des minutes (10) ou une durée (8:30).`, m: L`Écris des mètres, en chiffres seulement (400).`, km: L`Écris des kilomètres (2,5).`, kcal: L`Écris un nombre entier de calories.` }); }
 /* un exercice absent de cette version garde sa place et son historique, sans image ni technique */
 function retires() {
   const w = S.w && S.w.def ? S.w : null, l = [...S.hist.flatMap((h) => h.ex.map((e) => e.id)), ...S.progs.flatMap((p) => p.seances.flatMap((z) => z.places.flatMap((q) => [q.id, q.ss]))), ...(w ? [...w.def.slots.flatMap((q) => [...q.alt, q.ss]), ...w.slots.map((q) => q.alt)] : [])];
   for (const id of l) if (id && !EX[id]) { EX[id] = { n: L`Exercice retiré`, c: 'machine', m: '', alt: [], f: [], v1: 3, retire: 1 }; TRAVAIL[id] = { p: [], s: [] }; }
 }
 /* fin de la dernière série : max = nombre de reprises, garde = même charge, avec = exercice enchaîné */
-const FINS = Object.assign({ drop: { titre: (n) => L`Dégressive, baisse ${n}`, msg: L`Baisse la charge et repars sans repos, jusqu’à l’échec.`, valider: L`Valider la baisse`, max: 2 } }, PROGRAMME.fins);
+const FINS = {};
 const DEPART = 'acc'; /* écran à l'ouverture ; « home » est l'écran des séances */
 let V = { p: DEPART }, M = null, FX = null; /* vue, fenêtre, exercice choisi dans l'historique */
 
@@ -91,7 +98,6 @@ function en3D(e) {
   const x = e.dataset.x, c = e.firstElementChild, n = nbIm(x), i = !calme ? place3D(x, performance.now()) : EX[x].b ? n >> 1 : n - 1; if (!c) return false;
   if (e._j === i && !Direct.tourne(c)) return true; const ok = Direct.dessiner(c, e.dataset.g || x, S.reg.sexe, i, n); if (ok) e._j = i; if (ok !== e.classList.contains('en3d')) { e.classList.toggle('en3d', ok); if (!ok) c.getContext('2d').clearRect(0, 0, 110, 110); e._i = null; } return ok;
 }
-setInterval(() => { if (!document.hidden) defiler(); }, 31);
 const ico = {
   ok: '<svg class="i26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="13" fill="var(--texte)"/><path d="M7.5 13.500l4 4 7.500-8.500" fill="none" stroke="var(--fond)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   up: (n) => `<svg style="width:${n}px;height:${n}px;flex:none" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="11" fill="var(--ca)"/><path d="M11 16V6.500M6.500 10.500L11 6l4.500 4.500" fill="none" stroke="var(--fond)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
@@ -618,7 +624,7 @@ function dessiner(...haut0) {
   if (V.p === 'rest' && !W().rest) V = { p: 'set' };
   /* fin de séance : l'encart s'ouvre sur le dernier écran, le résumé vient après */
   if (V.fete) { const f = V.fete; delete V.fete; return EncartFin.montrer(f).then(() => dessiner()); }
-  const p = { acc: pAccueil, home: pHome, voir: pVoir, set: pSet, rest: pRest, plan: pPlan, bilan: pBilan, hist: pHist, reg: pReg, ...ECRANS_E }[V.p];
+  const p = { acc: pAccueil, home: pHome, voir: pVoir, set: pSet, rest: pRest, plan: pPlan, bilan: pBilan, hist: pHist, reg: pReg, ...(typeof ECRANS_E !== 'undefined' ? ECRANS_E : {}) }[V.p];
   const avant = AFF, ici = ecran(); AFF = ici; const f = document.activeElement, choix = f && f.closest('#app') && f.dataset.a ? { ...f.dataset, gros: f.matches('.gros') } : null;
   const bouger = avant && avant.k !== ici.k && haut !== false && !calme ? passage(avant, ici) : null;
   $('#app').innerHTML = p(); animer(); viser(avant && avant.k !== ici.k, choix); if (haut !== false) window.scrollTo(0, 0);
@@ -666,14 +672,31 @@ function battre() {
 let touche = Date.now(), allume = null;
 function veiller() { const v = !!(W() && S.reg.eveil && Date.now() - touche < 6e5); if (v !== allume) { allume = v; Pont.eveil(v); } }
 document.addEventListener('pointerdown', () => { touche = Date.now(); veiller(); }, true);
-setInterval(() => { battre(); veiller(); }, 250);
-setInterval(() => { if (!document.hidden) oubliee(); }, 5000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { const i = V.but === 'imp' || ['import', 'apercu'].includes(V.p); if (attente || i || S.ou) { S.ou = i ? Date.now() : 0; garder(); } } else { battre(); if (['acc', 'home', 'reg'].includes(V.p) && !M) dessiner(false); oubliee(); } });
 
 /* ---------- Actions ---------- */
+/* éditeur, recherche et import : chargés une seule fois au premier besoin */
+const EDITEUR = ['import.js', 'mots-cles.js', 'recherche.js', 'glisser.js', 'editeur.js'];
+let pretEditeur = null, enCoursE = false;
+function restaurerImp() {
+  if (S.imp.p && toutS(S.imp.p).every((c) => !c.id || EX[c.id])) IMP = S.imp.p; else delete S.imp.p;
+}
+function chargerEditeur() {
+  if (typeof ECRANS_E !== 'undefined') return Promise.resolve();
+  if (pretEditeur) return pretEditeur;
+  return pretEditeur = Promise.all(EDITEUR.map((src) => chargerScript(src, true)))
+    .then(() => { Object.assign(A, ACTIONS_E); restaurerImp(); })
+    .catch((e) => { pretEditeur = null; throw e; });
+}
+const ouvrirEditeur = (a) => (v, b) => {
+  if (enCoursE) return;
+  enCoursE = true;
+  chargerEditeur().then(() => { enCoursE = false; A[a](v, b); }, () => { enCoursE = false; });
+};
 /* borne des − et + : des reps, ou des secondes pour un exercice tenu */
 const MAXR = (p) => BORNES[visee(p).u] || 600;
-const A = Object.assign({}, ACTIONS_E, {
+const A = {
+  progs: ouvrirEditeur('progs'), importprog: ouvrirEditeur('importprog'), creerprog: ouvrirEditeur('creerprog'),
   nav(v) { V = { p: v }; dessiner(); },
   voir(v) { if (W() && W().sid === v) return A.reprendre(); V = { p: 'voir', v, ...(V.p === 'acc' ? { de: 'acc' } : {}) }; dessiner(); },
   demarrer(v) { if (W()) { const n = W().def.n; return ouvrir({ t: L`${n} est en cours`, p: L`Si tu commences une autre séance, celle-ci s’arrête là. Ses séries déjà validées sont gardées dans l’historique.`, ok: L`Terminer et commencer l’autre`, fn: () => { terminer(false); demarrer(v); } }); } demarrer(v); },
@@ -740,8 +763,8 @@ const A = Object.assign({}, ACTIONS_E, {
   importer() { Pont.importer(); },
   nouveautes() { montrerNouveautes(NOUVEAUTES, L`Nouveautés`); },
   mok() { const f = M.fn; fermer(); f && f(); }, malt() { const f = M.falt; fermer(); f && f(); }, mno() { const f = M && M.non; fermer(); f && f(); }
-});
-window.recuFichier = (t) => {
+};
+window.recuFichier = (t) => chargerEditeur().then(() => {
   const c = lireReponse(t); if (c ? c.format === FORMAT || V.p === 'import' && !Array.isArray(c.hist) && !Array.isArray(c.progs) : V.p === 'import') return recevoirI(t);
   let brut = null; try { brut = JSON.parse(t); } catch (e) {} const o = lireSauvegarde(t); if (!o) return ouvrir({ t: L`Fichier non reconnu`, p: L`Choisis un fichier exporté depuis cette app.`, ok: L`Compris`, no: L`Fermer` });
   const q = lireProgrammes(brut), perdus = brut && Array.isArray(brut.progs) ? brut.progs.length - q.progs.length : 0, np = q.progs.length, nh = o.hist.length, ec = [...direEcarts(o.ecarte), ...(perdus ? [plur(perdus, 'programme illisible', 'programmes illisibles')] : [])], av = ec.length ? L`Ne sera pas repris : ${ec.join(' ; ')}.` : '';
@@ -752,7 +775,7 @@ window.recuFichier = (t) => {
     if (nh || neuf) { const nom = o.reg.nom || S.reg.nom; S.hist = o.hist; S.reg = S.reg.langue ? { ...o.reg, langue: S.reg.langue } : o.reg; S.reg.nom = nom; } Object.assign(S.exos, q.exos); installerExos(); for (const p of q.progs) { const i = S.progs.findIndex((x) => x.id === p.id); if (i < 0) S.progs.push(p); else S.progs[i] = p; }
     if (brut.prog && prog(brut.prog)) S.prog = brut.prog; for (const [k, v] of Object.entries(brut.alts && typeof brut.alts === 'object' ? brut.alts : {})) if (/^\w{1,20}$/.test(k) && Object.prototype.hasOwnProperty.call(EX, v)) S.alts[k] = v;
     maj2(); if (neuf) S.exp = Date.now(); garder(); V = { p: nh ? 'hist' : 'progs' }; dessiner(); } });
-};
+});
 window.exportFini = (ok) => { if (ok) { S.exp = Date.now(); S.plus = 0; garder(); dessiner(false); } ouvrir({ t: ok ? L`Sauvegarde enregistrée` : L`Export non terminé`, p: ok ? L`Garde ce fichier ailleurs que sur ce téléphone, par exemple dans iCloud Drive.` : L`Le fichier n’a pas pu être enregistré. Réessaie.`, ok: L`Compris`, no: L`Fermer` }); };
 
 $('#modale').addEventListener('cancel', (e) => { e.preventDefault(); A.mno(); }); /* touche Échap */
@@ -796,16 +819,28 @@ document.addEventListener('change', (e) => { const t = e.target; if (t.id === 'p
 function visible() { const f = () => { const i = document.activeElement; if (!i || !i.matches('.champ input')) return; const z = i.closest('section'), b = z && (z.querySelector('.gros') || z.querySelector('#cm')); if (b) { const r = b.getBoundingClientRect(), h = (window.visualViewport ? visualViewport.height : innerHeight); if (r.bottom > h - 10) window.scrollBy(0, r.bottom - h + 14); } }; setTimeout(f, 60); setTimeout(f, 350); }
 window.addEventListener('resize', visible);
 
-if (W() && !W().def) S.w = null;
-migrerSeance(W(), EX);
-if (W() && !W().buf) remplir();
-/* langue changée pendant une séance : noms et consignes repris du programme, décimales réécrites */
-if (W() && W().langue) { const w = W(), z = TOUTES.find((q) => q.id === w.sid); delete w.langue; if (z) { w.def.n = z.n; w.def.jour = z.jour; for (const q of w.def.slots) { const y = z.slots.find((x) => x.k === q.k); if (y) q.note = y.note; } } for (const b of [w.buf, w.retour && w.retour.buf]) if (b && lireKg(b.kg) != null) b.kg = fmtKg(lireKg(b.kg)); }
-if (W()) { if (W().rest && !W().rest.deb) W().rest.deb = W().rest.end - W().rest.total * 1000; V = { p: W().rest ? 'rest' : DEPART }; }
-/* app rechargée pendant un import : retour au même endroit */
-if (S.imp.p && toutS(S.imp.p).every((c) => !c.id || EX[c.id])) IMP = S.imp.p; else delete S.imp.p;
-if (!W() && Date.now() - S.ou < 36e5) V = { p: IMP ? 'apercu' : 'import' };
-Defile.regler({ bloque: () => !!M || !!document.querySelector('.fantome') });
-noterProg(); dessiner(); annoncer(); oubliee();
-if (abime) ouvrir({ t: L`Données illisibles`, p: L`L’app n’a pas pu relire tes données et repart de zéro. Enregistre la copie d’origine avant de continuer.`, ok: L`Enregistrer la copie`, no: L`Fermer`, fn: () => Pont.exporter('gym-ready-copie.txt', abime) });
-alarme(); veiller(); setTimeout(() => Pont.horsLigne(S.reg.sexe), 3000); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+function demarrerApp() {
+  traduireModes(); traduireNouveautes(); traduireRefus();
+  installerExos(); retires(); migrer(S.hist, EX); installerProgrammes(S.progs, S.prog); reglerProfondeur();
+  Object.assign(FINS, { drop: { titre: (n) => L`Dégressive, baisse ${n}`, msg: L`Baisse la charge et repars sans repos, jusqu’à l’échec.`, valider: L`Valider la baisse`, max: 2 } }, PROGRAMME.fins);
+  if (W() && !W().def) S.w = null;
+  migrerSeance(W(), EX);
+  if (W() && !W().buf) remplir();
+  /* langue changée pendant une séance : noms et consignes repris du programme, décimales réécrites */
+  if (W() && W().langue) { const w = W(), z = TOUTES.find((q) => q.id === w.sid); delete w.langue; if (z) { w.def.n = z.n; w.def.jour = z.jour; for (const q of w.def.slots) { const y = z.slots.find((x) => x.k === q.k); if (y) q.note = y.note; } } for (const b of [w.buf, w.retour && w.retour.buf]) if (b && lireKg(b.kg) != null) b.kg = fmtKg(lireKg(b.kg)); }
+  if (W()) { if (W().rest && !W().rest.deb) W().rest.deb = W().rest.end - W().rest.total * 1000; V = { p: W().rest ? 'rest' : DEPART }; }
+  const finir = () => {
+    Defile.regler({ bloque: () => !!M || !!document.querySelector('.fantome') });
+    noterProg(); dessiner(); annoncer(); oubliee();
+    if (abime) ouvrir({ t: L`Données illisibles`, p: L`L’app n’a pas pu relire tes données et repart de zéro. Enregistre la copie d’origine avant de continuer.`, ok: L`Enregistrer la copie`, no: L`Fermer`, fn: () => Pont.exporter('gym-ready-copie.txt', abime) });
+    alarme(); veiller();
+    setInterval(() => { if (!document.hidden) defiler(); }, 31);
+    setInterval(() => { battre(); veiller(); }, 250);
+    setInterval(() => { if (!document.hidden) oubliee(); }, 5000);
+    setTimeout(() => Pont.horsLigne(S.reg.sexe), 3000); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  };
+  /* app rechargée pendant un import : retour au même endroit */
+  if (!W() && Date.now() - S.ou < 36e5) chargerEditeur().then(() => { V = { p: IMP ? 'apercu' : 'import' }; finir(); }, finir);
+  else finir();
+}
+if (LANGUE === 'fr' || DICO[LANGUE]) demarrerApp(); else pretLangue.then(demarrerApp, demarrerApp);
