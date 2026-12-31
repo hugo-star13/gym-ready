@@ -228,6 +228,8 @@ t: {
 "Supprimer cette séance ?":"Delete this workout?",
 "Ses charges ne compteront plus dans ton historique ni dans les suggestions. C’est définitif.":"Its weights will no longer count in your history or suggestions. This can’t be undone.",
 "Supprimer":"Delete",
+"Fichier trop volumineux":"File too large",
+"Ce fichier dépasse la taille maximale autorisée.":"This file exceeds the maximum allowed size.",
 "Fichier non reconnu":"File not recognized",
 "Choisis un fichier exporté depuis cette app.":"Choose a file exported from this app.",
 "Ne sera pas repris : {0}.":"Won’t be imported: {0}.",

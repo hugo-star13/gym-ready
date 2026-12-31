@@ -85,12 +85,17 @@ function suivante(slots, s, x, i){
   const ap = all.slice(at + 1), ici = (o) => !o.done && o.s === s;
   return ap.find(ici) || all.find(ici) || ap.find((o) => !o.done) || all.find((o) => !o.done) || null;
 }
+/* limites d'une sauvegarde importée, généreuses pour des années d'historique mais bornées */
+const SAUVE = { fichier: 2 * 1024 * 1024, hist: 2000, ex: 50, series: 50, drops: 5, exosInconnus: 50, apercuInconnus: 5, alts: 500, stockage: 2 * 1024 * 1024 };
 /* vérifie et nettoie une sauvegarde importée ; ecarte = tout ce qui n'a pas pu être repris */
 function lireSauvegarde(txt){
-  let o; try { o = JSON.parse(txt); } catch (e) { return null; }
-  if (!o || typeof o !== 'object' || !Array.isArray(o.hist)) return null;
+  let o;
+  if (typeof txt === 'string') { if (txt.length > SAUVE.fichier) return null; try { o = JSON.parse(txt); } catch (e) { return null; } }
+  else o = txt;
+  if (!o || typeof o !== 'object' || Array.isArray(o) || !Array.isArray(o.hist)) return null;
   const num = (v, a, b) => typeof v === 'number' && isFinite(v) && v >= a && v <= b, net = (v) => String(v).replace(/[^\w-]/g, '?').slice(0, 30);
-  const E = { seances:0, exos:Object.create(null), series:0, temps:0, reglages:0 }, plus = (l, k) => { l[k] = (l[k] || 0) + 1; };
+  const E = { seances:0, exos:Object.create(null), exosPlus:0, series:0, temps:0, reglages:0 }; let nbExos = 0;
+  const plusExo = (k) => { if (Object.prototype.hasOwnProperty.call(E.exos, k)) E.exos[k]++; else if (nbExos < SAUVE.exosInconnus) { E.exos[k] = 1; nbExos++; } else E.exosPlus++; };
   const temps = (v, m) => { if (num(v, 0, m)) return true; if (v != null) E.temps++; return false; };
   const X = Object.assign({}, EXR(), PGS().lireProgrammes(o).exos), hist = [], sidOk = (v) => typeof v === 'string' && /^\w{1,20}$/.test(v);
   const BORNE = { reps: 600, s: 86400, m: 200000, cal: 20000 };
@@ -101,19 +106,22 @@ function lireSauvegarde(txt){
     if (u !== uniteSimple(e)) y.u = u;
     if (num(x.lv, 1, 200)) y.lv = Math.round(x.lv); if (num(x.kga, 0, 999)) y.kga = x.kga;
     if (num(x.sec, 1, 86400)) y.sec = Math.round(x.sec); if (num(x.m, 1, 200000)) y.m = Math.round(x.m); if (num(x.int, 0, 10)) y.int = Math.round(x.int);
-    if (Array.isArray(x.d)) y.d = x.d.filter((z) => { const ok = z && num(z.kg,0,999) && num(z.reps,0,600); if (!ok) E.series++; return ok; }).map((z) => ({ kg:z.kg, reps:Math.round(z.reps) })); else if (x.d != null) E.series++;
+    if (Array.isArray(x.d)) { if (x.d.length > SAUVE.drops) E.series += x.d.length - SAUVE.drops; y.d = x.d.slice(0, SAUVE.drops).filter((z) => { const ok = z && num(z.kg,0,999) && num(z.reps,0,600); if (!ok) E.series++; return ok; }).map((z) => ({ kg:z.kg, reps:Math.round(z.reps) })); } else if (x.d != null) E.series++;
     if (num(x.i, 0, 50)) y.i = Math.round(x.i);
     for (const k of ['w','p']) if (temps(x[k], 86400)) y[k] = x[k];
     return y;
   };
-  for (const h of o.hist) {
+  if (o.hist.length > SAUVE.hist) E.seances += o.hist.length - SAUVE.hist;
+  for (const h of o.hist.slice(0, SAUVE.hist)) {
     if (!h || !num(h.t, 0, 4e12) || !Array.isArray(h.ex)) { E.seances++; continue; }
     if (!sidOk(h.sid)) { E.seances++; continue; }
     const ex = [];
-    for (const e of h.ex) {
+    if (h.ex.length > SAUVE.ex) E.series += h.ex.length - SAUVE.ex;
+    for (const e of h.ex.slice(0, SAUVE.ex)) {
       if (!e || !Array.isArray(e.s)) { E.series++; continue; }
-      if (!Object.prototype.hasOwnProperty.call(X, e.id)) { plus(E.exos, net(e.id)); continue; }
-      const s = e.s.map((q) => serie(q, X[e.id])).filter(Boolean); if (s.length) ex.push({ id:e.id, k:/^\w{1,20}$/.test(e.k) ? String(e.k) : '', ...(Array.isArray(e.o) && e.o.length === 2 && e.o.every((v) => num(v, 1, 200000)) ? { o:e.o } : {}), s });
+      if (!Object.prototype.hasOwnProperty.call(X, e.id)) { plusExo(net(e.id)); continue; }
+      if (e.s.length > SAUVE.series) E.series += e.s.length - SAUVE.series;
+      const s = e.s.slice(0, SAUVE.series).map((q) => serie(q, X[e.id])).filter(Boolean); if (s.length) ex.push({ id:e.id, k:/^\w{1,20}$/.test(e.k) ? String(e.k) : '', ...(Array.isArray(e.o) && e.o.length === 2 && e.o.every((v) => num(v, 1, 200000)) ? { o:e.o } : {}), s });
     }
     if (!ex.length) { E.seances++; continue; }
     const y = { sid:h.sid, n:PGS().propre(h.n, 18) || L`Séance importée`, t:h.t, dur: temps(h.dur, 1e6) ? h.dur : 0 }; for (const k of ['tw','tp']) if (temps(h[k], 1e6)) y[k] = h[k]; if (num(h.pv, 1, 7)) y.pv = Math.round(h.pv); y.ex = ex; if (/^[a-z0-9]{2,20}$/.test(h.pg)) y.pg = h.pg; if (h.f === 2) y.f = 2; hist.push(y);
@@ -144,9 +152,9 @@ function migrerSeance(w, X){
 }
 /* ce qui a été écarté, en phrases courtes ; liste vide si tout est repris */
 function direEcarts(E){
-  const l = [],  som = (o) => Object.values(o).reduce((a, b) => a + b, 0), x = som(E.exos);
+  const l = [], som = (o) => Object.values(o).reduce((a, b) => a + b, 0), cles = Object.keys(E.exos), plus = E.exosPlus || 0, x = som(E.exos) + plus;
   if (E.seances) l.push(plur(E.seances, 'séance illisible ou vide', 'séances illisibles ou vides'));
-  if (x) l.push(plur(x, 'passage sur un exercice inconnu', 'passages sur un exercice inconnu') + ' (' + Object.keys(E.exos).join(', ') + ')');
+  if (x) { const max = SAUVE.apercuInconnus, reste = cles.length - max + plus, liste = reste > 1 ? cles.slice(0, max).join(', ') + ', ' + L`et ${reste} autres` : cles.join(', '); l.push(plur(x, 'passage sur un exercice inconnu', 'passages sur un exercice inconnu') + ' (' + liste + ')'); }
   if (E.series) l.push(plur(E.series, 'série illisible', 'séries illisibles'));
   if (E.temps) l.push(plur(E.temps, 'durée illisible', 'durées illisibles'));
   if (E.reglages) l.push(plur(E.reglages, 'réglage remis par défaut', 'réglages remis par défaut'));
@@ -161,4 +169,4 @@ const ranger = (hist) => { const p = PRG().PROGRAMME; return p.ranger ? p.ranger
 function EXR(){ return typeof EX !== 'undefined' ? EX : require('./data.js').EX; }
 const PGS = () => typeof lireProgrammes !== 'undefined' ? { lireProgrammes, propre } : require('./programmes.js');
 function PRG(){ return typeof SEANCES !== 'undefined' ? { SEANCES, PROGRAMME } : require('./programmes.js'); }
-if (typeof module !== 'undefined') module.exports = { sansKg, uniteSimple, uSerie, vueSerie, monte, allureFaite, enKm, dureeTxt, distTxt, valTxt, niveauTxt, pasValeur, lireDuree, migrer, migrerSeance, REGLAGES, lireKg, fmtKg, disques, corps, monter, plage, seuil, memeObjectif, montees, classeOk, conseil, depart, baisse, suspect, ordre, suivante, lireSauvegarde, parMuscle, apresSeance, ranger, direEcarts };
+if (typeof module !== 'undefined') module.exports = { SAUVE, sansKg, uniteSimple, uSerie, vueSerie, monte, allureFaite, enKm, dureeTxt, distTxt, valTxt, niveauTxt, pasValeur, lireDuree, migrer, migrerSeance, REGLAGES, lireKg, fmtKg, disques, corps, monter, plage, seuil, memeObjectif, montees, classeOk, conseil, depart, baisse, suspect, ordre, suivante, lireSauvegarde, parMuscle, apresSeance, ranger, direEcarts };

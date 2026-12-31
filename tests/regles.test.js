@@ -165,3 +165,34 @@ test('durée tapée : un chiffre après la virgule est une fraction de minute, d
 });
 
 test('« Tapis incliné » propose la marche inclinée sur tapis en premier', () => { for (const n of ['Tapis incliné', 'Marche inclinée', 'Incline treadmill']) { const q = I.reconnaitre(n); ok.equal(q.id || q.sug[0], 'tapis_incl', n); } });
+
+test('sauvegarde : taille, collections et exercices inconnus bornés', () => {
+  /* texte trop long refusé */
+  ok.equal(L.lireSauvegarde('{"hist":[]}' + ' '.repeat(L.SAUVE.fichier)), null);
+  /* objet déjà parsé accepté */
+  ok.equal(L.lireSauvegarde({ hist: [{ sid: 's1', t: 1e12, ex: [{ id: 'squat', s: [{ kg: 80, reps: 5 }] }] }] }).hist.length, 1);
+  /* exercices personnalisés et programmes bornés dans lireProgrammes */
+  const exos = {}; for (let i = 0; i < 2500; i++) exos['x' + String(i).padStart(6, '0')] = { n: 'Exo ' + i, c: 'barre', mu: 'pec' };
+  const progs = Array.from({ length: 100 }, (_, i) => ({ id: 'p' + i, n: 'Prog ' + i, seances: [] }));
+  const q = P.lireProgrammes({ exos, progs });
+  ok.equal(Object.keys(q.exos).length, P.LIM.exos);
+  ok.equal(q.progs.length, P.LIM.progs);
+  /* 2 500 identifiants inconnus : E.exos et direEcarts restent compacts */
+  const histInc = Array.from({ length: 50 }, (_, s) => ({ sid: 's' + s, t: 1e12 + s, ex: Array.from({ length: 50 }, (_, j) => ({ id: 'inc_' + (s * 50 + j), s: [{ kg: 10, reps: 10 }] })) }));
+  const rInc = L.lireSauvegarde({ hist: histInc });
+  ok.equal(Object.keys(rInc.ecarte.exos).length, L.SAUVE.exosInconnus);
+  ok.equal(rInc.ecarte.exosPlus, 2500 - L.SAUVE.exosInconnus);
+  const msg = L.direEcarts(rInc.ecarte).join(' ; ');
+  ok.ok(msg.length <= 1000, 'direEcarts trop long : ' + msg.length);
+  ok.match(msg, /2500 passages sur un exercice inconnu/);
+  ok.match(msg, /et 2495 autres/);
+  /* bornes sur hist, h.ex, e.s et x.d */
+  const tropHist = Array.from({ length: L.SAUVE.hist + 10 }, (_, i) => ({ sid: 's1', t: 1e12 + i, ex: [{ id: 'squat', s: [{ kg: 60, reps: 5 }] }] }));
+  const rHist = L.lireSauvegarde({ hist: tropHist });
+  ok.equal(rHist.hist.length, L.SAUVE.hist);
+  ok.equal(rHist.ecarte.seances, 10);
+  const tropDetail = L.lireSauvegarde({ hist: [{ sid: 's1', t: 1e12, ex: Array.from({ length: L.SAUVE.ex + 5 }, () => ({ id: 'squat', s: Array.from({ length: L.SAUVE.series + 5 }, () => ({ kg: 60, reps: 5, d: Array.from({ length: L.SAUVE.drops + 3 }, () => ({ kg: 40, reps: 5 })) })) })) }] });
+  ok.equal(tropDetail.hist[0].ex.length, L.SAUVE.ex);
+  ok.equal(tropDetail.hist[0].ex[0].s.length, L.SAUVE.series);
+  ok.equal(tropDetail.hist[0].ex[0].s[0].d.length, L.SAUVE.drops);
+});
