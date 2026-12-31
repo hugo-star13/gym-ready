@@ -53,3 +53,7 @@ html{touch-action:manipulation}
 .feuille h3{font-size:17px;font-weight:750;margin-top:4px}.feuille ul{line-height:1.45;margin:0 0 8px;padding-left:20px}.feuille ul li{list-style:disc}
 .puces{display:flex;flex-wrap:wrap;gap:6px;padding:10px 0 4px}.puces button{flex:1;min-width:48px;min-height:44px;border:2px solid var(--texte);border-radius:4px;font-weight:700}.puces button[aria-pressed=true]{background:var(--texte);color:var(--fond)}
 .coche{display:grid;place-items:center;width:28px;height:28px;margin-left:auto;border:2px solid var(--texte);border-radius:4px;color:transparent;flex:none}[aria-pressed=true] .coche{background:var(--c);border-color:var(--c);color:var(--ct)}.bas .aide{margin:0 0 8px}
+/* édition de la séance en cours dans « Voir tout » */
+.pact{display:flex;align-items:center;gap:16px;padding-top:2px}.pact .lien{min-height:44px;font-size:14px;color:var(--gris)}.pact .lien:disabled{opacity:.4}.pact .poignee{margin-left:auto;width:44px;height:44px;display:flex;align-items:center;justify-content:center;flex:none}
+.plan>[data-glisse="planW"].glisse{background:var(--fond);box-shadow:0 6px 18px #0004;border-radius:4px}.plan>[data-glisse="planW"].glisse .poignee{cursor:grabbing;color:var(--texte)}
+.plan-aj{padding:14px 20px 0}

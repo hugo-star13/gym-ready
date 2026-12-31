@@ -165,3 +165,93 @@ test('durée tapée : un chiffre après la virgule est une fraction de minute, d
 });
 
 test('« Tapis incliné » propose la marche inclinée sur tapis en premier', () => { for (const n of ['Tapis incliné', 'Marche inclinée', 'Incline treadmill']) { const q = I.reconnaitre(n); ok.equal(q.id || q.sug[0], 'tapis_incl', n); } });
+
+test('réordonner pendant une séance : indices de cur, retour et rest.ref recalculés', () => {
+  const mk = () => ({
+    def: { slots: [{ k: 'k0' }, { k: 'k1' }, { k: 'k2' }, { k: 'k3' }] },
+    slots: [{ k: 'k0' }, { k: 'k1' }, { k: 'k2' }, { k: 'k3' }],
+    cur: { s: 1, x: 0, i: 0 },
+    retour: { cur: { s: 3, x: 0, i: 1 } },
+    rest: { ref: { s: 2, x: 0, i: 0 } }
+  });
+  let w = mk();
+  ok.equal(L.deplacerDansSeance(w, 1, 3), true);
+  ok.deepEqual(w.slots.map((s) => s.k), ['k0', 'k2', 'k3', 'k1']);
+  ok.deepEqual(w.def.slots.map((s) => s.k), ['k0', 'k2', 'k3', 'k1']);
+  ok.equal(w.cur.s, 3);
+  ok.equal(w.retour.cur.s, 2);
+  ok.equal(w.rest.ref.s, 1);
+  ok.equal(w.mod, 1);
+
+  w = mk();
+  ok.equal(L.deplacerDansSeance(w, 3, 1), true);
+  ok.deepEqual(w.slots.map((s) => s.k), ['k0', 'k3', 'k1', 'k2']);
+  ok.equal(w.cur.s, 2);
+  ok.equal(w.retour.cur.s, 1);
+  ok.equal(w.rest.ref.s, 3);
+
+  ok.equal(L.deplacerDansSeance(w, 2, 2), false);
+  ok.equal(L.deplacerDansSeance(w, -1, 1), false);
+});
+
+test('retirer un exercice pendant une séance : garde au moins un slot, détache rest.ref et remappe cur et retour', () => {
+  const sl = (k, done0 = false) => ({ k, alt: 'squat', data: [[{ done: done0 }, { done: false }]] });
+  const w = {
+    def: { slots: [{ k: 'k0' }, { k: 'k1' }, { k: 'k2' }] },
+    slots: [sl('k0', true), sl('k1', false), sl('k2', false)],
+    cur: { s: 2, x: 0, i: 0 },
+    retour: { cur: { s: 1, x: 0, i: 0 } },
+    rest: { ref: { s: 1, x: 0, i: 0 } }
+  };
+  let r = L.retirerDansSeance(w, 1);
+  ok.deepEqual(r, { ok: true, changeCur: false });
+  ok.deepEqual(w.slots.map((s) => s.k), ['k0', 'k2']);
+  ok.equal(w.cur.s, 1);
+  ok.equal(w.retour, undefined);
+  ok.deepEqual(w.rest.ref, { libre: true });
+  ok.equal(w.mod, 1);
+
+  w.rest = { ref: { s: 1, x: 0, i: 0 } };
+  r = L.retirerDansSeance(w, 1);
+  ok.deepEqual(r, { ok: true, changeCur: true });
+  ok.deepEqual(w.slots.map((s) => s.k), ['k0']);
+  ok.deepEqual(w.cur, { s: 0, x: 0, i: 1 });
+  ok.deepEqual(w.rest.ref, { libre: true });
+
+  ok.deepEqual(L.retirerDansSeance(w, 0), { ok: false, changeCur: false });
+  ok.equal(w.slots.length, 1);
+});
+
+test('synchroniser le programme après modification : conserve les clés k inchangées, crée une nouvelle clé si échangé, et passe lireProgrammes', () => {
+  const orig = [
+    { k: 'k1', id: 'squat', s: [[6, 8], [6, 8], [6, 8]], r: 120, mode: 'top', note: 'Ma note', warm: 1, fin: '', ss: '' },
+    { k: 'k2', id: 'couche', s: [[8, 12], [8, 12], [8, 12]], r: 90, mode: 'class', note: '', warm: 0, fin: '', ss: '' }
+  ];
+  let seq = 0;
+  const fakeId = (p) => p + 'neuf' + (++seq);
+  const w = {
+    def: {
+      slots: [
+        { k: 'k2', s: [[8, 12], [8, 12], [8, 12]], r: 90, mode: 'class', note: P.MODES.class[1], warm: 0 },
+        { k: 'k1', s: [[6, 8], [6, 8], [6, 8]], r: 120, mode: 'top', note: 'Ma note', warm: 1 },
+        { k: 'kajout', s: [[8, 12], [8, 12], [8, 12]], r: 90, mode: 'class', note: P.MODES.class[1], warm: 0 }
+      ]
+    },
+    slots: [
+      { k: 'k2', alt: 'dips' }, /* free swap mid-exercise on k2 (dips not in couche.alt) */
+      { k: 'k1', alt: 'squat' }, /* unchanged original slot moved to index 1 */
+      { k: 'kajout', alt: 'curl_halt' } /* newly added slot */
+    ]
+  };
+  const PLUS = ['u', 'int', 'kg0', 'cote', 'pb', 'al'];
+  const res = L.synchroniserPlaces(orig, w, EX, P.MODES, PLUS, fakeId);
+  ok.equal(res.length, 3);
+  ok.equal(res[0].k, 'kneuf1');
+  ok.equal(res[0].id, 'dips');
+  ok.equal(res[0].note, '');
+  ok.strictEqual(res[1], orig[0]); /* unchanged k1 preserved with note & settings */
+  ok.equal(res[2].k, 'kajout');
+  ok.equal(res[2].id, 'curl_halt');
+  const lu = P.lireProgrammes({ progs: [{ id: 'p1', n: 'Test', seances: [{ id: 's1', n: 'A', j: 1, places: res }] }] });
+  ok.equal(lu.progs[0].seances[0].places.length, 3);
+});

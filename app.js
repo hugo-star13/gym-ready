@@ -183,9 +183,12 @@ function repere(id, i, z) {
   const v = dernier(id) ? id : EX[id].p, d = v && (dernier(v, sien(z)) || dernier(v)); if (!d) return ''; const q = d.s[i] || premiere(d.s); return `<div class="rep"><span>${L`Repère, ${nomV(v).toLowerCase()} le ${jourC(q.t)}`}</span><b>${faitTxt(v, q)}</b></div>`;
 }
 function autreProg(id, i, z) { const a = ailleurs(id, z), q = a && (a.s[i] || premiere(a.s)); return a ? `<p class="aprog">${L`Autre programme, ${jourC(q.t)}`}${DP}<b>${faitTxt(id, q)}</b></p>` : ''; }
-function choisir(k, on, act, deja) { const z = slotDe(k); ouvrir({ html: `<h2>${L`Choisis ta variante`}</h2><p class="aide">${deja ? L`Tes séries déjà faites restent en « ${deja} ». Les suivantes passent à la nouvelle variante.` : L`Chacune garde son propre historique.`}</p><div class="vars">${z.alt.map((id) => `<button data-a="${act}" data-k="${k}" data-v="${id}" aria-pressed="${id === on}"><img src="${img(id)}" alt="" loading="lazy"><div><b>${EX[id].n}</b><span>${dernTxt(id)}</span></div>${id === on ? ico.ok : ''}</button>`).join('')}</div><button class="gris" data-a="mno">${L`Fermer`}</button>` }); }
+function choisir(k, on, act, deja, s) {
+  const z = slotDe(k), vars = z && z.alt.length > 1;
+  ouvrir({ html: `<h2>${vars ? L`Choisis ta variante` : L`Changer d’exercice`}</h2><p class="aide">${deja ? L`Tes séries déjà faites restent en « ${deja} ». Les suivantes passent à la nouvelle variante.` : L`Chacune garde son propre historique.`}</p>${vars ? `<div class="vars">${z.alt.map((id) => `<button data-a="${act}" data-k="${k}" data-v="${id}"${s == null ? '' : ` data-s="${s}"`} aria-pressed="${id === on}"><img src="${img(id)}" alt="" loading="lazy"><div><b>${EX[id].n}</b><span>${dernTxt(id)}</span></div>${id === on ? ico.ok : ''}</button>`).join('')}</div>` : ''}${act === 'altw' ? `<button class="${vars ? 'gris' : 'gros'}" data-a="wswap" data-v="${s}">${L`Choisir un autre exercice`}</button>` : ''}<button class="gris" data-a="mno">${L`Fermer`}</button>` });
+}
 const nomV = (id) => EX[id].v || EX[id].n;
-const btnVar = (k, on, act) => `<button class="var outil" data-a="${act}" data-v="${k}" data-on="${on}">${L`Changer, ${slotDe(k).alt.length} variantes`}</button>`;
+const btnVar = (k, on, act, s) => { const n = slotDe(k).alt.length; return `<button class="var outil" data-a="${act}" data-v="${k}" data-on="${on}"${s == null ? '' : ` data-s="${s}"`}>${n > 1 ? L`Changer, ${n} variantes` : L`Changer d’exercice`}</button>`; };
 
 /* saisie refusée : la raison s'écrit sous la case, et s'efface à la frappe suivante */
 function refuser(i, m) { const c = i.closest('.champ'), b = i.closest('.deux,.saisie,.charge') || c; accepter(i); c.classList.add('faux'); i.setAttribute('aria-invalid', 'true'); i.setAttribute('aria-describedby', 'refus'); b.insertAdjacentHTML('afterend', `<p class="faute" id="refus" role="alert">${m}</p>`); }
@@ -330,9 +333,68 @@ function oubliee() {
 function repartir() {
   const w = W(); if (!w) return; const m = Date.now(); w.absent = (w.absent || 0) + m - activite(w); w.repris = m; w.rest = null; w.deb = null; w.pp = null; Pont.stop(); V = { p: 'set' }; garder(); dessiner();
 }
+function echangerW(s, v) {
+  const w = W(), sl = w.slots[s], z = w.def.slots[s];
+  if (!sl || !z || sl.alt === v) return;
+  const faites = sl.data[0].some((q) => q.done);
+  if (z.alt.includes(v)) {
+    if (faites) sl.data[0].forEach((q) => { if (q.done && !q.v) q.v = sl.alt; }); else sl.warm = null;
+    sl.alt = v; S.alts[sl.k] = v;
+  } else {
+    if (faites) sl.data[0].forEach((q) => { if (q.done && !q.v) q.v = sl.alt; });
+    else { sl.warm = null; const k = neufId('k'); z.k = sl.k = k; }
+    const avant = uniteDe(EX[sl.alt], z.u), u = uniteDe(EX[v], avant);
+    const dropSs = u !== avant || z.ss === v;
+    if (u !== avant) {
+      z.s = z.s.map(() => plageDe(v, u).slice());
+      Object.assign(z, { ss: undefined, fin: undefined, warm: 0, mode: 'class' });
+      if (Object.values(MODES).some((m) => m[1] === z.note)) z.note = MODES.class[1];
+    }
+    if (u !== 'reps' || !EX[v].c || sansKg(EX[v].c)) { z.warm = 0; z.fin = undefined; }
+    if (!monte(EX[v], u)) { z.mode = 'class'; if (Object.values(MODES).some((m) => m[1] === z.note)) z.note = MODES.class[1]; }
+    if (dropSs && z.ss) {
+      z.ss = undefined; sl.data.splice(1);
+      if (w.cur.s === s && w.cur.x === 1) w.cur.x = 0;
+      if (w.retour && w.retour.cur.s === s && w.retour.cur.x === 1) delete w.retour;
+      if (w.rest && w.rest.ref && w.rest.ref.s === s && w.rest.ref.x === 1) w.rest.ref = { libre: true };
+    }
+    for (const c of PLUS) delete z[c];
+    if (u !== cibles(EX[v])[0]) z.u = u;
+    z.alt = [v, ...(EX[v].alt || []).filter((a) => a !== z.ss && EX[a] && cibles(EX[a]).includes(u))];
+    sl.alt = v; w.mod = 1;
+  }
+  if (s === w.cur.s) { const i = sl.data[0].findIndex((q) => !q.done); aller({ s, x: 0, i: i < 0 ? 0 : i }); }
+  if (w.rest) alarme();
+  garder();
+}
+function ajouterW(ids) {
+  const w = W(); if (!w || !ids.length) return;
+  for (const id of ids) {
+    if (w.slots.length >= LIM.places) break;
+    const e = EX[id], u = uniteDe(e), k = neufId('k');
+    const z = { k, alt: [id, ...(e.alt || []).filter((a) => EX[a] && cibles(EX[a]).includes(u))], s: (e.ms === 'cardio' ? [0] : [0, 0, 0]).map(() => plageDe(id).slice()), r: 90, mode: 'class', note: MODES.class[1], warm: 0, fin: undefined, ss: undefined };
+    w.def.slots.push(z);
+    w.slots.push({ k, alt: id, data: vide(z), warm: null });
+    w.mod = 1;
+  }
+  garder();
+}
+function deplacerW(de, vers) {
+  const w = W(); if (!deplacerDansSeance(w, de, vers)) return;
+  if (w.rest) alarme();
+  garder(); dessiner(false);
+}
+function trouverSeanceProg(sid) {
+  for (const p of S.progs) { const s = p.seances.find((z) => z.id === sid); if (s) return { prog: p, seance: s }; }
+  return null;
+}
 /* fete : faux quand une autre séance démarre aussitôt, pas d'encart entre les deux */
-function terminer(fete = true) {
-  const w = W(); Pont.stop(); const der = activite(w), oubli = Date.now() - der >= 36e5; /* restée ouverte plus d'une heure sans série : la durée s'arrête à la dernière */
+function terminer(fete = true, choix) {
+  const w = W();
+  const orig = w.mod && fete && choix === undefined && trouverSeanceProg(w.sid);
+  if (orig) return ouvrir({ t: L`Mettre à jour le programme ?`, p: L`Tu as modifié les exercices de « ${orig.seance.n} ». Veux-tu garder ces changements pour les prochaines fois ?`, ok: L`Mettre à jour le programme`, no: L`Juste pour aujourd’hui`, fn: () => terminer(fete, true), non: () => terminer(fete, false) });
+  if (choix === true) { const o = trouverSeanceProg(w.sid); if (o) { o.seance.places = synchroniserPlaces(o.seance.places, w, EX, MODES, PLUS, neufId); maj2(); } }
+  Pont.stop(); const der = activite(w), oubli = Date.now() - der >= 36e5; /* restée ouverte plus d'une heure sans série : la durée s'arrête à la dernière */
   if (oubli) w.tp = Math.max(0, (w.tp || 0) - (w.ap || 0)); else if (w.rest) w.tp = (w.tp || 0) + borne(Date.now() - w.rest.deb, PAUSE_MAX); else travail();
   const ex = []; w.slots.forEach((sl, s) => sl.data.forEach((d, x) => { const par = {}; d.forEach((q, i) => { if (!q.done) return; const id = exId(s, x, i), l = par[id] = par[id] || [], note = (m) => sansKg(EX[id].c) ? { kg: 0, lv: m.kg, reps: m.reps } : { kg: m.kg, reps: m.reps }, y = note(q); for (const k of ['u', 'sec', 'm', 'int']) if (q[k] != null) y[k] = q[k]; if (l.length !== i) y.i = i; if (q.d && q.d.length) y.d = q.d.map(note); if (q.w != null) y.w = q.w; if (q.p != null) y.p = q.p; l.push(y); }); Object.keys(par).forEach((id) => ex.push({ id, k: sl.k, o: plage(w.def.slots[s], 0), s: par[id] })); }));
   const nom = w.def.n; S.w = null; if (!ex.length) { V = { p: DEPART }; garder(); return dessiner(); }
@@ -464,7 +526,7 @@ function pSet() {
   const w = W(), o = w.cur, z = slotW(o.s), sl = w.slots[o.s], id = exId(o.s, o.x, o.i), e = EX[id], h = echauffe(o.s);
   const sv = w.slots[o.s + 1], suite = sv ? `<button class="ens" data-a="slot" data-v="${o.s + 1}"><span>${L`Ensuite`}${DP}<b>${EX[sv.alt].n}</b></span>${ico.sui}</button>` : '';
   const fini = `<button class="lien fin" data-a="finir">${L`Terminer la séance`}</button>`;
-  const chips = z.alt.length > 1 && !w.fin && sl.data[0].some((q) => !q.done) ? btnVar(z.k, sl.alt, 'ouvrirw') : '';
+  const chips = !w.fin && sl.data[0].some((q) => !q.done) ? btnVar(z.k, sl.alt, 'ouvrirw', o.s) : '';
   if (h && !h.list) return `<div class="scr sol">${entete(e.n, L`Échauffement`)}${visuel(id, L`Première fois`, L`Donne la charge que tu vises. L’app calcule tes montées.`, chips)}<div class="rangs"></div><div class="bas"><button class="gris" data-a="passerech">${L`Passer l’échauffement`}</button></div>${fini}<section class="panneau fixe"><div class="pt"><b>${L`Charge visée`}</b><span>${L`Série ${1}`}, ${deA(plage(z, 0))} ${L`reps`}</span></div>${repere(id, 0, z)}${charge(w.buf.kg, id)}<button class="gros" data-a="valider">${L`Préparer l’échauffement`}</button></section></div>`;
   if (h) {
     const j = h.list.findIndex((q) => !q.done);
@@ -515,12 +577,13 @@ function pRest() {
   <div class="bas colle">${r.avert && S.reg.son ? `<p class="avert">${L`Garde l’écran allumé : téléphone verrouillé, l’alarme ne sonne pas.`}</p>` : ''}<button class="gros" data-a="finpause">${L`Fin de pause, je commence`}</button></div></div>`;
 }
 function pPlan() {
-  const w = W(), z = sea(w.sid), tot = w.slots.reduce((a, sl) => a + sl.data.reduce((b, d) => b + d.length, 0), 0), h = echauffe(w.cur.s);
-  const bloc = (sl, s) => `<div${sl.data.length > 1 ? ' class="grp"' : ''}>` + sl.data.map((d, x) => { const id = exId(s, x), c = EX[id].c, q = slotW(s);
+  const w = W(), z = sea(w.sid), tot = w.slots.reduce((a, sl) => a + sl.data.reduce((b, d) => b + d.length, 0), 0), h = echauffe(w.cur.s), n = w.slots.length;
+  const bloc = (sl, s) => `<div data-glisse="planW"${sl.data.length > 1 ? ' class="grp"' : ''}>` + sl.data.map((d, x) => { const id = exId(s, x), c = EX[id].c, q = slotW(s);
     return `<button class="pb" data-a="slot" data-v="${s}"><div class="pn"><b>${EX[id].n}</b><span>${q.ss ? L`superset, repos ${texteRepos(q.r)}` : L`repos ${texteRepos(q.r)}`}</span></div><div class="pc">${d.map((y, i) => { const o = { s, x, i }, on = !h && w.cur.s === s && w.cur.x === x && w.cur.i === i && !y.done, k = y.done ? y.kg : proposition(o), g = !y.done && conseilDe(o), l = plage(q, i);
-      return `<i class="${y.done ? 'f' : on ? 'on' : ''}"><b>${y.done ? setTxt(exId(s, x, i), y) : k == null ? L`À choisir` : (g && g.up && g.kg === k ? '↑ ' : '') + (c === 'aide' && k ? L`Aide ${fmtKg(k)}` : !c ? valTxt(id, EX[id], uPlace(q, id), l[0]) : sansKg(c) ? kgCourt(c, k) : kgCourt(c, k) + ' kg')}</b><small>${y.done ? ico.ok + (y.d ? '+ ' + y.d.map((m) => m.reps).join(' + ') + ' ' + L`reps` : y.v && y.v !== sl.alt ? nomV(y.v).split(' ')[0].toLowerCase() : c === 'aide' && y.kg ? L`d’aide, fait` : L`fait`) : !c && l[0] === l[1] && !q.al ? '' : butTxt(q, id, i)}</small></i>`; }).join('')}</div></button>`; }).join('') + '</div>';
+      return `<i class="${y.done ? 'f' : on ? 'on' : ''}"><b>${y.done ? setTxt(exId(s, x, i), y) : k == null ? L`À choisir` : (g && g.up && g.kg === k ? '↑ ' : '') + (c === 'aide' && k ? L`Aide ${fmtKg(k)}` : !c ? valTxt(id, EX[id], uPlace(q, id), l[0]) : sansKg(c) ? kgCourt(c, k) : kgCourt(c, k) + ' kg')}</b><small>${y.done ? ico.ok + (y.d ? '+ ' + y.d.map((m) => m.reps).join(' + ') + ' ' + L`reps` : y.v && y.v !== sl.alt ? nomV(y.v).split(' ')[0].toLowerCase() : c === 'aide' && y.kg ? L`d’aide, fait` : L`fait`) : !c && l[0] === l[1] && !q.al ? '' : butTxt(q, id, i)}</small></i>`; }).join('')}</div></button>`; }).join('')
+    + `<div class="pact"><button class="lien" data-a="ouvrirw" data-v="${sl.k}" data-on="${sl.alt}" data-s="${s}" ${sl.data[0].some((q) => !q.done) ? '' : 'disabled'} aria-label="${L`Changer d’exercice, ${EX[sl.alt].n}`}">${L`Changer`}</button><button class="lien" data-a="supw" data-v="${s}" ${n <= 1 ? 'disabled' : ''} aria-label="${L`Retirer ${EX[sl.alt].n}`}">${L`Retirer`}</button>${n > 1 ? `<button class="mt poignee" data-a="deplacer" data-v="${sl.k}" data-g="planW" aria-label="${L`Déplacer ${EX[sl.alt].n}`}">${Glisser.ico}</button>` : ''}</div></div>`;
   return `<div class="scr"><header class="bande"><div class="hl"><button class="ret" data-a="quitplan" aria-label="${L`Retour`}">${ico.ret}</button>${w.rest ? `<button class="pill" data-a="versrepos" id="pill">${pilule()}</button>` : `<span id="chr">${mmss(Math.floor(ecoule(w) / 1000))}</span>`}</div><h1>${z.n}</h1><p>${L`${plur(tot - reste(), 'série')} sur ${tot}`}${h && h.list ? ', ' + L`échauffement en cours` : ''}</p></header>
-  <div class="plan">${w.slots.map(bloc).join('')}</div><p class="note">${L`Touche un exercice pour y aller.`}</p><button class="lien fin" data-a="finir">${L`Terminer la séance`}</button><div class="bas colle"><button class="gros" data-a="quitplan">${w.rest ? L`Retour à la pause` : L`Retour à ma série`}</button></div></div>`;
+  <div class="plan">${w.slots.map(bloc).join('')}</div><div class="plan-aj"><button class="gris" data-a="ajw" ${n >= LIM.places ? 'disabled' : ''}>${L`Ajouter des exercices`}</button></div><p class="note">${L`Touche un exercice pour y aller.`}</p><button class="lien fin" data-a="finir">${L`Terminer la séance`}</button><div class="bas colle"><button class="gros" data-a="quitplan">${w.rest ? L`Retour à la pause` : L`Retour à ma série`}</button></div></div>`;
 }
 const MOTS = ['Aucune', 'Une', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six'];
 /* 6 séances sans export : on le propose dans le bilan */
@@ -688,13 +751,17 @@ const A = Object.assign({}, ACTIONS_E, {
   plan() { V = { p: 'plan' }; dessiner(); },
   quitplan() { V = { p: W().rest ? 'rest' : 'set' }; dessiner(); },
   tech: technique,
-  ouvrirw(v, b) { const q = W().slots[W().cur.s].data[0].filter((y) => y.done).pop(); choisir(v, b.dataset.on, 'altw', q && nomV(q.v || b.dataset.on)); },
+  ouvrirw(v, b) { const s = b && b.dataset.s != null ? +b.dataset.s : W().cur.s, q = W().slots[s].data[0].filter((y) => y.done).pop(); choisir(v, b.dataset.on, 'altw', q && nomV(q.v || b.dataset.on), s); },
   ouvriralt(v, b) { choisir(v, b.dataset.on, 'alt'); },
   alt(v, b) { fermer(); S.alts[b.dataset.k] = v; garder(); dessiner(false); },
-  altw(v) {
-    fermer(); const w = W(), s = w.cur.s, sl = w.slots[s]; if (sl.alt === v) return;
-    if (sl.data[0].some((q) => q.done)) sl.data[0].forEach((q) => { if (q.done && !q.v) q.v = sl.alt; }); else sl.warm = null;
-    sl.alt = v; S.alts[sl.k] = v; const i = sl.data[0].findIndex((q) => !q.done); aller({ s, x: 0, i: i < 0 ? 0 : i }); if (w.rest) alarme(); garder(); dessiner(false);
+  altw(v, b) { fermer(); const s = b && b.dataset.s != null ? +b.dataset.s : W().cur.s; echangerW(s, v); dessiner(false); },
+  wswap(v) { fermer(); V = { p: 'choix', but: 'wswap', s: +v, de: V.p }; dessiner(); },
+  ajw() { V = { p: 'choix', but: 'wadd', sel: [] }; dessiner(); },
+  supw(v) {
+    const w = W(), s = +v, sl = w.slots[s]; if (!sl || w.slots.length <= 1) return;
+    const f = () => { const r = retirerDansSeance(w, s); if (!r.ok) return; if (r.changeCur) remplir(); if (w.rest) alarme(); garder(); dessiner(false); };
+    if (sl.data.some((d) => d.some((q) => q.done))) return ouvrir({ t: L`Retirer ${EX[sl.alt].n} ?`, p: L`Ses séries déjà validées dans cette séance seront effacées.`, ok: L`Retirer`, fn: f });
+    f();
   },
   slot(v, b) { const carte = b && b.matches('.pb') ? [...document.querySelectorAll('.pb')].indexOf(b) : -1; const w = W(), s = +v, o = ordre(w.slots[s]), q = o.find((y) => !w.slots[s].data[y.x][y.i].done); if (q) aller(Object.assign({ s }, q)); else ouvrirSerie(Object.assign({ s }, o[0])); if (w.rest) alarme(); V = { p: 'set', ...(carte < 0 ? {} : { carte }) }; garder(); dessiner(); },
   /* rien juste après un + ou un −, ni quand le clavier vient de faire bouger l'écran */
