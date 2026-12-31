@@ -6,7 +6,9 @@ const seanceE = () => prog(V.id).seances.find((z) => z.id === V.s), placeE = () 
 const plages = (s) => { const l = s.map((x) => x[0] === x[1] ? x[0] : x[0] + '-' + x[1]); return s.length + ' × ' + (l.every((x) => x === l[0]) ? l[0] : l.join(', ')); };
 function maj2() { const p = installerProgrammes(S.progs, S.prog); if (p) S.prog = p.id; S.mod = Date.now(); garder(); }
 /* un exercice ajouté par la personne : pas d'image, mais des muscles comptés dans le bilan */
-function installerExos() { for (const [k, x] of Object.entries(S.exos)) { EX[k] = { n: x.n, c: x.c, m: MUSCLES[x.mu], mu: x.mu, alt: [], f: [x.mu], perso: 1, ...(x.d ? { d: 1 } : {}), ...(x.ms ? { ms: x.ms } : {}) }; TRAVAIL[k] = { p: [x.mu], s: [] }; } }
+let exosVer = 0, histVer = 0;
+function invaliderHist() { histVer++; }
+function installerExos() { for (const [k, x] of Object.entries(S.exos)) { EX[k] = { n: x.n, c: x.c, m: MUSCLES[x.mu], mu: x.mu, alt: [], f: [x.mu], perso: 1, ...(x.d ? { d: 1 } : {}), ...(x.ms ? { ms: x.ms } : {}) }; TRAVAIL[k] = { p: [x.mu], s: [] }; } exosVer++; }
 
 const tete = (titre, sous, ret) => `<header class="bande seance ed"><div class="hl"><button class="ret" data-a="${ret || 'remonter'}" aria-label="${L`Retour`}">${ico.ret}</button></div><h1>${titre}</h1>${sous ? `<p>${sous}</p>` : ''}</header>`;
 const ligneE = (a, v, corps, n, nom) => `<div class="li" data-glisse="${a}"><button data-a="${a}" data-v="${v}">${corps}</button>${n > 1 ? `<button class="mt poignee" data-a="deplacer" data-v="${v}" data-g="${a}" aria-label="${L`Déplacer ${nom}`}">${Glisser.ico}</button>` : ''}</div>`;
@@ -91,11 +93,11 @@ const plat = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,
 const GR = [[L`Pectoraux`, ['pec', 'dentele']], [L`Dos`, ['dos', 'trap', 'lombaires']], [L`Épaules`, ['delt_ant', 'delt_lat', 'delt_post', 'coiffe']], [L`Bras`, ['biceps', 'triceps', 'avant_bras']], [L`Cuisses`, ['quadris', 'ischios', 'adducteurs', 'flechisseurs_hanche']], [L`Fessiers`, ['fessiers', 'moyen_fessier']], [L`Mollets et tibias`, ['mollets', 'tibial']], [L`Abdos`, ['abdos', 'obliques']], [L`Cou`, ['cou']]];
 const PAGE = 60; /* les exercices courants d'abord, puis la suite à la demande */
 /* index refait quand un exercice personnel change ; ceux déjà pratiqués montent un peu */
-let CHERCHE = null, SIGNE = '';
+let CHERCHE = null, CHERCHE_VER = -1, FAITS = null, FAITS_VER = -1, FAITS_HIST = null, attenteQ = 0;
 function trouver(q, garde) {
-  const s = Object.entries(EX).map(([id, e]) => id + (e.perso ? e.n : '')).join();
-  if (s !== SIGNE) { SIGNE = s; CHERCHE = chercheur(Object.entries(EX).map(([id, e]) => ({ id, n: e.n, en: e.en, m: [e.m, e.o].filter(Boolean), r: [e.r, e.fr].filter(Boolean) }))); }
-  const faits = new Set(S.hist.flatMap((h) => h.ex.map((e) => e.id))); return CHERCHE(q, { garde, plus: (id) => (EX[id].perso ? 4 : 0) + (faits.has(id) ? 3 : 0) });
+  if (!CHERCHE || CHERCHE_VER !== exosVer) { CHERCHE_VER = exosVer; CHERCHE = chercheur(Object.entries(EX).map(([id, e]) => ({ id, n: e.n, en: e.en, m: [e.m, e.o].filter(Boolean), r: [e.r, e.fr].filter(Boolean) }))); }
+  if (!FAITS || FAITS_VER !== histVer || FAITS_HIST !== S.hist) { FAITS_VER = histVer; FAITS_HIST = S.hist; FAITS = new Set(S.hist.flatMap((h) => h.ex.map((e) => e.id))); }
+  return CHERCHE(q, { garde, plus: (id) => (EX[id].perso ? 4 : 0) + (FAITS.has(id) ? 3 : 0) });
 }
 function resultats() {
   const g = V.g === '' || V.g == null ? null : GR[V.g][1], non = V.but === 'ss' ? placeE().id : V.but === 'imp' && V.v.endsWith('.s') ? cibleI(V.v.slice(0, -2)).id : '';
@@ -112,6 +114,7 @@ function barreChoix() {
   return `${placesLibres() ? '' : `<p class="aide">${L`Maximum atteint : ${LIM.places} exercices par séance.`}</p>`}<button class="gros" data-a="ajsel">${L`Ajouter ${plur(V.sel.length, 'exercice')}`}</button>${creer('lien fin')}`;
 }
 function pChoix() {
+  clearTimeout(attenteQ); attenteQ = 0;
   return `<div class="scr">${tete(V.but === 'ss' ? L`Exercice à enchaîner` : V.sel ? L`Choisis tes exercices` : L`Choisis un exercice`, V.but === 'imp' ? L`Pour : ${cibleI(V.v).nom}` : seanceE().n)}<div class="cherche"><label class="txt"><input id="qe" type="search" placeholder="${L`Rechercher`}" autocomplete="off" enterkeyhint="search" aria-label="${L`Rechercher un exercice`}" value="${propre(V.q, 40)}"></label><label class="txt"><select id="ge" aria-label="${L`Muscle`}"><option value="">${L`Tous les muscles`}</option>${GR.map((q, i) => `<option value="${i}" ${String(i) === V.g ? 'selected' : ''}>${q[0]}</option>`).join('')}</select></label></div><div class="choix${V.sel ? ' multi' : ''}" id="le">${resultats()}</div><div class="bas colle" id="bc">${barreChoix()}</div></div>`;
 }
 const compte2 = (x) => x.ms === 'cardio' ? 'c' : x.ms ? 'm' : x.d ? '1' : '';
@@ -125,7 +128,7 @@ const reglerProfondeur = () => Object.assign(PROF, { progs: 1, prog: 2, import: 
 const dessus = () => V.but === 'imp' ? { p: 'apercu' } : ({ import: { p: 'progs' }, apercu: { p: 'import' }, progs: { p: 'home' }, prog: { p: 'progs' }, seanceE: { p: 'prog', id: V.id }, placeE: { p: 'seanceE', id: V.id, s: V.s }, choix: V.k ? { p: 'placeE', id: V.id, s: V.s, k: V.k } : { p: 'seanceE', id: V.id, s: V.s } })[V.p];
 
 const ACTIONS_E = { ...ACTIONS_I,
-  suite() { V.nb = (V.nb || PAGE) + PAGE; $('#le').innerHTML = resultats(); },
+  suite() { clearTimeout(attenteQ); attenteQ = 0; V.nb = (V.nb || PAGE) + PAGE; $('#le').innerHTML = resultats(); },
   accueil() { V = { p: 'home' }; dessiner(); },
   remonter() {
     if (V.but === 'imp') return retourI();
@@ -194,7 +197,7 @@ function ouvrirSeance(p, neuf) { const z = { id: neufId('s'), n: nomSeance(p), j
 const titrer = (n) => { const h = $('#app h1'); setTimeout(() => { h.textContent = n; }, 300); };
 /* champs de l'éditeur : l'écran n'est pas redessiné, sinon le bouton touché juste après serait perdu */
 document.addEventListener('change', (e) => {
-  const t = e.target, c = t.dataset.c; if (t.id === 'ge') { V.g = t.value; V.nb = 0; $('#le').innerHTML = resultats(); return; } if (!c || !V.id) return;
+  const t = e.target, c = t.dataset.c; if (t.id === 'ge') { clearTimeout(attenteQ); attenteQ = 0; V.g = t.value; V.nb = 0; $('#le').innerHTML = resultats(); return; } if (!c || !V.id) return;
   if (c === 'prog') { const p = prog(V.id); p.n = propre(t.value, 30) || p.n; t.value = p.n; titrer(p.n); }
   else if (c === 'seance') { const z = seanceE(); z.n = propre(t.value, 18) || z.n; t.value = z.n; titrer(z.n); }
   else if (c === 'jour') seanceE().j = +t.value;
@@ -204,7 +207,14 @@ document.addEventListener('change', (e) => {
     t.closest('.edit').querySelectorAll('.puces button').forEach((b) => b.setAttribute('aria-pressed', String(q.s.every((y) => y.join('-') === b.dataset.v)))); }
   maj2();
 });
-document.addEventListener('input', (e) => { if (e.target.id === 'qe') { V.q = e.target.value; V.nb = 0; $('#le').innerHTML = resultats(); } });
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'qe') {
+    V.q = e.target.value; V.nb = 0;
+    clearTimeout(attenteQ); attenteQ = 0;
+    if (!plier(V.q)) { const l = $('#le'); if (l) l.innerHTML = resultats(); }
+    else attenteQ = setTimeout(() => { attenteQ = 0; const l = $('#le'); if (l) l.innerHTML = resultats(); }, 100);
+  }
+});
 /* clavier ouvert pendant une recherche : en-tête réduit, pour voir plus de résultats ; « Ajouter » reste au-dessus du clavier, qui recouvre la page sur iPhone */
 let pousse = 0; const HAUT0 = Math.max(innerHeight, 1);
 function serrer() {

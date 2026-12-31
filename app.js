@@ -336,7 +336,7 @@ function terminer(fete = true) {
   if (oubli) w.tp = Math.max(0, (w.tp || 0) - (w.ap || 0)); else if (w.rest) w.tp = (w.tp || 0) + borne(Date.now() - w.rest.deb, PAUSE_MAX); else travail();
   const ex = []; w.slots.forEach((sl, s) => sl.data.forEach((d, x) => { const par = {}; d.forEach((q, i) => { if (!q.done) return; const id = exId(s, x, i), l = par[id] = par[id] || [], note = (m) => sansKg(EX[id].c) ? { kg: 0, lv: m.kg, reps: m.reps } : { kg: m.kg, reps: m.reps }, y = note(q); for (const k of ['u', 'sec', 'm', 'int']) if (q[k] != null) y[k] = q[k]; if (l.length !== i) y.i = i; if (q.d && q.d.length) y.d = q.d.map(note); if (q.w != null) y.w = q.w; if (q.p != null) y.p = q.p; l.push(y); }); Object.keys(par).forEach((id) => ex.push({ id, k: sl.k, o: plage(w.def.slots[s], 0), s: par[id] })); }));
   const nom = w.def.n; S.w = null; if (!ex.length) { V = { p: DEPART }; garder(); return dessiner(); }
-  const h = { sid: w.sid, n: nom, t: w.t, dur: Math.round(ecoule(w, oubli ? der : Date.now()) / 1000), tw: Math.round(w.tw || 0), tp: Math.round(w.tp || 0), pv: prevuesDe(w.sid) || undefined, ex, f: 2 }; S.hist.push(h); ranger(S.hist); garder();
+  const h = { sid: w.sid, n: nom, t: w.t, dur: Math.round(ecoule(w, oubli ? der : Date.now()) / 1000), tw: Math.round(w.tw || 0), tp: Math.round(w.tp || 0), pv: prevuesDe(w.sid) || undefined, ex, f: 2 }; S.hist.push(h); ranger(S.hist); invaliderHist(); garder();
   /* le streak à l'heure de début : une séance finie après minuit le dimanche compte dans sa semaine */
   V = { p: 'bilan', i: S.hist.indexOf(h), neuf: true, fete: fete && { avant: streak(S.hist.filter((x) => x !== h), w.t), apres: streak(S.hist, w.t) } }; dessiner();
 }
@@ -729,7 +729,7 @@ const A = Object.assign({}, ACTIONS_E, {
   hkilos(v) { const q = CH.l[CH.j], c = EX[CH.id].c, k = q.kg; if (k == null) return $('#hkg').focus(); const n = Math.min(999, Math.max(0, r2(k + v * pas(c, S.reg)))); if (n === k || n <= 0 && !zero(c)) return; q.kg = n; accepter($('#hkg')); $('#hkg').value = fmtKg(n); majLigne(); },
   hreps(v) { const q = CH.l[CH.j]; q.reps = Math.min(MAXR('h'), Math.max(1, q.reps + +v)); $('#hrepsv').textContent = q.reps; $('#hrepsv').classList.toggle('cent', q.reps > 99); majLigne(); },
   henr() { enregistrerCorrection(); },
-  suppr(v) { ouvrir({ t: L`Supprimer cette séance ?`, p: L`Ses charges ne compteront plus dans ton historique ni dans les suggestions. C’est définitif.`, ok: L`Supprimer`, fn: () => { S.hist.splice(+v, 1); garder(); V = { p: 'hist' }; dessiner(); } }); },
+  suppr(v) { ouvrir({ t: L`Supprimer cette séance ?`, p: L`Ses charges ne compteront plus dans ton historique ni dans les suggestions. C’est définitif.`, ok: L`Supprimer`, fn: () => { S.hist.splice(+v, 1); invaliderHist(); garder(); V = { p: 'hist' }; dessiner(); } }); },
   /* les textes sont choisis au chargement de la page ; ceux que la personne a tapés ne changent pas */
   langue(v) { if (v === LANGUE) return; S.reg.langue = v; if (S.w) S.w.langue = 1; garder(); location.reload(); },
   sexe(v) { S.reg.sexe = v; garder(); dessiner(false); Pont.horsLigne(v); },
@@ -749,7 +749,7 @@ window.recuFichier = (t) => {
   const quoi = [nh ? plur(nh, 'séance') : '', np ? plur(np, 'programme') : ''].filter(Boolean).join(' ' + L`et` + ' ');
   ouvrir({ t: L`Restaurer ${quoi} ?`, p: [nh && S.hist.length ? L`L’historique du fichier remplace le tien (${plur(S.hist.length, 'séance')}).` : '', np && S.progs.length ? L`Tes autres programmes restent.` : '', av].filter(Boolean).join(' ') || L`Le contenu du fichier sera ajouté à l’app.`, ok: L`Restaurer`, fn: () => {
     const neuf = !S.hist.length && !S.progs.length;
-    if (nh || neuf) { const nom = o.reg.nom || S.reg.nom; S.hist = o.hist; S.reg = S.reg.langue ? { ...o.reg, langue: S.reg.langue } : o.reg; S.reg.nom = nom; } Object.assign(S.exos, q.exos); installerExos(); for (const p of q.progs) { const i = S.progs.findIndex((x) => x.id === p.id); if (i < 0) S.progs.push(p); else S.progs[i] = p; }
+    if (nh || neuf) { const nom = o.reg.nom || S.reg.nom; S.hist = o.hist; invaliderHist(); S.reg = S.reg.langue ? { ...o.reg, langue: S.reg.langue } : o.reg; S.reg.nom = nom; } Object.assign(S.exos, q.exos); installerExos(); for (const p of q.progs) { const i = S.progs.findIndex((x) => x.id === p.id); if (i < 0) S.progs.push(p); else S.progs[i] = p; }
     if (brut.prog && prog(brut.prog)) S.prog = brut.prog; for (const [k, v] of Object.entries(brut.alts && typeof brut.alts === 'object' ? brut.alts : {})) if (/^\w{1,20}$/.test(k) && Object.prototype.hasOwnProperty.call(EX, v)) S.alts[k] = v;
     maj2(); if (neuf) S.exp = Date.now(); garder(); V = { p: nh ? 'hist' : 'progs' }; dessiner(); } });
 };
