@@ -456,7 +456,12 @@ function entete(titre, sous) {
   const w = W();
   return `<header class="bande seance"><div class="hl"><button class="ret" data-a="nav" data-v="home" aria-label="${L`Retour aux séances`}">${ico.ret}</button>${w.rest ? `<button class="pill" data-a="versrepos" id="pill">${pilule()}</button>` : `<span>${L`Exercice ${w.cur.s + 1}/${w.slots.length}`}, <span id="chr">${mmss(Math.floor(ecoule(w) / 1000))}</span></span>`}<button class="tout" data-a="plan">${L`Voir tout`}</button></div><h1>${titre}</h1><p>${sous}</p></header>`;
 }
-const visuel = (id, a, b, choix, vue) => `<div class="vis"><button class="nu" data-a="tech" data-v="${id}" aria-label="${L`Voir la technique, ${EX[id].n}`}">${anim(id, '', vue)}</button><div><b>${a}</b><span>${b}</span><button class="outil" data-a="tech" data-v="${id}">${L`Technique`}</button>${choix || ''}</div></div>`;
+const ico3d = (d) => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+function barre3D(incline = false) {
+  const b = (v, nom, d) => `<button type="button" data-a="tour3d" data-v="${v}" aria-label="${nom}">${ico3d(d)}</button>`;
+  return `<div class="vue3d" role="group" aria-label="${L`Orientation du personnage`}">${b('g', L`Tourner à gauche`, '<path d="M19 12H5M11 6l-6 6 6 6"/>')}${b('d', L`Tourner à droite`, '<path d="M5 12h14M13 6l6 6-6 6"/>')}${incline ? b('h', L`Incliner vers le haut`, '<path d="M12 19V5M6 11l6-6 6 6"/>') + b('b', L`Incliner vers le bas`, '<path d="M12 5v14M6 13l6 6 6-6"/>') : ''}${b('0', L`Vue de face`, '<path d="M4 12a8 8 0 1 0 2.3-5.6L4 9"/><path d="M4 4v5h5"/>')}</div>`;
+}
+const visuel = (id, a, b, choix, vue) => `<div class="vis"><div class="vis3"><button class="nu" data-a="tech" data-v="${id}" aria-label="${L`Voir la technique, ${EX[id].n}`}">${anim(id, '', vue)}</button>${barre3D()}</div><div><b>${a}</b><span>${b}</span><button class="outil" data-a="tech" data-v="${id}">${L`Technique`}</button>${choix || ''}</div></div>`;
 /* le bouton dit exactement ce qui sera enregistré */
 function etiq() { const o = W().cur, id = exId(o.s, o.x, o.i), b = W().buf, c = EX[id].c, k = c ? lireKg(b.kg) : 0; return k == null || !(b.reps > 0) ? L`Valider la série` : L`Valider ${min1(faitTxt(id, { kg: k, reps: b.reps, u: uPlace(slotW(o.s), id), sec: b.sec, m: b.m }, false, false))}`; }
 const rec = () => { const e = $('#rec'); if (e) e.textContent = etiq(); };
@@ -603,9 +608,9 @@ function pHist() {
   <h2>${L`Séances`}</h2>${S.hist.map((h, i) => [h, i]).reverse().slice(0, nm).map(([h, i]) => `<button class="se" data-a="bilan" data-v="${i}"><b>${nomH(h)}</b><span>${jourC(h.t)}, ${duree(h.dur)}</span>${ico.sui}</button>`).join('')}${S.hist.length > nm ? `<button class="gris suite2" data-a="suiteH" data-v="nm" data-i="40">${L`Voir la suite`}</button>` : ''}</div>${nav('hist')}</div>`;
 }
 function pReg() {
-  const g = S.reg, st = (k, n) => `<div class="opt"><span>${n}</span><button class="pm" data-a="pas" data-k="${k}" data-v="-1" aria-label="${L`Diminuer, ${n}`}">−</button><b>${k === 'aide' ? '−' : '+'}${fmtKg(g[k])} kg</b><button class="pm" data-a="pas" data-k="${k}" data-v="1" aria-label="${L`Augmenter, ${n}`}">+</button></div>`;
+  const g = S.reg, lg = V.langue || LANGUE, st = (k, n) => `<div class="opt"><span>${n}</span><button class="pm" data-a="pas" data-k="${k}" data-v="-1" aria-label="${L`Diminuer, ${n}`}">−</button><b>${k === 'aide' ? '−' : '+'}${fmtKg(g[k])} kg</b><button class="pm" data-a="pas" data-k="${k}" data-v="1" aria-label="${L`Augmenter, ${n}`}">+</button></div>`;
   const sw = (k, n) => `<button class="opt" role="switch" aria-checked="${g[k]}" data-a="bascule" data-v="${k}"><span>${n}</span><i class="sw"><i></i></i></button>`;
-  return `<div class="scr"><div class="page"><h1>${L`Paramètres`}</h1><label class="txt">${L`Ton prénom`}<input id="nom" type="text" maxlength="20" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" value="${g.nom}"></label><p class="aide">${L`Il s’affiche sur l’accueil.`}</p><h2>${L`Langue`}</h2><div role="radiogroup" aria-label="${L`Langue`}">${Object.entries(LANGUES).map(([k, t]) => `<button class="rad" role="radio" lang="${k}" aria-checked="${LANGUE === k}" data-a="langue" data-v="${k}"><i></i><span>${t}</span></button>`).join('')}</div><h2>${L`Personnage des images`}</h2><div class="deux">${[['h', L`Homme`], ['f', L`Femme`]].map((q) => `<button class="perso" data-a="sexe" data-v="${q[0]}" aria-pressed="${g.sexe === q[0]}"><img src="img/squat_${q[0]}.webp" alt=""><span>${q[1]}</span></button>`).join('')}</div>
+  return `<div class="scr"><div class="page"><h1>${L`Paramètres`}</h1><label class="txt">${L`Ton prénom`}<input id="nom" type="text" maxlength="20" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" value="${g.nom}"></label><p class="aide">${L`Il s’affiche sur l’accueil.`}</p><fieldset class="rads"><legend>${L`Langue`}</legend>${Object.entries(LANGUES).map(([k, t]) => `<label class="rad" lang="${k}"><input type="radio" name="langue" value="${k}" data-r="langue"${lg === k ? ' checked' : ''}><i></i><span>${t}</span></label>`).join('')}</fieldset><button class="gris" data-a="langue" data-v="${lg}"${lg === LANGUE ? ' disabled' : ''}>${L`Appliquer la langue`}</button><h2>${L`Personnage des images`}</h2><div class="deux">${[['h', L`Homme`], ['f', L`Femme`]].map((q) => `<button class="perso" data-a="sexe" data-v="${q[0]}" aria-pressed="${g.sexe === q[0]}"><img src="img/squat_${q[0]}.webp" alt=""><span>${q[1]}</span></button>`).join('')}</div>
   <h2>${L`Quand l’objectif est atteint`}</h2>${st('barre', L`Barre, disques ou lest`)}${st('haltere', L`Par haltère`)}${st('machine', L`Machine à poids`)}${st('aide', L`Aide aux tractions`)}<h2>${L`Ton poids`}</h2><p class="aide">${L`Il sert à calculer les tractions lestées et assistées.`}</p>${champ('poids', g.poids ? fmtKg(g.poids) : '')}<h2>${L`Pendant la séance`}</h2>${sw('ech', L`Séries d’échauffement`)}${sw('son', L`Alarme en fin de pause`)}${g.son ? sw('fort', L`Sonner même en mode silencieux`) : ''}${sw('eveil', L`Garder l’écran allumé`)}<p class="aide sous">${L`Téléphone verrouillé, l’alarme ne peut pas sonner : garde l’écran allumé. Il s’éteint quand même après 10 minutes sans toucher.`}${g.fort ? ' ' + L`En mode silencieux, l’alarme peut couper ta musique un instant.` : ''}</p>${g.son ? `<button class="gris" data-a="essai">${L`Tester l’alarme`}</button>` : ''}
   <h2>${L`Sauvegarde`}</h2><p class="aide">${L`Un seul fichier garde tous tes programmes, tes charges, ta progression et tes réglages. Restaure-le ici si tu changes d’appareil ou si tu réinstalles l’app.`}</p><p class="aide">${etatSauv()}</p><div class="deux"><button class="gris" data-a="exporter">${L`Sauvegarder`}</button><button class="gris" data-a="importer">${L`Restaurer`}</button></div><button class="lien fin" data-a="nouveautes">${L`Version ${VERSION}`}, ${min1(L`Nouveautés`)}</button></div>${nav('reg')}</div>`;
 }
@@ -619,10 +624,10 @@ function dessiner(...haut0) {
   /* fin de séance : l'encart s'ouvre sur le dernier écran, le résumé vient après */
   if (V.fete) { const f = V.fete; delete V.fete; return EncartFin.montrer(f).then(() => dessiner()); }
   const p = { acc: pAccueil, home: pHome, voir: pVoir, set: pSet, rest: pRest, plan: pPlan, bilan: pBilan, hist: pHist, reg: pReg, ...ECRANS_E }[V.p];
-  const avant = AFF, ici = ecran(); AFF = ici; const f = document.activeElement, choix = f && f.closest('#app') && f.dataset.a ? { ...f.dataset, gros: f.matches('.gros') } : null;
+  const avant = AFF, ici = ecran(); AFF = ici; const f = document.activeElement, choix = f && f.closest('#app') && (f.dataset.a || f.dataset.r) ? (f.dataset.r ? { r: f.dataset.r, val: f.value } : { ...f.dataset, gros: f.matches('.gros') }) : null;
   const bouger = avant && avant.k !== ici.k && haut !== false && !calme ? passage(avant, ici) : null;
   $('#app').innerHTML = p(); animer(); viser(avant && avant.k !== ici.k, choix); if (haut !== false) window.scrollTo(0, 0);
-  Aide3D.proposer(premiereSerie() ? $('.vis .an') : null, W() && W().t, L`Astuce : fais glisser un doigt sur le personnage pour le voir sous un autre angle.`, calme);
+  Aide3D.proposer(premiereSerie() ? $('.vis .an') : null, W() && W().t, L`Astuce : fais glisser un doigt sur le personnage ou utilise les boutons de rotation pour le voir sous un autre angle.`, calme);
   Defile.poser(); teinter();
   battre(); if (bouger) bouger();
   if (finBlocs) finBlocs(); if (bouger && ici.neuf) finBlocs = blocs();
@@ -631,7 +636,10 @@ function dessiner(...haut0) {
 const premiereSerie = () => { const w = W(); return V.p === 'set' && !w.fin && !w.retour && w.cur.i === 0 && !echauffe(w.cur.s) && !w.slots.some((s) => s.data.some((d) => d.some((q) => q.done))); };
 /* l'écran est refait à chaque affichage : la sélection (VoiceOver, clavier) reste sur le même bouton, ou va au titre d'un nouvel écran */
 function viser(neuf, c) {
-  if (!neuf && !c) return; const l = neuf ? [] : [...document.querySelectorAll('#app [data-a]:not(:disabled)')], e = l.find((b) => ['a', 'v', 'k', 'x', 'i'].every((q) => b.dataset[q] === c[q])) || (!neuf && c.gros && l.filter((b) => b.matches('.gros')).pop()) || $('#app h1');
+  if (!neuf && !c) return;
+  let e = null;
+  if (!neuf && c.r) e = [...document.querySelectorAll('#app input[type="radio"]:not(:disabled)')].find((b) => b.dataset.r === c.r && b.value === c.val) || document.querySelector(`#app input[type="radio"][data-r="${c.r}"]:checked`);
+  if (!e) { const l = neuf ? [] : [...document.querySelectorAll('#app [data-a]:not(:disabled)')]; e = l.find((b) => ['a', 'v', 'k', 'x', 'i'].every((q) => b.dataset[q] === c[q])) || (!neuf && c.gros && l.filter((b) => b.matches('.gros')).pop()) || $('#app h1'); }
   if (e) { if (e.matches('h1')) e.tabIndex = -1; e.focus({ preventScroll: true }); }
 }
 const teinter = () => Pont.teinte(document.documentElement.classList.contains('nuit') ? '#000000' : '#161616');
@@ -642,7 +650,7 @@ function ouvrir(m) { M = m; m.t0 = performance.now(); const d = $('#modale'); d.
 function montrerNouveautes(l, titre) { ouvrir({ html: `<h2>${titre}</h2>${l.map((n) => `<h3>${L`Version ${n.v}`}</h3><ul>${n.l.map((t) => `<li>${t}</li>`).join('')}</ul>`).join('')}<button class="gros" data-a="mno">${L`Compris`}</button>` }); }
 function annoncer() { if (S.vu === VERSION || W()) return; const l = nouveautesDepuis(S.vu); S.vu = VERSION; garder(); if (l.length) montrerNouveautes(l, L`L’app a été mise à jour`); }
 function fermer() { M = null; const d = $('#modale'); rangerFeuille(d); d.close(); d.hidden = true; d.innerHTML = ''; animer(); }
-function technique(id) { const e = EX[id]; ouvrir({ html: `${anim(id, 'grand3')}<h2>${e.n}</h2><p class="mus">${e.m}</p>${e.t ? `<ol>${e.t.map((q) => `<li>${q}</li>`).join('')}</ol>` : ''}<button class="gris" data-a="mno">${L`Fermer`}</button>` }); }
+function technique(id) { const e = EX[id]; ouvrir({ html: `${anim(id, 'grand3')}${barre3D(true)}<h2>${e.n}</h2><p class="mus">${e.m}</p>${e.t ? `<ol>${e.t.map((q) => `<li>${q}</li>`).join('')}</ol>` : ''}<button class="gris" data-a="mno">${L`Fermer`}</button>` }); }
 
 /* ---------- Chrono ---------- */
 /* 3, 2, 1 : le chrono passe au rouge ; petit tic sur Android si l'alarme est activée (l'iPhone n'a pas de vibration pour le web) */
@@ -688,6 +696,13 @@ const A = Object.assign({}, ACTIONS_E, {
   plan() { V = { p: 'plan' }; dessiner(); },
   quitplan() { V = { p: W().rest ? 'rest' : 'set' }; dessiner(); },
   tech: technique,
+  tour3d(v, b) {
+    const z = b.closest('.vis3,.feuille'), c = z && z.querySelector('.an canvas.d3'); if (!c) return;
+    const PAS = Math.PI / 6, INC = Math.PI / 18;
+    if (v === '0') Direct.remettre(c);
+    else Direct.tourner(c, v === 'g' ? PAS : v === 'd' ? -PAS : 0, v === 'h' ? INC : v === 'b' ? -INC : 0);
+    defiler();
+  },
   ouvrirw(v, b) { const q = W().slots[W().cur.s].data[0].filter((y) => y.done).pop(); choisir(v, b.dataset.on, 'altw', q && nomV(q.v || b.dataset.on)); },
   ouvriralt(v, b) { choisir(v, b.dataset.on, 'alt'); },
   alt(v, b) { fermer(); S.alts[b.dataset.k] = v; garder(); dessiner(false); },
@@ -791,7 +806,7 @@ document.addEventListener('focusout', (e) => {
   if (suspect(kg, avantCorr, c)) return ouvrir({ inverse: 1, t: L`${fmtKg(kg)} kg, c’est bien ça ?`, p: L`Tu avais validé ${fmtKg(avantCorr)} kg.`, ok: L`Oui, ${fmtKg(kg)} kg`, no: L`Corriger`, fn: () => { serie(f).kg = kg; mettre(); }, non: () => { const i = $('#ckg'); if (i) i.focus(); } });
   serie(f).kg = kg; mettre();
 });
-document.addEventListener('change', (e) => { const t = e.target; if (t.id === 'poids' && t.value && !S.reg.poids) refuser(t, L`Entre un poids entre 30 et 250 kg. Celui-ci n’est pas enregistré.`); if (e.target.id === 'fx') { FX = e.target.value; dessiner(false); } });
+document.addEventListener('change', (e) => { const t = e.target; if (t.dataset.r) { if (t.dataset.r === 'langue') { V.langue = t.value; dessiner(false); return; } if (A[t.dataset.r]) A[t.dataset.r](t.value, t); return; } if (t.id === 'poids' && t.value && !S.reg.poids) refuser(t, L`Entre un poids entre 30 et 250 kg. Celui-ci n’est pas enregistré.`); if (e.target.id === 'fx') { FX = e.target.value; dessiner(false); } });
 /* le clavier ne doit pas cacher le bouton de validation */
 function visible() { const f = () => { const i = document.activeElement; if (!i || !i.matches('.champ input')) return; const z = i.closest('section'), b = z && (z.querySelector('.gros') || z.querySelector('#cm')); if (b) { const r = b.getBoundingClientRect(), h = (window.visualViewport ? visualViewport.height : innerHeight); if (r.bottom > h - 10) window.scrollBy(0, r.bottom - h + 14); } }; setTimeout(f, 60); setTimeout(f, 350); }
 window.addEventListener('resize', visible);

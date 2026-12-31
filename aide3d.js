@@ -16,7 +16,7 @@ const Aide3D = (() => {
   const image = (l, classe) => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = l[0].length; c.height = l.length; c.className = classe; c.setAttribute('aria-hidden', 'true');
     l.forEach((r, j) => [...r].forEach((p, i) => { if (p !== '.') { x.fillStyle = p === 'X' ? '#161616' : '#fff'; x.fillRect(i, j, 1, 1); } })); c.style.width = c.width / 1.1 + '%'; return c; };
 
-  let dit = null; const dire = (t) => { if (!dit) { dit = document.createElement('p'); dit.className = 'aide3d-dit'; dit.setAttribute('role', 'status'); document.body.append(dit); } dit.textContent = t; };
+  let dit = null; const dire = (t) => { if (!dit) { dit = document.createElement('p'); dit.className = 'aide3d-dit'; dit.setAttribute('role', 'status'); dit.setAttribute('aria-live', 'polite'); document.body.append(dit); } dit.textContent = ''; setTimeout(() => { dit.textContent = t; }, 50); };
 
   /* trajet du doigt, en secondes et en part de la largeur du personnage : il apparaît, appuie, va à droite, à gauche, revient, lâche */
   const T = [[0, 0], [.55, 0], [1.25, .3], [2.35, -.3], [3.05, 0]], APPUI = [.4, 3.15], FIN = 3.5;

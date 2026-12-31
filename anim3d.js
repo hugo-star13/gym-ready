@@ -41,6 +41,8 @@ const Direct = (() => {
   for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, (e) => { if (prise && e.pointerId === prise.id) { if (prise.dit) glisse = Date.now(); prise = null; } });
   document.addEventListener('click', (e) => { if (Date.now() - glisse < 300) { e.stopPropagation(); e.preventDefault(); } }, true); /* tourner n'ouvre pas la technique */
   return { lire, dessiner, tourne: (c) => aides.has(c) || vus.get(c) !== angleDe(c), /* à redessiner même si le geste n'a pas avancé */
+    tourner: (c, da = 0, dh = 0) => { if (!c || !ids.has(c)) return; const g = angleDe(c); aides.delete(c); angles.set(ids.get(c), { a: g.a + da, h: Math.max(BAS, Math.min(HAUT, g.h + dh)) }); document.dispatchEvent(new Event('perso-tourne')); },
+    remettre: (c) => { if (!c || !ids.has(c)) return; aides.delete(c); angles.delete(ids.get(c)); document.dispatchEvent(new Event('perso-tourne')); },
     /* pour l'aide de aide3d.js : tourner sans doigt, puis laisser revenir */
     poser: (c, a) => aides.set(c, { a, tenu: true }), lacher: (c) => { const t = aides.get(c); if (t) t.tenu = false; } };
 })();

@@ -3,3 +3,10 @@
 .vis .an{touch-action:pan-y}.grand3{touch-action:none}
 /* sans image à montrer dessous : le symbole jusqu'à ce que la 3D soit là */
 .an.vide:not(.en3d) .d3,.an.vide.en3d:not(.voile *) img{display:none}
+/* barre de rotation clavier et pointeur unique : cachée tant que le personnage n'est pas en 3D */
+.vis3{display:flex;flex-direction:column;align-items:center}
+.vue3d{display:none;justify-content:center;gap:6px;margin-top:6px}
+.vis3:has(.en3d) .vue3d,.an.grand3.en3d+.vue3d{display:flex}
+.vue3d button{min-width:44px;min-height:44px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:2px solid var(--texte);border-radius:4px;background:var(--fond);color:var(--texte);flex:none}
+.vue3d button:active{background:var(--cl)}
+@media (max-height:680px){.vis{grid-template-columns:136px minmax(0,1fr)}.vis3 .vue3d{gap:2px;margin-top:4px}}
