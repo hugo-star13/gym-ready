@@ -607,7 +607,7 @@ function pReg() {
   const sw = (k, n) => `<button class="opt" role="switch" aria-checked="${g[k]}" data-a="bascule" data-v="${k}"><span>${n}</span><i class="sw"><i></i></i></button>`;
   return `<div class="scr"><div class="page"><h1>${L`Paramètres`}</h1><label class="txt">${L`Ton prénom`}<input id="nom" type="text" maxlength="20" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" value="${g.nom}"></label><p class="aide">${L`Il s’affiche sur l’accueil.`}</p><h2>${L`Langue`}</h2><div role="radiogroup" aria-label="${L`Langue`}">${Object.entries(LANGUES).map(([k, t]) => `<button class="rad" role="radio" lang="${k}" aria-checked="${LANGUE === k}" data-a="langue" data-v="${k}"><i></i><span>${t}</span></button>`).join('')}</div><h2>${L`Personnage des images`}</h2><div class="deux">${[['h', L`Homme`], ['f', L`Femme`]].map((q) => `<button class="perso" data-a="sexe" data-v="${q[0]}" aria-pressed="${g.sexe === q[0]}"><img src="img/squat_${q[0]}.webp" alt=""><span>${q[1]}</span></button>`).join('')}</div>
   <h2>${L`Quand l’objectif est atteint`}</h2>${st('barre', L`Barre, disques ou lest`)}${st('haltere', L`Par haltère`)}${st('machine', L`Machine à poids`)}${st('aide', L`Aide aux tractions`)}<h2>${L`Ton poids`}</h2><p class="aide">${L`Il sert à calculer les tractions lestées et assistées.`}</p>${champ('poids', g.poids ? fmtKg(g.poids) : '')}<h2>${L`Pendant la séance`}</h2>${sw('ech', L`Séries d’échauffement`)}${sw('son', L`Alarme en fin de pause`)}${g.son ? sw('fort', L`Sonner même en mode silencieux`) : ''}${sw('eveil', L`Garder l’écran allumé`)}<p class="aide sous">${L`Téléphone verrouillé, l’alarme ne peut pas sonner : garde l’écran allumé. Il s’éteint quand même après 10 minutes sans toucher.`}${g.fort ? ' ' + L`En mode silencieux, l’alarme peut couper ta musique un instant.` : ''}</p>${g.son ? `<button class="gris" data-a="essai">${L`Tester l’alarme`}</button>` : ''}
-  <h2>${L`Sauvegarde`}</h2><p class="aide">${L`Un seul fichier garde tous tes programmes, tes charges, ta progression et tes réglages. Restaure-le ici si tu changes d’appareil ou si tu réinstalles l’app.`}</p><p class="aide">${etatSauv()}</p><div class="deux"><button class="gris" data-a="exporter">${L`Sauvegarder`}</button><button class="gris" data-a="importer">${L`Restaurer`}</button></div><button class="lien fin" data-a="nouveautes">${L`Version ${VERSION}`}, ${min1(L`Nouveautés`)}</button></div>${nav('reg')}</div>`;
+  <h2>${L`Sauvegarde`}</h2><p class="aide">${L`Un seul fichier garde tous tes programmes, tes charges, ta progression et tes réglages. Restaure-le ici si tu changes d’appareil ou si tu réinstalles l’app.`}</p><p class="aide">${etatSauv()}</p><div class="deux"><button class="gris" data-a="exporter">${L`Sauvegarder`}</button><button class="gris" data-a="importer">${L`Restaurer`}</button></div><button class="gris" style="margin-top:10px" data-a="exportercsv">${L`Exporter en CSV`}</button><button class="lien fin" data-a="nouveautes">${L`Version ${VERSION}`}, ${min1(L`Nouveautés`)}</button></div>${nav('reg')}</div>`;
 }
 /* ce qui distingue un écran d'un autre : s'il change, on anime le passage */
 let AFF = null;
@@ -737,21 +737,30 @@ const A = Object.assign({}, ACTIONS_E, {
   bascule(v) { S.reg[v] = !S.reg[v]; garder(); dessiner(false); },
   plustard() { S.plus = Date.now(); garder(); dessiner(false); },
   exporter() { const t = JSON.stringify({ app: 'gym-ready', version: 2, hist: S.hist, reg: S.reg, exos: S.exos, progs: S.progs, prog: S.prog, alts: S.alts }), n = 'gym-ready-' + new Date().toLocaleDateString('sv') + '.json'; Pont.exporter(n, t); },
+  exportercsv() { const t = exporterCsv(S.hist, EX, nomH), n = 'gym-ready-' + new Date().toLocaleDateString('sv') + '.csv'; Pont.exporter(n, '\ufeff' + t, 'text/csv;charset=utf-8'); },
   importer() { Pont.importer(); },
   nouveautes() { montrerNouveautes(NOUVEAUTES, L`Nouveautés`); },
   mok() { const f = M.fn; fermer(); f && f(); }, malt() { const f = M.falt; fermer(); f && f(); }, mno() { const f = M && M.non; fermer(); f && f(); }
 });
 window.recuFichier = (t) => {
   const c = lireReponse(t); if (c ? c.format === FORMAT || V.p === 'import' && !Array.isArray(c.hist) && !Array.isArray(c.progs) : V.p === 'import') return recevoirI(t);
-  let brut = null; try { brut = JSON.parse(t); } catch (e) {} const o = lireSauvegarde(t); if (!o) return ouvrir({ t: L`Fichier non reconnu`, p: L`Choisis un fichier exporté depuis cette app.`, ok: L`Compris`, no: L`Fermer` });
+  let brut = null; try { brut = JSON.parse(t); } catch (e) {} const o = lireSauvegarde(t);
+  if (!o) { if (estCsv(t)) return recevoirCsv(t); return ouvrir({ t: L`Fichier non reconnu`, p: L`Choisis un fichier exporté depuis cette app, Strong ou Hevy.`, ok: L`Compris`, no: L`Fermer` }); }
   const q = lireProgrammes(brut), perdus = brut && Array.isArray(brut.progs) ? brut.progs.length - q.progs.length : 0, np = q.progs.length, nh = o.hist.length, ec = [...direEcarts(o.ecarte), ...(perdus ? [plur(perdus, 'programme illisible', 'programmes illisibles')] : [])], av = ec.length ? L`Ne sera pas repris : ${ec.join(' ; ')}.` : '';
   if (!nh && !np) return ouvrir({ t: L`Rien à importer`, p: (av || L`Ce fichier ne contient ni séance ni programme.`) + ' ' + L`Rien n’a changé.`, ok: L`Compris`, no: L`Fermer` });
   const quoi = [nh ? plur(nh, 'séance') : '', np ? plur(np, 'programme') : ''].filter(Boolean).join(' ' + L`et` + ' ');
-  ouvrir({ t: L`Restaurer ${quoi} ?`, p: [nh && S.hist.length ? L`L’historique du fichier remplace le tien (${plur(S.hist.length, 'séance')}).` : '', np && S.progs.length ? L`Tes autres programmes restent.` : '', av].filter(Boolean).join(' ') || L`Le contenu du fichier sera ajouté à l’app.`, ok: L`Restaurer`, fn: () => {
+  const restaurer = (remplacer) => {
     const neuf = !S.hist.length && !S.progs.length;
-    if (nh || neuf) { const nom = o.reg.nom || S.reg.nom; S.hist = o.hist; S.reg = S.reg.langue ? { ...o.reg, langue: S.reg.langue } : o.reg; S.reg.nom = nom; } Object.assign(S.exos, q.exos); installerExos(); for (const p of q.progs) { const i = S.progs.findIndex((x) => x.id === p.id); if (i < 0) S.progs.push(p); else S.progs[i] = p; }
+    if (nh || neuf) {
+      if (remplacer || !S.hist.length) { const nom = o.reg.nom || S.reg.nom; S.hist = o.hist; S.reg = S.reg.langue ? { ...o.reg, langue: S.reg.langue } : o.reg; S.reg.nom = nom; }
+      else S.hist = ranger(fusionnerHistorique(S.hist, o.hist).hist);
+    }
+    Object.assign(S.exos, q.exos); installerExos(); for (const p of q.progs) { const i = S.progs.findIndex((x) => x.id === p.id); if (i < 0) S.progs.push(p); else S.progs[i] = p; }
     if (brut.prog && prog(brut.prog)) S.prog = brut.prog; for (const [k, v] of Object.entries(brut.alts && typeof brut.alts === 'object' ? brut.alts : {})) if (/^\w{1,20}$/.test(k) && Object.prototype.hasOwnProperty.call(EX, v)) S.alts[k] = v;
-    maj2(); if (neuf) S.exp = Date.now(); garder(); V = { p: nh ? 'hist' : 'progs' }; dessiner(); } });
+    maj2(); if (neuf) S.exp = Date.now(); garder(); V = { p: nh ? 'hist' : 'progs' }; dessiner();
+  };
+  if (nh && S.hist.length) return ouvrir({ t: L`Restaurer ${quoi} ?`, p: [L`Les nouvelles séances seront fusionnées avec ton historique (${plur(S.hist.length, 'séance')}), sans doublon.`, np && S.progs.length ? L`Tes autres programmes restent.` : '', av].filter(Boolean).join(' '), ok: L`Fusionner`, no: L`Annuler`, alt: L`Remplacer tout l’historique`, fn: () => restaurer(false), falt: () => restaurer(true) });
+  ouvrir({ t: L`Restaurer ${quoi} ?`, p: [np && S.progs.length ? L`Tes autres programmes restent.` : '', av].filter(Boolean).join(' ') || L`Le contenu du fichier sera ajouté à l’app.`, ok: L`Restaurer`, fn: () => restaurer(true) });
 };
 window.exportFini = (ok) => { if (ok) { S.exp = Date.now(); S.plus = 0; garder(); dessiner(false); } ouvrir({ t: ok ? L`Sauvegarde enregistrée` : L`Export non terminé`, p: ok ? L`Garde ce fichier ailleurs que sur ce téléphone, par exemple dans iCloud Drive.` : L`Le fichier n’a pas pu être enregistré. Réessaie.`, ok: L`Compris`, no: L`Fermer` }); };
 

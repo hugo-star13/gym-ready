@@ -112,23 +112,24 @@ function barreChoix() {
   return `${placesLibres() ? '' : `<p class="aide">${L`Maximum atteint : ${LIM.places} exercices par séance.`}</p>`}<button class="gros" data-a="ajsel">${L`Ajouter ${plur(V.sel.length, 'exercice')}`}</button>${creer('lien fin')}`;
 }
 function pChoix() {
-  return `<div class="scr">${tete(V.but === 'ss' ? L`Exercice à enchaîner` : V.sel ? L`Choisis tes exercices` : L`Choisis un exercice`, V.but === 'imp' ? L`Pour : ${cibleI(V.v).nom}` : seanceE().n)}<div class="cherche"><label class="txt"><input id="qe" type="search" placeholder="${L`Rechercher`}" autocomplete="off" enterkeyhint="search" aria-label="${L`Rechercher un exercice`}" value="${propre(V.q, 40)}"></label><label class="txt"><select id="ge" aria-label="${L`Muscle`}"><option value="">${L`Tous les muscles`}</option>${GR.map((q, i) => `<option value="${i}" ${String(i) === V.g ? 'selected' : ''}>${q[0]}</option>`).join('')}</select></label></div><div class="choix${V.sel ? ' multi' : ''}" id="le">${resultats()}</div><div class="bas colle" id="bc">${barreChoix()}</div></div>`;
+  return `<div class="scr">${tete(V.but === 'ss' ? L`Exercice à enchaîner` : V.sel ? L`Choisis tes exercices` : L`Choisis un exercice`, V.but === 'imp' ? L`Pour : ${cibleI(V.v).nom}` : V.but === 'csv' ? L`Pour : ${cibleCsv(V.v).nom}` : seanceE().n)}<div class="cherche"><label class="txt"><input id="qe" type="search" placeholder="${L`Rechercher`}" autocomplete="off" enterkeyhint="search" aria-label="${L`Rechercher un exercice`}" value="${propre(V.q, 40)}"></label><label class="txt"><select id="ge" aria-label="${L`Muscle`}"><option value="">${L`Tous les muscles`}</option>${GR.map((q, i) => `<option value="${i}" ${String(i) === V.g ? 'selected' : ''}>${q[0]}</option>`).join('')}</select></label></div><div class="choix${V.sel ? ' multi' : ''}" id="le">${resultats()}</div><div class="bas colle" id="bc">${barreChoix()}</div></div>`;
 }
 const compte2 = (x) => x.ms === 'cardio' ? 'c' : x.ms ? 'm' : x.d ? '1' : '';
 function ficheExo(id) {
-  const x = id ? S.exos[id] : V.but === 'imp' ? { n: cibleI(V.v).nom.slice(0, 40), c: cibleI(V.v).c || 'machine', mu: cibleI(V.v).mu || 'pec', ...ficheDe(uniteI(V.v)), ...(cibleI(V.v).c ? { c: cibleI(V.v).c } : {}) } : { n: '', c: 'machine', mu: 'pec' }, fige = id && S.hist.some((h) => h.ex.some((e) => e.id === id)), T = { machine: L`Machine ou poulie, poids affiché`, haltere: L`Haltères, poids d’un seul`, barre: L`Barre de 20 kg comprise`, disques: L`Machine à disques, total`, lest: L`Poids du corps, lest possible`, aide: L`Machine qui aide, comme les tractions` };
+  const x = id ? S.exos[id] : V.but === 'imp' ? { n: cibleI(V.v).nom.slice(0, 40), c: cibleI(V.v).c || 'machine', mu: cibleI(V.v).mu || 'pec', ...ficheDe(uniteI(V.v)), ...(cibleI(V.v).c ? { c: cibleI(V.v).c } : {}) } : V.but === 'csv' ? { n: cibleCsv(V.v).nom.slice(0, 40), c: 'machine', mu: 'pec', ...ficheDe(cibleCsv(V.v).u) } : { n: '', c: 'machine', mu: 'pec' }, fige = id && S.hist.some((h) => h.ex.some((e) => e.id === id)), T = { machine: L`Machine ou poulie, poids affiché`, haltere: L`Haltères, poids d’un seul`, barre: L`Barre de 20 kg comprise`, disques: L`Machine à disques, total`, lest: L`Poids du corps, lest possible`, aide: L`Machine qui aide, comme les tractions` };
   ouvrir({ html: `<h2>${id ? L`Modifier la fiche` : L`Créer un exercice`}</h2><label class="txt">${L`Nom`}<input id="xn" maxlength="40" autocomplete="off" enterkeyhint="done" value="${x.n}"></label><label class="txt">${L`Charge`}<select id="xc" ${fige ? 'disabled' : ''}>${Object.entries(T).map(([k, t]) => `<option value="${k}" ${x.c === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>${fige ? `<p>${L`La charge ne change plus : cet exercice a déjà un historique.`}</p>` : ''}<label class="txt">${L`Compté en`}<select id="xd" ${id ? 'disabled' : ''}>${[['', L`Reps`], ['1', L`Secondes`], ['m', L`Mètres`], ['c', L`Cardio : temps, distance ou calories`]].map(([v, t]) => `<option value="${v}" ${compte2(x) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label class="txt">${L`Muscle principal`}<select id="xm">${Object.entries(MUSCLES).map(([k, t]) => `<option value="${k}" ${x.mu === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label><button class="gros" data-a="gardexo" data-v="${id}">${L`Enregistrer`}</button><button class="gris" data-a="mno">${L`Annuler`}</button>` });
 }
-const ECRANS_E = { import: pImport, apercu: pApercu, progs: pProgs, prog: pProg, seanceE: pSeanceE, placeE: pPlaceE, choix: pChoix };
-const reglerProfondeur = () => Object.assign(PROF, { progs: 1, prog: 2, import: 2, apercu: 3, seanceE: 3, placeE: 4, choix: 5 });
+const ECRANS_E = { import: pImport, apercu: pApercu, apercuCsv: pApercuCsv, progs: pProgs, prog: pProg, seanceE: pSeanceE, placeE: pPlaceE, choix: pChoix };
+const reglerProfondeur = () => Object.assign(PROF, { progs: 1, prog: 2, import: 2, apercu: 3, apercuCsv: 3, seanceE: 3, placeE: 4, choix: 5 });
 /* où mène la flèche de retour */
-const dessus = () => V.but === 'imp' ? { p: 'apercu' } : ({ import: { p: 'progs' }, apercu: { p: 'import' }, progs: { p: 'home' }, prog: { p: 'progs' }, seanceE: { p: 'prog', id: V.id }, placeE: { p: 'seanceE', id: V.id, s: V.s }, choix: V.k ? { p: 'placeE', id: V.id, s: V.s, k: V.k } : { p: 'seanceE', id: V.id, s: V.s } })[V.p];
+const dessus = () => V.but === 'imp' ? { p: 'apercu' } : V.but === 'csv' ? { p: 'apercuCsv' } : ({ import: { p: 'progs' }, apercu: { p: 'import' }, apercuCsv: { p: 'reg' }, progs: { p: 'home' }, prog: { p: 'progs' }, seanceE: { p: 'prog', id: V.id }, placeE: { p: 'seanceE', id: V.id, s: V.s }, choix: V.k ? { p: 'placeE', id: V.id, s: V.s, k: V.k } : { p: 'seanceE', id: V.id, s: V.s } })[V.p];
 
-const ACTIONS_E = { ...ACTIONS_I,
+const ACTIONS_E = { ...ACTIONS_I, ...ACTIONS_CSV,
   suite() { V.nb = (V.nb || PAGE) + PAGE; $('#le').innerHTML = resultats(); },
   accueil() { V = { p: 'home' }; dessiner(); },
   remonter() {
     if (V.but === 'imp') return retourI();
+    if (V.but === 'csv') return retourCsv();
     /* séance ouverte pour y choisir des exercices, puis quittée sans rien prendre : on n'en garde pas de coquille vide */
     if (V.p === 'choix' && V.sel && V.sel.length && !V.but) return ouvrir({ t: L`Ajouter ${plur(V.sel.length, 'exercice')} ?`, p: L`Tu les as cochés sans les ajouter.`, ok: L`Ajouter`, fn: () => ACTIONS_E.ajsel(), no: L`Continuer à choisir`, alt: L`Ne rien ajouter`, falt: () => { V.sel = []; ACTIONS_E.remonter(); } });
     if (V.vide && !seanceE().places.length) { const p = prog(V.id); p.seances = p.seances.filter((z) => z.id !== V.s); if (V.vide.prog) S.progs = S.progs.filter((x) => x !== p); V = V.vide.de; maj2(); return dessiner(); }
@@ -152,6 +153,7 @@ const ACTIONS_E = { ...ACTIONS_I,
       b.setAttribute('aria-pressed', String(i < 0)); $('#bc').innerHTML = barreChoix(); const c = $('#qe'); if (document.activeElement === c) c.select(); return;
     }
     if (V.but === 'imp') { placerI(V.v, v); garder(); return retourI(); }
+    if (V.but === 'csv') { placerCsv(V.v, v); return retourCsv(); }
     if (V.but === 'ss') Object.assign(placeE(), { ss: v, fin: '' });
     /* autre exercice : nouvelle place, pour ne pas mélanger deux historiques */
     else if (V.k) { const q = placeE(); if (q.id !== v) { const avant = uniteDe(EX[q.id], q.u), u = uniteDe(EX[v], avant); if (u !== avant) { q.s = q.s.map(() => plageDe(v, u)); Object.assign(q, { ss: '', fin: '', warm: 0, mode: 'class' }); } for (const c of PLUS) delete q[c]; if (u !== cibles(EX[v])[0]) q.u = u; q.id = v; q.k = neufId('k'); if (q.ss === v) q.ss = ''; V.k = q.k; } }

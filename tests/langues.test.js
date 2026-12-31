@@ -12,7 +12,7 @@ function cles(t) {
   const o = []; const saute = (j) => { for (j++; t[j] !== '`'; j++) if (t[j] === '$' && t[j + 1] === '{') j = trou(j) - 1; return j + 1; }, trou = (j) => { let p = 1; j += 2; while (p) { if (t[j] === '`') { j = saute(j); continue; } if (t[j] === '{') p++; if (t[j] === '}') p--; j++; } return j; };
   for (let i = 0; (i = t.indexOf('L`', i)) >= 0; i += 2) { if (/[\w$]/.test(t[i - 1])) continue; let j = i + 2, k = '', n = 0; while (t[j] !== '`') if (t[j] === '$' && t[j + 1] === '{') { k += '{' + n++ + '}'; j = trou(j); } else k += t[j++]; o.push(k); } return o;
 }
-const CODE = ['app.js', 'editeur.js', 'fin.js', 'import.js', 'logic.js', 'programmes.js', 'nouveautes.js'], TEXTES = new Set([...CODE.flatMap((f) => cles(lire(f))), ...json(FR, 'SENS')]), reperes = (s) => (s.match(/\{\d\}/g) || []).sort().join();
+const CODE = ['app.js', 'csv.js', 'editeur.js', 'fin.js', 'import.js', 'logic.js', 'programmes.js', 'nouveautes.js'], TEXTES = new Set([...CODE.flatMap((f) => cles(lire(f))), ...json(FR, 'SENS')]), reperes = (s) => (s.match(/\{\d\}/g) || []).sort().join();
 for (const [k, p] of Object.entries(AUTRES)) {
   const D = json(p, `(({prompt,...d}) => d)(DICO.${k})`);
   test(k + ' : tous les textes des écrans, avec les mêmes valeurs', () => { ok.ok(TEXTES.size > 350); for (const t of TEXTES) { ok.ok(D.t[t], t); ok.equal(reperes(D.t[t]), reperes(t), t); } for (const t in D.t) ok.ok(TEXTES.has(t), 'inutile : ' + t); });

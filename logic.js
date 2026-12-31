@@ -152,6 +152,23 @@ function direEcarts(E){
   if (E.reglages) l.push(plur(E.reglages, 'réglage remis par défaut', 'réglages remis par défaut'));
   return l;
 }
+/* fusionne deux historiques sans doublon (même fenêtre de 5 min et même signature d'exercices), triés par date */
+function fusionnerHistorique(existant, ajouts, fenetre = 300000){
+  const sig = (h) => (h && Array.isArray(h.ex) ? h.ex : []).map((e) => e.id + ':' + (Array.isArray(e.s) ? e.s.length : 0)).sort().join('|');
+  const hist = [], cles = [];
+  let ajoutes = 0, ignores = 0;
+  const ajouter = (h, neuf) => {
+    if (!h || typeof h.t !== 'number' || !Array.isArray(h.ex) || !h.ex.length) return;
+    const s = sig(h);
+    const doublon = cles.some((c) => c.s === s && Math.abs(c.t - h.t) <= fenetre);
+    if (doublon) { if (neuf) ignores++; return; }
+    hist.push(h); cles.push({ t: h.t, s }); if (neuf) ajoutes++;
+  };
+  for (const h of existant || []) ajouter(h, false);
+  for (const h of ajouts || []) ajouter(h, true);
+  hist.sort((a, b) => a.t - b.t);
+  return { hist, ajoutes, ignores };
+}
 /* séries par muscle : directes quand il est principal, indirectes quand il aide */
 function parMuscle(ex, travail){ const o = {}; for (const e of ex) { const t = travail[e.id]; if (!t) continue; for (const [k, l] of [['d', t.p], ['i', t.s]]) for (const m of l) { o[m] = o[m] || { d:0, i:0 }; o[m][k] += e.s.length; } } return o; }
 /* séance suivante : celle qui suit, dans la liste, la dernière faite de ce programme */
@@ -161,4 +178,4 @@ const ranger = (hist) => { const p = PRG().PROGRAMME; return p.ranger ? p.ranger
 function EXR(){ return typeof EX !== 'undefined' ? EX : require('./data.js').EX; }
 const PGS = () => typeof lireProgrammes !== 'undefined' ? { lireProgrammes, propre } : require('./programmes.js');
 function PRG(){ return typeof SEANCES !== 'undefined' ? { SEANCES, PROGRAMME } : require('./programmes.js'); }
-if (typeof module !== 'undefined') module.exports = { sansKg, uniteSimple, uSerie, vueSerie, monte, allureFaite, enKm, dureeTxt, distTxt, valTxt, niveauTxt, pasValeur, lireDuree, migrer, migrerSeance, REGLAGES, lireKg, fmtKg, disques, corps, monter, plage, seuil, memeObjectif, montees, classeOk, conseil, depart, baisse, suspect, ordre, suivante, lireSauvegarde, parMuscle, apresSeance, ranger, direEcarts };
+if (typeof module !== 'undefined') module.exports = { sansKg, uniteSimple, uSerie, vueSerie, monte, allureFaite, enKm, dureeTxt, distTxt, valTxt, niveauTxt, pasValeur, lireDuree, migrer, migrerSeance, REGLAGES, lireKg, fmtKg, disques, corps, monter, plage, seuil, memeObjectif, montees, classeOk, conseil, depart, baisse, suspect, ordre, suivante, lireSauvegarde, fusionnerHistorique, parMuscle, apresSeance, ranger, direEcarts };
