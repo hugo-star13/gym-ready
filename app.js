@@ -254,11 +254,11 @@ function revenir() {
 }
 /* Deux appuis sur la même ligne pour ouvrir une série : le premier prévient seulement. */
 let arme = null, secousse = 0;
-function desarmer() { if (!arme) return; clearTimeout(arme.fin); arme.s.textContent = arme.avant; arme.el.classList.remove('arme'); arme = null; }
+function desarmer() { if (!arme) return; arme.s.textContent = arme.avant; arme.el.classList.remove('arme'); arme = null; }
 const secouer = () => { secousse = Date.now(); desarmer(); };
 function armer(el) {
   desarmer(); const s = el.querySelector('span'), m = el.classList.contains('fait') ? L`Touche encore pour corriger` : L`Touche encore pour l’ouvrir`;
-  arme = { el, s, avant: s.textContent, le: Date.now(), fin: setTimeout(desarmer, 4000) }; s.textContent = m; el.classList.add('arme');
+  arme = { el, s, avant: s.textContent }; s.textContent = m; el.classList.add('arme');
   $('#dit').textContent = ''; setTimeout(() => { const d = $('#dit'); if (d) d.textContent = m; }, 50);
 }
 /* Le temps se mesure en deux morceaux : pause (de la validation au geste de fin) et travail (de ce geste à la validation). */
@@ -613,6 +613,7 @@ function pReg() {
 let AFF = null;
 function ecran() { const w = W(), p = V.p, sid = p === 'voir' ? V.v : V.s ? V.s + (V.k || '') : p === 'bilan' ? S.hist[V.i].sid : ['set', 'rest', 'plan'].includes(p) ? w.sid : null, s = p === 'set' ? w.cur.s : 0; return { p, sid, s, neuf: V.neuf, carte: V.carte, k: [p, sid, s, V.id || '', p === 'bilan' ? V.i : ''].join() }; }
 function dessiner(...haut0) {
+  desarmer();
   if (FIGE) { FIGE.suite = haut0; return; } const [haut] = haut0;
   if (['set', 'rest', 'plan'].includes(V.p) && !W()) V = { p: DEPART };
   if (V.p === 'rest' && !W().rest) V = { p: 'set' };
@@ -699,7 +700,7 @@ const A = Object.assign({}, ACTIONS_E, {
   slot(v, b) { const carte = b && b.matches('.pb') ? [...document.querySelectorAll('.pb')].indexOf(b) : -1; const w = W(), s = +v, o = ordre(w.slots[s]), q = o.find((y) => !w.slots[s].data[y.x][y.i].done); if (q) aller(Object.assign({ s }, q)); else ouvrirSerie(Object.assign({ s }, o[0])); if (w.rest) alarme(); V = { p: 'set', ...(carte < 0 ? {} : { carte }) }; garder(); dessiner(); },
   /* rien juste après un + ou un −, ni quand le clavier vient de faire bouger l'écran */
   serie(v, b) {
-    if (Date.now() - secousse < 600) return secouer(); if (!arme || arme.el !== b || Date.now() - arme.le > 4000) return armer(b); desarmer();
+    if (Date.now() - secousse < 600) return secouer(); if (!arme || arme.el !== b) return armer(b); desarmer();
     const w = W(), o = { s: w.cur.s, x: +b.dataset.x, i: +v }, r = w.retour && w.retour.cur; if (r && pareille(r, o)) revenir(); else ouvrirSerie(o); garder(); dessiner(false);
   },
   annulserie() { revenir(); garder(); dessiner(false); },
@@ -756,14 +757,14 @@ window.recuFichier = (t) => {
 window.exportFini = (ok) => { if (ok) { S.exp = Date.now(); S.plus = 0; garder(); dessiner(false); } ouvrir({ t: ok ? L`Sauvegarde enregistrée` : L`Export non terminé`, p: ok ? L`Garde ce fichier ailleurs que sur ce téléphone, par exemple dans iCloud Drive.` : L`Le fichier n’a pas pu être enregistré. Réessaie.`, ok: L`Compris`, no: L`Fermer` }); };
 
 $('#modale').addEventListener('cancel', (e) => { e.preventDefault(); A.mno(); }); /* touche Échap */
-document.addEventListener('click', (e) => { if (FIGE) return; if (e.target.id === 'modale') return A.mno(); const b = e.target.closest('[data-a]'); if (b && !b.disabled && !tropTot(b.dataset.a) && !oubliee()) A[b.dataset.a](b.dataset.v, b); });
+document.addEventListener('click', (e) => { if (FIGE) return; if (arme && !arme.el.contains(e.target)) desarmer(); if (e.target.id === 'modale') return A.mno(); const b = e.target.closest('[data-a]'); if (b && !b.disabled && !tropTot(b.dataset.a) && !oubliee()) A[b.dataset.a](b.dataset.v, b); });
 /* « Oui, … kg » tombe là où était « Valider » : le second appui d'un double appui ne doit pas confirmer */
 const tropTot = (a) => a === 'mok' && !!M && !!M.inverse && performance.now() - M.t0 < 600;
 /* + et − laissent le clavier ouvert : sans cela l'écran descend et l'appui suivant tombe sur une série */
 document.addEventListener('mousedown', (e) => { if (e.target.closest('.compte button,.charge button,.saisie .noter,[data-a="annulercorr"],.rang,.multi .li button')) e.preventDefault(); });
 (window.visualViewport || window).addEventListener('resize', secouer);
-document.addEventListener('focusin', (e) => { if (e.target.matches('.champ input')) { setTimeout(() => e.target.select(), 0); visible(); } });
-document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('.champ input,#nom')) { e.preventDefault(); e.target.blur(); } });
+document.addEventListener('focusin', (e) => { if (arme && !arme.el.contains(e.target)) desarmer(); if (e.target.matches('.champ input')) { setTimeout(() => e.target.select(), 0); visible(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !M && arme) { e.preventDefault(); desarmer(); } if (e.key === 'Enter' && e.target.matches('.champ input,#nom')) { e.preventDefault(); e.target.blur(); } });
 document.addEventListener('input', (e) => {
   const t = e.target; if (t.id === 'nom') { S.reg.nom = propre(t.value, 20); garderBientot(); return; }
   if (!t.matches('.champ input') || FIGE) return;
