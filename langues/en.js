@@ -607,6 +607,7 @@ t: {
 "Écris des kilomètres (2,5).":"Enter kilometres (2.5).",
 "Écris un nombre entier de calories.":"Enter a whole number of calories.",
 "Écris une allure par kilomètre, entre 1:30 et 30:00 (4:30).":"Enter a pace per kilometre, between 1:30 and 30:00 (4:30).",
+"Écris un nom d’exercice.":"Enter an exercise name.",
 "Allure visée, minutes et secondes par kilomètre":"Target pace, minutes and seconds per kilometre",
 "Première séance":"First workout",
 "Au choix":"Your choice",

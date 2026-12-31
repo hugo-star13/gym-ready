@@ -95,3 +95,55 @@ test('alerte de charge restée ouverte 48 h : « Oui » ne valide pas, la questi
     ok.deepEqual(erreurs, []); await c.close();
   }
 });
+
+test('éditeur : alerte accessible sur nom d’exercice vide et focus gardé dans la feuille de déplacement', async (t) => {
+  if (saute) return t.skip(saute);
+  const { c, g, appui, erreurs } = await ouvrirApp();
+  await appui('[data-a=seanceE]');
+  await appui('[data-a=ajplace]');
+  await appui('[data-a=editexo]');
+  await appui('#modale [data-a=gardexo]');
+  const alerte = g.locator('#refus[role="alert"]');
+  ok.equal(await alerte.count(), 1);
+  ok.ok((await alerte.innerText()).trim().length > 0);
+  const etatErreur = await g.evaluate(() => {
+    const x = document.querySelector('#xn');
+    return { invalid: x.getAttribute('aria-invalid'), desc: x.getAttribute('aria-describedby'), actif: document.activeElement === x };
+  });
+  ok.deepEqual(etatErreur, { invalid: 'true', desc: 'refus', actif: true });
+  await g.locator('#xn').fill('Développé test');
+  ok.equal(await alerte.count(), 0);
+  const etatSaisi = await g.evaluate(() => {
+    const x = document.querySelector('#xn');
+    return { invalid: x.getAttribute('aria-invalid'), desc: x.getAttribute('aria-describedby'), bord: x.style.borderColor };
+  });
+  ok.deepEqual(etatSaisi, { invalid: null, desc: null, bord: '' });
+  await appui('#modale [data-a=mno]');
+
+  await appui('[data-a=prendreE] >> nth=0');
+  await appui('[data-a=prendreE] >> nth=1');
+  await appui('[data-a=ajsel]');
+  await appui('[data-a=deplacer] >> nth=0');
+  const statut = g.locator('#modale [role="status"]');
+  ok.match(await statut.innerText(), /Place 1 sur 3/);
+  const actif = () => g.evaluate(() => {
+    const a = document.activeElement;
+    return { tag: a.tagName, a: a.dataset && a.dataset.a, s: a.dataset && a.dataset.s, disabled: !!a.disabled, dansModale: !!a.closest('#modale') };
+  });
+  await g.locator('#modale [data-a=bouge][data-s="1"]').focus();
+  await g.keyboard.press('Enter');
+  await g.clock.runFor(500);
+  ok.match(await statut.innerText(), /Place 2 sur 3/);
+  ok.deepEqual(await actif(), { tag: 'BUTTON', a: 'bouge', s: '1', disabled: false, dansModale: true });
+  await g.keyboard.press('Enter');
+  await g.clock.runFor(500);
+  ok.match(await statut.innerText(), /Place 3 sur 3/);
+  ok.equal(await g.locator('#modale [data-a=bouge][data-s="1"]').isDisabled(), true);
+  ok.deepEqual(await actif(), { tag: 'BUTTON', a: 'bouge', s: '-1', disabled: false, dansModale: true });
+  await g.keyboard.press('Enter');
+  await g.clock.runFor(500);
+  ok.match(await statut.innerText(), /Place 2 sur 3/);
+  ok.deepEqual(await actif(), { tag: 'BUTTON', a: 'bouge', s: '-1', disabled: false, dansModale: true });
+  ok.deepEqual(erreurs, []); await c.close();
+});
+

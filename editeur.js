@@ -13,8 +13,18 @@ const ligneE = (a, v, corps, n, nom) => `<div class="li" data-glisse="${a}"><but
 /* l'ordre d'une liste (séances d'un programme ou exercices d'une séance) : en glissant la poignée, ou par la feuille « Monter / Descendre » */
 const listeE = (g) => g === 'seanceE' ? prog(V.id).seances : seanceE().places;
 function deplacerE(g, de, vers) { const l = listeE(g); l.splice(vers, 0, l.splice(de, 1)[0]); maj2(); dessiner(false); }
-function feuilleDeplacer(g, v) {
-  const l = listeE(g), i = l.findIndex((q) => (g === 'seanceE' ? q.id : q.k) === v), nom = g === 'seanceE' ? l[i].n : EX[l[i].id].n, b = (sens, t, classe, non) => `<button class="${classe}" data-a="bouge" data-g="${g}" data-v="${v}" data-s="${sens}" ${non ? 'disabled' : ''}>${t}</button>`;
+function feuilleDeplacer(g, v, sens) {
+  const l = listeE(g), i = l.findIndex((q) => (g === 'seanceE' ? q.id : q.k) === v), nom = g === 'seanceE' ? l[i].n : EX[l[i].id].n, d = $('#modale');
+  const haut = d.open && d.querySelector('button[data-a="bouge"][data-s="-1"]'), bas = haut && d.querySelector('button[data-a="bouge"][data-s="1"]');
+  if (haut && bas && haut.dataset.g === g && haut.dataset.v === v) {
+    const st = d.querySelector('[role="status"]'); if (st) st.textContent = L`Place ${i + 1} sur ${l.length}`;
+    haut.disabled = !i; bas.disabled = i === l.length - 1;
+    const pref = sens < 0 ? haut : sens > 0 ? bas : null, autre = pref === haut ? bas : haut;
+    const cible = (pref && !pref.disabled && pref) || (autre && !autre.disabled && autre) || d.querySelector('[data-a="mno"]');
+    if (cible) cible.focus({ preventScroll: true });
+    return;
+  }
+  const b = (s, t, classe, non) => `<button class="${classe}" data-a="bouge" data-g="${g}" data-v="${v}" data-s="${s}" ${non ? 'disabled' : ''}>${t}</button>`;
   ouvrir({ html: `<h2>${L`Déplacer ${nom}`}</h2><p class="aide" role="status">${L`Place ${i + 1} sur ${l.length}`}</p>${b(-1, L`Monter`, 'gris', !i)}${b(1, L`Descendre`, 'gris', i === l.length - 1)}<button class="gros" data-a="mno">${L`Terminé`}</button>` });
 }
 Glisser.brancher((de, vers, g) => deplacerE(g, de, vers));
@@ -52,7 +62,15 @@ function lireCase(t, k, u) {
   return n >= 1 && n <= BORNES[u] ? n : 0;
 }
 const REFUS = { reps: L`Écris un nombre entier de reps.`, sec: L`Écris des secondes (45) ou une durée (1:30).`, min: L`Écris des minutes (10) ou une durée (8:30).`, m: L`Écris des mètres, en chiffres seulement (400).`, km: L`Écris des kilomètres (2,5).`, kcal: L`Écris un nombre entier de calories.` };
-function refuserE(apres, message) { const p = $('#refus'); if (p) p.remove(); if (message) apres.insertAdjacentHTML('afterend', `<p class="faute" id="refus" role="alert">${message}</p>`); }
+function refuserE(apres, message, champ) {
+  const p = $('#refus'); if (p) p.remove();
+  for (const x of document.querySelectorAll('[aria-describedby="refus"]')) { x.removeAttribute('aria-invalid'); x.removeAttribute('aria-describedby'); }
+  if (champ) { champ.removeAttribute('aria-invalid'); champ.removeAttribute('aria-describedby'); }
+  if (message) {
+    if (apres) apres.insertAdjacentHTML('afterend', `<p class="faute" id="refus" role="alert">${message}</p>`);
+    if (champ) { champ.setAttribute('aria-invalid', 'true'); champ.setAttribute('aria-describedby', 'refus'); }
+  }
+}
 function reglageSeries(q) {
   const e = EX[q.id], n = q.s.length, meme = q.s.every((x) => x[0] === q.s[0][0] && x[1] === q.s[0][1]), det = V.det || !meme;
   const u = uniteDe(e, q.u), k = sorte(u, e, q.id), lib = { reps: L`reps`, sec: L`sec`, min: 'min', m: 'm', km: 'km', kcal: 'kcal' }[k], nom = { reps: L`Reps`, sec: L`Secondes`, min: L`Minutes`, m: L`Mètres`, km: L`Kilomètres`, kcal: L`Calories` }[k];
@@ -143,7 +161,7 @@ const ACTIONS_E = { ...ACTIONS_I,
   ajseance() { ouvrirSeance(prog(V.id)); },
   finiS() { COPIE = null; if (CREE === V.id && PROGRAMME.id === V.id) { CREE = ''; V = { p: 'acc' }; } else V = { p: 'prog', id: V.id }; dessiner(); },
   supseance() { const z = seanceE(), f = () => { const p = prog(V.id); p.seances = p.seances.filter((q) => q !== z); maj2(); V = { p: 'prog', id: V.id }; dessiner(); }; if (!z.places.length) return f(); ouvrir({ t: L`Supprimer « ${z.n} » ?`, p: L`Elle disparaît du programme. Tes séances déjà faites restent dans l’historique.`, ok: L`Supprimer`, fn: f }); },
-  deplacer(v, b) { feuilleDeplacer(b.dataset.g, v); }, bouge(v, b) { const g = b.dataset.g, i = listeE(g).findIndex((q) => (g === 'seanceE' ? q.id : q.k) === v); deplacerE(g, i, i + +b.dataset.s); feuilleDeplacer(g, v); },
+  deplacer(v, b) { feuilleDeplacer(b.dataset.g, v); }, bouge(v, b) { const g = b.dataset.g, s = +b.dataset.s, i = listeE(g).findIndex((q) => (g === 'seanceE' ? q.id : q.k) === v); deplacerE(g, i, i + s); feuilleDeplacer(g, v, s); },
   ajplace() { V = { p: 'choix', id: V.id, s: V.s, sel: [] }; dessiner(); }, changerE() { V = { p: 'choix', id: V.id, s: V.s, k: V.k }; dessiner(); }, sson() { V = { p: 'choix', id: V.id, s: V.s, k: V.k, but: 'ss' }; dessiner(); }, ssoff() { placeE().ss = ''; maj2(); dessiner(false); },
   prendreE(v, b) {
     if (V.sel) {
@@ -180,7 +198,7 @@ const ACTIONS_E = { ...ACTIONS_I,
   supplace() { const z = seanceE(), q = placeE(); ouvrir({ t: L`Retirer cet exercice ?`, p: L`${EX[q.id].n} ne sera plus dans cette séance. Ton historique ne change pas.`, ok: L`Retirer`, fn: () => { z.places = z.places.filter((x) => x !== q); maj2(); V = { p: 'seanceE', id: V.id, s: V.s }; dessiner(); } }); },
   editexo: ficheExo,
   gardexo(id) {
-    const n = propre($('#xn').value, 40); if (!n) { $('#xn').style.borderColor = 'var(--ca)'; return $('#xn').focus(); }
+    const x = $('#xn'), n = propre(x.value, 40); if (!n) { x.style.borderColor = 'var(--ca)'; refuserE(x.closest('.txt'), L`Écris un nom d’exercice.`, x); return x.focus(); }
     const k = id || neufId('x'), v = id ? compte2(S.exos[id]) : $('#xd').value, c = $('#xc').value, charge = c !== 'lest' && c !== 'aide';
     /* cardio : aucune charge ; distance : chargée seulement si le type de charge porte un poids */
     S.exos[k] = { n, c: v === 'c' || v === 'm' && !charge ? '' : c, mu: $('#xm').value, ...(v === '1' ? { d: 1 } : v === 'm' ? { ms: charge ? 'charge_distance' : 'distance' } : v === 'c' ? { ms: 'cardio' } : {}) }; installerExos(); fermer();
@@ -199,12 +217,12 @@ document.addEventListener('change', (e) => {
   else if (c === 'seance') { const z = seanceE(); z.n = propre(t.value, 18) || z.n; t.value = z.n; titrer(z.n); }
   else if (c === 'jour') seanceE().j = +t.value;
   else if (c === 'note') { placeE().note = propre(t.value, 60); t.value = placeE().note; }
-  else if (c === 'allure') { const q = placeE(), n = lireDuree(t.value), vide = !t.value.trim(), bon = n >= ALLURE[0] && n <= ALLURE[1]; if (vide) delete q.al; else if (bon) q.al = n; refuserE(t.closest('.opt'), vide || bon ? '' : L`Écris une allure par kilomètre, entre 1:30 et 30:00 (4:30).`); t.value = q.al ? mmss(q.al) : ''; }
-  else { const q = placeE(), u = uniteDe(EX[q.id], q.u), k = sorte(u, EX[q.id], q.id), i = t.dataset.i, x = i === 'tout' ? q.s[0].slice() : q.s[+i], n = lireCase(t.value, k, u), l = c === 'lo' ? 0 : 1; refuserE(t.closest('.sr'), n ? '' : REFUS[k]); if (n) { /* objectif unique (10 à 10) : la première case le change tout entier, la seconde en fait une plage */ if (l === 0 && x[0] === x[1]) x[1] = n; x[l] = n; if (x[0] > x[1]) x[1 - l] = n; if (i === 'tout') q.s = q.s.map(() => x.slice()); } t.closest('.sr').querySelectorAll('input').forEach((y, j) => { y.value = dansCase(x[j], k); });
+  else if (c === 'allure') { const q = placeE(), n = lireDuree(t.value), vide = !t.value.trim(), bon = n >= ALLURE[0] && n <= ALLURE[1]; if (vide) delete q.al; else if (bon) q.al = n; refuserE(t.closest('.opt'), vide || bon ? '' : L`Écris une allure par kilomètre, entre 1:30 et 30:00 (4:30).`, t); t.value = q.al ? mmss(q.al) : ''; }
+  else { const q = placeE(), u = uniteDe(EX[q.id], q.u), k = sorte(u, EX[q.id], q.id), i = t.dataset.i, x = i === 'tout' ? q.s[0].slice() : q.s[+i], n = lireCase(t.value, k, u), l = c === 'lo' ? 0 : 1; refuserE(t.closest('.sr'), n ? '' : REFUS[k], t); if (n) { /* objectif unique (10 à 10) : la première case le change tout entier, la seconde en fait une plage */ if (l === 0 && x[0] === x[1]) x[1] = n; x[l] = n; if (x[0] > x[1]) x[1 - l] = n; if (i === 'tout') q.s = q.s.map(() => x.slice()); } t.closest('.sr').querySelectorAll('input').forEach((y, j) => { y.value = dansCase(x[j], k); });
     t.closest('.edit').querySelectorAll('.puces button').forEach((b) => b.setAttribute('aria-pressed', String(q.s.every((y) => y.join('-') === b.dataset.v)))); }
   maj2();
 });
-document.addEventListener('input', (e) => { if (e.target.id === 'qe') { V.q = e.target.value; V.nb = 0; $('#le').innerHTML = resultats(); } });
+document.addEventListener('input', (e) => { if (e.target.id === 'qe') { V.q = e.target.value; V.nb = 0; $('#le').innerHTML = resultats(); } else if (e.target.id === 'xn') { e.target.style.borderColor = ''; refuserE(null, '', e.target); } });
 /* clavier ouvert pendant une recherche : en-tête réduit, pour voir plus de résultats ; « Ajouter » reste au-dessus du clavier, qui recouvre la page sur iPhone */
 let pousse = 0; const HAUT0 = Math.max(innerHeight, 1);
 function serrer() {
