@@ -95,3 +95,41 @@ test('alerte de charge restée ouverte 48 h : « Oui » ne valide pas, la questi
     ok.deepEqual(erreurs, []); await c.close();
   }
 });
+
+test('série armée : reste armée après 10 s, puis se désarme par Échap, clic ailleurs ou changement de focus', async (t) => {
+  if (saute) return t.skip(saute);
+  const { c, g, appui, demarrer, serie, erreurs } = await ouvrirApp();
+  await demarrer(); await serie(40); await appui('[data-a=finpause]');
+  const rang = g.locator('button.rang.fait').first();
+  const libelleInitial = await rang.locator('span').innerText();
+  await rang.click();
+  ok.equal(await rang.evaluate((el) => el.classList.contains('arme')), true);
+  ok.equal(await rang.locator('span').innerText(), 'Touche encore pour corriger');
+  await g.clock.runFor(10000);
+  ok.equal(await rang.evaluate((el) => el.classList.contains('arme')), true);
+  ok.equal(await rang.locator('span').innerText(), 'Touche encore pour corriger');
+  await rang.click(); await g.clock.runFor(1000);
+  ok.equal(await g.locator('.rang.ici em').innerText(), 'En correction');
+  ok.equal(await g.locator('[data-a=valider]').innerText(), 'Enregistrer la correction');
+  await appui('[data-a=annulserie]');
+
+  await rang.click();
+  ok.equal(await rang.evaluate((el) => el.classList.contains('arme')), true);
+  await g.keyboard.press('Escape');
+  ok.equal(await rang.evaluate((el) => el.classList.contains('arme')), false);
+  ok.equal(await rang.locator('span').innerText(), libelleInitial);
+
+  await rang.click();
+  ok.equal(await rang.evaluate((el) => el.classList.contains('arme')), true);
+  await g.locator('.seance h1').click();
+  ok.equal(await rang.evaluate((el) => el.classList.contains('arme')), false);
+  ok.equal(await rang.locator('span').innerText(), libelleInitial);
+
+  await rang.click();
+  ok.equal(await rang.evaluate((el) => el.classList.contains('arme')), true);
+  await g.locator('[data-a=plus]').focus();
+  ok.equal(await rang.evaluate((el) => el.classList.contains('arme')), false);
+  ok.equal(await rang.locator('span').innerText(), libelleInitial);
+
+  ok.deepEqual(erreurs, []); await c.close();
+});

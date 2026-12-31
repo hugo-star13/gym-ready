@@ -66,6 +66,7 @@ nav [aria-current]{color:var(--texte);font-weight:750}
 .rangs .rang:last-child{border-bottom:0}
 .rang>div:not(.rd){flex:1;min-width:0}.rang b{display:block;font-size:17px;font-weight:750}
 .rang span{display:block;font-size:15px;font-weight:500;color:var(--gris);margin-top:2px}
+.rang.arme{background:var(--cl);margin:0 -12px;padding:8px 12px;width:calc(100% + 24px);border-radius:4px}.rang.arme span{color:var(--ca);font-weight:650}
 .rd{text-align:right}.rang strong{font-size:19px;font-weight:800;display:flex;align-items:center;justify-content:flex-end;gap:6px;white-space:nowrap}
 .i26,.rond{width:26px;height:26px;flex:none}.rond{border:2.4px solid #8a8a8a;border-radius:50%}
 .bas{padding:14px 20px 18px;margin-top:auto}.bas2{padding:10px 20px 6px}
