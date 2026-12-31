@@ -1,13 +1,49 @@
 'use strict';
 /* Même app que la version Android ; ce qui dépend du téléphone est dans iphone.js, les programmes dans programmes.js et editeur.js. */
 const VERSION = '0.1.9', CLE = 'gym-ready';
-/* enregistrement illisible : l'app repart de zéro, mais le texte d'origine est mis de côté et proposé à la personne */
-let abime = '';
-function charger() { let t = null; try { t = localStorage.getItem(CLE); } catch (e) {} try { return JSON.parse(t) || {}; } catch (e) { abime = t; try { localStorage.setItem(CLE + '-abime', t); } catch (x) {} return {}; } }
+/* enregistrement illisible : l'app verrouille les écritures tant que la personne n'a pas restauré ou confirmé la remise à zéro */
+let abime = '', bloque = false;
+function abimer(t) { abime = t; bloque = true; try { localStorage.setItem(CLE + '-abime', t); } catch (x) {} return {}; }
+function charger() {
+  let t = null; try { t = localStorage.getItem(CLE); } catch (e) {}
+  if (t == null) return {};
+  let o; try { o = JSON.parse(t); } catch (e) { return abimer(t); }
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return abimer(t);
+  if (o.exos != null && (typeof o.exos !== 'object' || Array.isArray(o.exos))) return abimer(t);
+  if (o.progs != null && !Array.isArray(o.progs)) return abimer(t);
+  if (o.hist != null && !Array.isArray(o.hist)) return abimer(t);
+  if (!validerSeanceEnCours(o.w)) return abimer(t);
+  const q = lireProgrammes(o, { garderRetires: true });
+  if (Array.isArray(o.progs) && q.progs.length < o.progs.length) return abimer(t);
+  const lu = validerSauvegarde({ hist: o.hist || [], exos: q.exos, reg: o.reg }, { garderRetires: true });
+  if (!lu || (Array.isArray(o.hist) && lu.ecarte.seances > 0)) return abimer(t);
+  const reg = Object.assign({}, lu.reg);
+  if (o.reg && typeof o.reg === 'object' && Object.prototype.hasOwnProperty.call(LANGUES, o.reg.langue)) reg.langue = o.reg.langue;
+  const alts = {};
+  if (o.alts && typeof o.alts === 'object' && !Array.isArray(o.alts)) for (const [k, v] of Object.entries(o.alts)) if (typeof k === 'string' && typeof v === 'string') alts[k] = v;
+  const num0 = (v) => typeof v === 'number' && isFinite(v) ? v : 0;
+  return {
+    hist: lu.hist, reg, alts, w: o.w || null, exos: q.exos, progs: q.progs,
+    prog: typeof o.prog === 'string' ? o.prog : '', vu: typeof o.vu === 'string' ? o.vu : '',
+    exp: num0(o.exp), pose: num0(o.pose), averti: num0(o.averti), mod: num0(o.mod), plus: num0(o.plus), ou: num0(o.ou),
+    imp: o.imp && typeof o.imp === 'object' && !Array.isArray(o.imp) ? o.imp : {}
+  };
+}
 /* pendant la saisie on attend la fin de la frappe : chaque écriture réécrit tout l'historique */
 let attente = 0;
-const garderBientot = () => { clearTimeout(attente); attente = setTimeout(garder, 400); };
-function garder() { clearTimeout(attente); attente = 0; noterProg(); const t = JSON.stringify(S); try { localStorage.setItem(CLE, t); plein = false; } catch (e) { if (!plein) { plein = true; ouvrir({ t: L`Enregistrement impossible`, p: L`Le téléphone refuse d’enregistrer. Ne ferme pas l’app, et exporte ton historique depuis les paramètres.`, ok: L`Compris`, no: L`Fermer` }); } } }
+const garderBientot = () => { if (bloque) return; clearTimeout(attente); attente = setTimeout(garder, 400); };
+function garder() {
+  clearTimeout(attente); attente = 0;
+  if (bloque) return;
+  noterProg(); const t = JSON.stringify(S);
+  try {
+    localStorage.setItem(CLE, t);
+    if (plein) { plein = false; majAlertes(); }
+  } catch (e) {
+    const deja = plein; plein = true; majAlertes();
+    if (!deja) ouvrir({ t: L`Enregistrement impossible`, p: L`Le téléphone refuse d’enregistrer. Ne ferme pas l’app, et exporte ton historique depuis les paramètres.`, ok: L`Compris`, no: L`Fermer` });
+  }
+}
 let plein = false;
 
 const S0 = charger();
@@ -15,7 +51,8 @@ const S = { hist: ranger(S0.hist || []), reg: Object.assign({}, REGLAGES, S0.reg
 installerExos(); retires(); migrer(S.hist, EX); installerProgrammes(S.progs, S.prog); reglerProfondeur();
 /* un exercice absent de cette version garde sa place et son historique, sans image ni technique */
 function retires() {
-  const w = S.w && S.w.def ? S.w : null, l = [...S.hist.flatMap((h) => h.ex.map((e) => e.id)), ...S.progs.flatMap((p) => p.seances.flatMap((z) => z.places.flatMap((q) => [q.id, q.ss]))), ...(w ? [...w.def.slots.flatMap((q) => [...q.alt, q.ss]), ...w.slots.map((q) => q.alt)] : [])];
+  const w = S.w && S.w.def && Array.isArray(S.w.def.slots) && Array.isArray(S.w.slots) ? S.w : null;
+  const l = [...S.hist.flatMap((h) => (h.ex || []).map((e) => e.id)), ...S.progs.flatMap((p) => (p.seances || []).flatMap((z) => (z.places || []).flatMap((q) => [q.id, q.ss]))), ...(w ? [...w.def.slots.flatMap((q) => [...(q.alt || []), q.ss]), ...w.slots.map((q) => q.alt)] : [])];
   for (const id of l) if (id && !EX[id]) { EX[id] = { n: L`Exercice retiré`, c: 'machine', m: '', alt: [], f: [], v1: 3, retire: 1 }; TRAVAIL[id] = { p: [], s: [] }; }
 }
 /* fin de la dernière série : max = nombre de reprises, garde = même charge, avec = exercice enchaîné */
@@ -621,7 +658,7 @@ function dessiner(...haut0) {
   const p = { acc: pAccueil, home: pHome, voir: pVoir, set: pSet, rest: pRest, plan: pPlan, bilan: pBilan, hist: pHist, reg: pReg, ...ECRANS_E }[V.p];
   const avant = AFF, ici = ecran(); AFF = ici; const f = document.activeElement, choix = f && f.closest('#app') && f.dataset.a ? { ...f.dataset, gros: f.matches('.gros') } : null;
   const bouger = avant && avant.k !== ici.k && haut !== false && !calme ? passage(avant, ici) : null;
-  $('#app').innerHTML = p(); animer(); viser(avant && avant.k !== ici.k, choix); if (haut !== false) window.scrollTo(0, 0);
+  $('#app').innerHTML = p(); majAlertes(); animer(); viser(avant && avant.k !== ici.k, choix); if (haut !== false) window.scrollTo(0, 0);
   Aide3D.proposer(premiereSerie() ? $('.vis .an') : null, W() && W().t, L`Astuce : fais glisser un doigt sur le personnage pour le voir sous un autre angle.`, calme);
   Defile.poser(); teinter();
   battre(); if (bouger) bouger();
@@ -638,9 +675,28 @@ const teinter = () => Pont.teinte(document.documentElement.classList.contains('n
 window.teinterEcran = teinter;
 /* fenêtres */
 function ouvrir(m) { M = m; m.t0 = performance.now(); const d = $('#modale'); d.innerHTML = m.html ? `<div class="feuille" tabindex="-1" autofocus>${m.html}</div>` : `<div class="feuille" tabindex="-1" autofocus><h2>${m.t}</h2><p>${m.p}</p><button class="gros" data-a="${m.inverse ? 'mno' : 'mok'}">${m.inverse ? m.no : m.ok}</button><button class="gris" data-a="${m.inverse ? 'mok' : 'mno'}">${m.inverse ? m.ok : m.no || L`Annuler`}</button>${m.alt ? `<button class="lien fin" data-a="malt">${m.alt}</button>` : ''}</div>`; d.setAttribute('role', m.html ? 'dialog' : 'alertdialog'); d.setAttribute('aria-labelledby', 'mt'); d.querySelector('h2').id = 'mt'; d.hidden = false; if (!d.open) d.showModal(); animer(); }
+function majAlertes() {
+  const scr = $('#app .scr'); if (!scr) return;
+  for (const id of ['alerte-plein', 'alerte-recup']) { const el = $('#' + id); if (el) el.remove(); }
+  if (bloque) scr.insertAdjacentHTML('afterbegin', `<div id="alerte-recup" class="poser erreur" role="alert"><p><b>${L`Données illisibles`}</b> ${L`Données en attente de récupération : aucun changement n’est enregistré.`}</p><button data-a="recupouvrir">${L`Récupérer`}</button></div>`);
+  if (plein) scr.insertAdjacentHTML('afterbegin', `<div id="alerte-plein" class="poser erreur" role="alert"><p><b>${L`Enregistrement impossible`}</b> ${L`Tes derniers changements ne sont pas enregistrés.`}</p><button data-a="exporter">${L`Sauvegarder`}</button></div>`);
+}
+function ouvrirRecup(msg = '') {
+  ouvrir({ html: `<h2>${L`Données illisibles`}</h2><p>${L`L’app n’a pas pu relire tes données. Tes données d’origine restent intactes tant que tu ne repars pas de zéro.`}</p><p id="recup-msg" class="recup-msg" role="status">${msg}</p><button class="gros" data-a="recupcopie">${L`Enregistrer la copie`}</button><button class="gris" data-a="recupimp">${L`Restaurer une sauvegarde`}</button><button class="lien fin" data-a="recupraz">${L`Repartir de zéro`}</button>` });
+}
+function recupExportFini(ok) {
+  const msg = ok ? L`Copie enregistrée.` : L`Le fichier n’a pas pu être enregistré. Réessaie.`;
+  const el = $('#recup-msg');
+  if (el) el.textContent = msg;
+  else if (bloque) ouvrirRecup(msg);
+}
+function finirRecup() {
+  bloque = false; abime = '';
+  try { localStorage.removeItem(CLE + '-abime'); } catch (e) {}
+}
 /* ce qui a changé : une fois après chaque mise à jour, jamais par-dessus une séance en cours ; à relire depuis Paramètres */
 function montrerNouveautes(l, titre) { ouvrir({ html: `<h2>${titre}</h2>${l.map((n) => `<h3>${L`Version ${n.v}`}</h3><ul>${n.l.map((t) => `<li>${t}</li>`).join('')}</ul>`).join('')}<button class="gros" data-a="mno">${L`Compris`}</button>` }); }
-function annoncer() { if (S.vu === VERSION || W()) return; const l = nouveautesDepuis(S.vu); S.vu = VERSION; garder(); if (l.length) montrerNouveautes(l, L`L’app a été mise à jour`); }
+function annoncer() { if (bloque || S.vu === VERSION || W()) return; const l = nouveautesDepuis(S.vu); S.vu = VERSION; garder(); if (l.length) montrerNouveautes(l, L`L’app a été mise à jour`); }
 function fermer() { M = null; const d = $('#modale'); rangerFeuille(d); d.close(); d.hidden = true; d.innerHTML = ''; animer(); }
 function technique(id) { const e = EX[id]; ouvrir({ html: `${anim(id, 'grand3')}<h2>${e.n}</h2><p class="mus">${e.m}</p>${e.t ? `<ol>${e.t.map((q) => `<li>${q}</li>`).join('')}</ol>` : ''}<button class="gris" data-a="mno">${L`Fermer`}</button>` }); }
 
@@ -668,7 +724,7 @@ function veiller() { const v = !!(W() && S.reg.eveil && Date.now() - touche < 6e
 document.addEventListener('pointerdown', () => { touche = Date.now(); veiller(); }, true);
 setInterval(() => { battre(); veiller(); }, 250);
 setInterval(() => { if (!document.hidden) oubliee(); }, 5000);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { const i = V.but === 'imp' || ['import', 'apercu'].includes(V.p); if (attente || i || S.ou) { S.ou = i ? Date.now() : 0; garder(); } } else { battre(); if (['acc', 'home', 'reg'].includes(V.p) && !M) dessiner(false); oubliee(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (bloque) return; const i = V.but === 'imp' || ['import', 'apercu'].includes(V.p); if (attente || i || S.ou) { S.ou = i ? Date.now() : 0; garder(); } } else { battre(); if (['acc', 'home', 'reg'].includes(V.p) && !M) dessiner(false); oubliee(); } });
 
 /* ---------- Actions ---------- */
 /* borne des − et + : des reps, ou des secondes pour un exercice tenu */
@@ -738,6 +794,10 @@ const A = Object.assign({}, ACTIONS_E, {
   plustard() { S.plus = Date.now(); garder(); dessiner(false); },
   exporter() { const t = JSON.stringify({ app: 'gym-ready', version: 2, hist: S.hist, reg: S.reg, exos: S.exos, progs: S.progs, prog: S.prog, alts: S.alts }), n = 'gym-ready-' + new Date().toLocaleDateString('sv') + '.json'; Pont.exporter(n, t); },
   importer() { Pont.importer(); },
+  recupouvrir() { if (bloque) ouvrirRecup(); },
+  recupcopie() { if (abime) Pont.exporter('gym-ready-copie.txt', abime, { mimeType: 'text/plain', onDone: recupExportFini }); },
+  recupimp() { Pont.importer(); },
+  recupraz() { ouvrir({ inverse: 1, t: L`Repartir de zéro ?`, p: L`Tes données illisibles seront effacées de ce téléphone.`, ok: L`Effacer et repartir de zéro`, no: L`Retour`, fn: () => { finirRecup(); garder(); dessiner(); annoncer(); }, non: () => { if (bloque) ouvrirRecup(); } }); },
   nouveautes() { montrerNouveautes(NOUVEAUTES, L`Nouveautés`); },
   mok() { const f = M.fn; fermer(); f && f(); }, malt() { const f = M.falt; fermer(); f && f(); }, mno() { const f = M && M.non; fermer(); f && f(); }
 });
@@ -748,10 +808,11 @@ window.recuFichier = (t) => {
   if (!nh && !np) return ouvrir({ t: L`Rien à importer`, p: (av || L`Ce fichier ne contient ni séance ni programme.`) + ' ' + L`Rien n’a changé.`, ok: L`Compris`, no: L`Fermer` });
   const quoi = [nh ? plur(nh, 'séance') : '', np ? plur(np, 'programme') : ''].filter(Boolean).join(' ' + L`et` + ' ');
   ouvrir({ t: L`Restaurer ${quoi} ?`, p: [nh && S.hist.length ? L`L’historique du fichier remplace le tien (${plur(S.hist.length, 'séance')}).` : '', np && S.progs.length ? L`Tes autres programmes restent.` : '', av].filter(Boolean).join(' ') || L`Le contenu du fichier sera ajouté à l’app.`, ok: L`Restaurer`, fn: () => {
-    const neuf = !S.hist.length && !S.progs.length;
+    const enRecup = bloque, neuf = !S.hist.length && !S.progs.length;
+    if (enRecup) finirRecup();
     if (nh || neuf) { const nom = o.reg.nom || S.reg.nom; S.hist = o.hist; S.reg = S.reg.langue ? { ...o.reg, langue: S.reg.langue } : o.reg; S.reg.nom = nom; } Object.assign(S.exos, q.exos); installerExos(); for (const p of q.progs) { const i = S.progs.findIndex((x) => x.id === p.id); if (i < 0) S.progs.push(p); else S.progs[i] = p; }
     if (brut.prog && prog(brut.prog)) S.prog = brut.prog; for (const [k, v] of Object.entries(brut.alts && typeof brut.alts === 'object' ? brut.alts : {})) if (/^\w{1,20}$/.test(k) && Object.prototype.hasOwnProperty.call(EX, v)) S.alts[k] = v;
-    maj2(); if (neuf) S.exp = Date.now(); garder(); V = { p: nh ? 'hist' : 'progs' }; dessiner(); } });
+    maj2(); if (neuf) S.exp = Date.now(); garder(); V = { p: nh ? 'hist' : 'progs' }; dessiner(); if (enRecup) annoncer(); }, non: () => { if (bloque) ouvrirRecup(); } });
 };
 window.exportFini = (ok) => { if (ok) { S.exp = Date.now(); S.plus = 0; garder(); dessiner(false); } ouvrir({ t: ok ? L`Sauvegarde enregistrée` : L`Export non terminé`, p: ok ? L`Garde ce fichier ailleurs que sur ce téléphone, par exemple dans iCloud Drive.` : L`Le fichier n’a pas pu être enregistré. Réessaie.`, ok: L`Compris`, no: L`Fermer` }); };
 
@@ -803,9 +864,10 @@ if (W() && !W().buf) remplir();
 if (W() && W().langue) { const w = W(), z = TOUTES.find((q) => q.id === w.sid); delete w.langue; if (z) { w.def.n = z.n; w.def.jour = z.jour; for (const q of w.def.slots) { const y = z.slots.find((x) => x.k === q.k); if (y) q.note = y.note; } } for (const b of [w.buf, w.retour && w.retour.buf]) if (b && lireKg(b.kg) != null) b.kg = fmtKg(lireKg(b.kg)); }
 if (W()) { if (W().rest && !W().rest.deb) W().rest.deb = W().rest.end - W().rest.total * 1000; V = { p: W().rest ? 'rest' : DEPART }; }
 /* app rechargée pendant un import : retour au même endroit */
-if (S.imp.p && toutS(S.imp.p).every((c) => !c.id || EX[c.id])) IMP = S.imp.p; else delete S.imp.p;
+if (S.imp && S.imp.p && Array.isArray(S.imp.p.seances) && S.imp.p.seances.every((z) => z && Array.isArray(z.ex)) && toutS(S.imp.p).every((c) => !c.id || EX[c.id])) IMP = S.imp.p; else if (S.imp) delete S.imp.p;
 if (!W() && Date.now() - S.ou < 36e5) V = { p: IMP ? 'apercu' : 'import' };
 Defile.regler({ bloque: () => !!M || !!document.querySelector('.fantome') });
-noterProg(); dessiner(); annoncer(); oubliee();
-if (abime) ouvrir({ t: L`Données illisibles`, p: L`L’app n’a pas pu relire tes données et repart de zéro. Enregistre la copie d’origine avant de continuer.`, ok: L`Enregistrer la copie`, no: L`Fermer`, fn: () => Pont.exporter('gym-ready-copie.txt', abime) });
+noterProg(); dessiner();
+if (abime) ouvrirRecup();
+else { annoncer(); oubliee(); }
 alarme(); veiller(); setTimeout(() => Pont.horsLigne(S.reg.sexe), 3000); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
