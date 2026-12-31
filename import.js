@@ -6,7 +6,7 @@
    Partie sans interface, testable seule : lireReponse, analyser, reconnaitre, construire. */
 const FORMAT = 'programme-muscu', FORMAT_V = 2, LUES = [1, 2]; /* la version 1 (reps et secondes seules) reste lue */
 /* pour un exercice absent de l'app : de quoi remplir sa fiche */
-const MATERIELS = { barre: 'barre', halteres: 'haltere', haltere: 'haltere', machine: 'machine', poulie: 'machine', disques: 'disques', poids_du_corps: 'lest', assistance: 'aide' };
+const MATERIELS = { barre: 'barre', halteres: 'haltere', haltere: 'haltere', machine: 'machine', poulie: 'machine', disques: 'disques_cote', poids_du_corps: 'lest', assistance: 'aide' };
 const CHARGES = { meme: 'class', lourd_puis_leger: 'top', croissante: 'pyr' };
 const str = (v) => typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '';
 const plageDe = (id, u) => objectifDefaut(EX[id], uniteDe(EX[id], u)); /* objectif par défaut */

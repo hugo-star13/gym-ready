@@ -68,6 +68,7 @@ test('noms courants : reconnus, ou bon exercice proposé', () => {
 });
 test('fiche préremplie pour un exercice absent', () => {
   const q = (p) => I.analyser(progI([ex('Zzyx', p)])).seances[0].ex[0], a = q({ materiel: 'poids_du_corps', muscle: MUSCLES.biceps.toUpperCase() }); ok.deepEqual([a.c, a.mu], ['lest', 'biceps']); const b = q({ materiel: '__proto__', muscle: 5 }); ok.deepEqual([b.c, b.mu], ['', '']);
+  const c = q({ materiel: 'disques', muscle: MUSCLES.pec }); ok.deepEqual([c.c, c.mu], ['disques_cote', 'pec']);
 });
 test('valeurs absurdes : bornées et signalées', () => {
   const r = I.analyser(progI([ex('Dips', { series: [{ min: 12, max: 8 }, { min: -1, max: 'x' }, null], pause: 9999, charge: { toString: 1 }, unite: { toString: 1 }, note: 'a'.repeat(99) }), ex({ toString: 1 }), 5, ex('Dips', { series: Array(30).fill({ min: '5', max: '5' }) }), ex('Dips', { series: [], charge: 'zigzag' })])), l = r.seances[0].ex;
@@ -165,3 +166,8 @@ test('durée tapée : un chiffre après la virgule est une fraction de minute, d
 });
 
 test('« Tapis incliné » propose la marche inclinée sur tapis en premier', () => { for (const n of ['Tapis incliné', 'Marche inclinée', 'Incline treadmill']) { const q = I.reconnaitre(n); ok.equal(q.id || q.sug[0], 'tapis_incl', n); } });
+
+test('sauvegarde : exercices personnels en disques_cote et anciens disques gardés', () => {
+  const q = P.lireProgrammes({ exos: { xdisqc1: { n: 'Presse perso', c: 'disques_cote', mu: 'quadris' }, xdisqt1: { n: 'Ancienne presse', c: 'disques', mu: 'quadris' } }, progs: [] }).exos;
+  ok.equal(q.xdisqc1.c, 'disques_cote'); ok.equal(q.xdisqt1.c, 'disques');
+});
