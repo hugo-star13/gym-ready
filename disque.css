@@ -12,7 +12,7 @@ nav [aria-current]{color:var(--ca)}.opt>b{width:100px;font-size:18px}
 /* accueil : quatre tuiles, chacune sous le bandeau noir qui deviendra celui de l'aperçu */
 .tuiles{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:12px;padding:12px}
 .tuile{position:relative;display:flex;flex-direction:column;min-height:0;text-align:left;background:var(--fond);color:var(--texte);border:2px solid var(--trame);border-radius:4px;overflow:hidden}.tuile:active{background:var(--cl)}
-.tt{background:var(--band);color:#fff;padding:9px 10px 10px}.tt b{display:block;font-family:var(--l);font-weight:900;font-size:clamp(19px,6vw,28px);letter-spacing:-.045em;line-height:1}.tt b,.tt span{white-space:nowrap}.tt span{display:block;font-size:14px;line-height:1.2;font-weight:500;color:#c3cad0;margin-top:4px}
+.tt{background:var(--band);color:#fff;padding:9px 10px 10px}.tt b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:normal;font-family:var(--l);font-weight:900;font-size:clamp(19px,6vw,28px);letter-spacing:-.045em;line-height:1.08}.tt span{display:block;white-space:nowrap;font-size:14px;line-height:1.2;font-weight:500;color:#c3cad0;margin-top:4px}
 .tuile img{flex:1;min-height:0;width:100%;object-fit:contain;padding:8px 6px}.tuile.pro img{padding-top:2px}.tuile i{align-self:flex-start;margin:8px 0 0 8px;font-style:normal;font-size:14px;font-weight:700;padding:4px 9px;background:var(--c);color:#fff;border-radius:4px}
 /* aperçu */
 .scr:not(.sol)>.bande.seance h1{font-size:40px;line-height:1}.lg .ligne{gap:12px;min-height:88px}.lg .ligne img{width:76px;height:76px}
@@ -46,6 +46,7 @@ nav [aria-current]{color:var(--ca)}.opt>b{width:100px;font-size:18px}
 .saisie{display:grid;gap:8px}.charge{height:72px;border-radius:8px;background:var(--cl);display:flex;align-items:center}.charge .champ{flex:1;min-width:0;height:64px}
 .charge button{width:72px;height:72px;flex:none;font-size:32px;font-weight:600;color:var(--texte)}.saisie .compte button{width:72px}
 @media(max-width:340px){.charge button,.saisie .compte button{width:56px}}
+@media(max-height:600px){.fixe .saisie{gap:6px}.fixe .charge,.fixe .charge .champ,.fixe .charge button{height:48px}.fixe .champ input,.fixe .compte b{font-size:28px}.fixe .compte small{font-size:12px;line-height:1}}
 .aprog{font-size:15px;line-height:1.35;color:var(--gris)}.aprog b{color:var(--texte);font-weight:750}
 /* série validée : une coche dans le bouton, le temps de 0,3 s */
 .gros.valide{display:grid;place-items:center;pointer-events:none}.gros.valide svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;animation:coche .12s cubic-bezier(.2,.8,.2,1) both}

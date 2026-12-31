@@ -127,7 +127,7 @@ i.pt{width:16px;height:16px;border-radius:50%;background:var(--c);flex:none}
 .sauv{margin:16px 20px 0;padding:16px;border:2px solid var(--texte);border-radius:4px}.sauv b{font-size:18px;font-weight:800}.sauv p{margin:4px 0 12px;color:var(--gris);line-height:1.4}
 .aide.sous{margin-top:8px;font-size:15px}
 @media (max-height:700px){.repos .suite strong{font-size:38px}.vis{min-height:112px;grid-template-columns:100px minmax(0,1fr)}.vis img{width:100px;height:104px}}
-@media (max-height:460px){.fixe .avant,.fixe .msg,.fixe .encours{display:none}}
+@media (max-height:600px){.panneau.fixe{padding:8px 20px calc(8px + var(--bs,0px));gap:6px}.fixe .champ,.fixe .compte,.fixe .compte button{height:48px}.fixe .gros{min-height:48px}.fixe .avant,.fixe .msg,.fixe .encours{display:none}}
 @media (max-width:374px){.seance h1{font-size:25px}}
 .an{width:100%;aspect-ratio:1;background-size:500% 300%;background-repeat:no-repeat;background-position:0 0}
 .vis{grid-template-columns:150px minmax(0,1fr);min-height:156px;padding-left:10px;gap:12px}.vis .an{width:150px;height:150px}

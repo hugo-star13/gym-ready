@@ -1,6 +1,7 @@
 /* accueil */
 nav{grid-template-columns:repeat(4,minmax(0,1fr))}
 .reg1{display:grid;grid-template-columns:minmax(0,1fr) 172px;align-items:center;gap:8px;padding:4px 8px 4px 20px;background:var(--cl);flex:1 1 auto;min-height:172px}
+.nuit .poser{background:var(--feuille)}
 .acc h2,.acc small{display:block;font-size:15px;font-weight:600;line-height:1.3;color:var(--gris)}
 .reg1 strong{display:block;font:900 64px/.95 var(--l);letter-spacing:-.06em;margin:6px 0 8px}.reg1 b{display:block;font-size:17px;font-weight:750}
 .reg1 .cadre{height:168px;display:grid;place-items:center;min-width:0}.perso-s,.sema img,.pro1 img{image-rendering:pixelated;display:block}
