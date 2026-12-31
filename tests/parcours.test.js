@@ -46,7 +46,16 @@ test('séance oubliée 48 h : reprendre ou terminer, l’absence ne compte nulle
     const { c, g, appui, lire, demarrer, serie, erreurs } = await ouvrirApp();
     await demarrer(); await serie(40); await g.clock.fastForward(48 * 36e5); await g.clock.runFor(6000);
     ok.match(await g.locator('#modale h2').innerText(), /Séance commencée le/);
-    if (choix === 'echap') { await g.keyboard.press('Escape'); await g.clock.runFor(1000); } else await appui(`#modale [data-a=${choix}]`);
+    if (choix === 'echap') {
+      const avant = await lire();
+      await g.keyboard.press('Escape'); await g.clock.runFor(1000);
+      ok.equal(await g.locator('#modale[open]').count(), 0);
+      ok.equal(await g.locator('.scr.repos').count(), 1);
+      ok.deepEqual((await lire()).w, avant.w);
+      await appui('[data-a=finpause]');
+      ok.match(await g.locator('#modale h2').innerText(), /Séance commencée le/);
+      await appui('#modale [data-a=reprise]');
+    } else await appui(`#modale [data-a=${choix}]`);
     let S = await lire();
     if (choix !== 'oubfin') {
       const ecoule = (await g.evaluate(() => Date.now()) - S.w.t - S.w.absent) / 1000; ok.ok(ecoule < 300, choix + ' : chrono ' + ecoule);
@@ -57,6 +66,42 @@ test('séance oubliée 48 h : reprendre ou terminer, l’absence ne compte nulle
     ok.equal(h.ex[0].s.length, choix === 'oubfin' ? 1 : 2);
     ok.deepEqual(erreurs, []); await c.close();
   }
+});
+
+test('séance oubliée 48 h hors séance : navigation libre, Échap et voile sans changer d’écran, abandon avec confirmation', async (t) => {
+  if (saute) return t.skip(saute);
+  const { c, g, appui, lire, demarrer, serie, erreurs } = await ouvrirApp();
+  await demarrer(); await serie(40); await appui('[data-a=voirseance]'); await appui('[data-a=nav][data-v=home]'); await appui('[data-a=nav][data-v=acc]');
+  await g.clock.fastForward(48 * 36e5); await g.clock.runFor(6000);
+  ok.equal(await g.locator('#modale[open]').count(), 0);
+  for (const tab of ['home', 'hist', 'reg', 'acc']) {
+    await appui(`[data-a=nav][data-v=${tab}]`); await g.clock.runFor(6000);
+    ok.equal(await g.locator('#modale[open]').count(), 0);
+    ok.equal(await g.locator(`[data-a=nav][data-v=${tab}][aria-current=page]`).count(), 1);
+  }
+  const avant = await lire();
+  await appui('[data-a=reprendre]');
+  ok.match(await g.locator('#modale h2').innerText(), /Séance commencée le/);
+  ok.equal(await g.locator('#modale [data-a=reprise]').count(), 1);
+  ok.equal(await g.locator('#modale [data-a=oubfin]').count(), 1);
+  ok.equal(await g.locator('#modale [data-a=oubabandon]').count(), 1);
+  await g.keyboard.press('Escape'); await g.clock.runFor(1000);
+  ok.equal(await g.locator('#modale[open]').count(), 0);
+  ok.equal(await g.locator('[data-a=nav][data-v=acc][aria-current=page]').count(), 1);
+  ok.deepEqual((await lire()).w, avant.w);
+  await appui('[data-a=reprendre]');
+  await g.locator('#modale').click({ position: { x: 10, y: 10 } }); await g.clock.runFor(1000);
+  ok.equal(await g.locator('#modale[open]').count(), 0);
+  ok.equal(await g.locator('[data-a=nav][data-v=acc][aria-current=page]').count(), 1);
+  ok.deepEqual((await lire()).w, avant.w);
+  await appui('[data-a=reprendre]');
+  await appui('#modale [data-a=oubabandon]');
+  ok.match(await g.locator('#modale h2').innerText(), /Tout effacer/);
+  await appui('#modale [data-a=mok]');
+  const apres = await lire();
+  ok.equal(apres.w, null); ok.equal(apres.hist.length, 0);
+  ok.equal(await g.locator('[data-a=nav][data-v=acc][aria-current=page]').count(), 1);
+  ok.deepEqual(erreurs, []); await c.close();
 });
 
 test('absence de 3 h : pas de question ; « Terminer » arrête la durée à la dernière série, une série de plus la compte', async (t) => {

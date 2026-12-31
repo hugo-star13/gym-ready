@@ -320,12 +320,17 @@ function apres() {
 }
 /* séance oubliée, règle commune aux apps : rien de validé depuis quatre heures. L'absence ne compte ni au chrono, ni dans la durée,
    le travail ou la pause. Une séance commencée avant la 0.1.7 n'a pas l'heure de sa dernière série : elle est estimée. */
-const OUBLI = 4 * 36e5, activite = (w) => Math.max(w.t, w.repris || 0, w.vu || w.t + ((w.tw || 0) + (w.tp || 0)) * 1000), ecoule = (w, a = Date.now()) => a - w.t - (w.absent || 0);
-function oubliee() {
-  const w = W(); if (!w || FIGE || M && M.absence || Date.now() - activite(w) < OUBLI) return false; if (M) fermer(); /* une alerte restée ouverte ne doit plus rien valider */
+const OUBLI = 4 * 36e5, activite = (w) => Math.max(w.t, w.repris || 0, w.vu || w.t + ((w.tw || 0) + (w.tp || 0)) * 1000), ecoule = (w, a = Date.now()) => a - w.t - (w.absent || 0), enSeance = () => ['set', 'rest', 'plan'].includes(V.p);
+function oubliee(force) {
+  const w = W(); if (!w || FIGE || M && M.absence || (!force && !enSeance()) || Date.now() - activite(w) < OUBLI) return false; if (M) fermer(); /* une alerte restée ouverte ne doit plus rien valider */
   const n = w.slots.reduce((t, sl) => t + sl.data.reduce((u, d) => u + d.filter((q) => q.done).length, 0), 0);
-  ouvrir({ absence: 1, html: `<h2>${L`Séance commencée le ${jourC(w.t)}`}</h2><p>${w.def.n}. ${L`Séries validées : ${n}.`} ${L`Ton absence ne compte pas dans la durée.`}</p><button class="gros" data-a="reprise">${L`Reprendre la séance`}</button><button class="gris" data-a="oubfin">${n ? L`Terminer et enregistrer` : L`Arrêter, rien n’est noté`}</button>`, non: repartir }); /* fermer la fenêtre = reprendre : l'absence n'est jamais comptée par défaut */
+  ouvrir({ absence: 1, html: `<h2>${L`Séance commencée le ${jourC(w.t)}`}</h2><p>${w.def.n}. ${L`Séries validées : ${n}.`} ${L`Ton absence ne compte pas dans la durée.`}</p><button class="gros" data-a="reprise">${L`Reprendre la séance`}</button><button class="gris" data-a="oubfin">${n ? L`Terminer et enregistrer` : L`Arrêter, rien n’est noté`}</button>${n ? `<button class="lien fin" data-a="oubabandon">${L`Abandonner sans rien garder`}</button>` : ''}` });
   return true;
+}
+function abandonner(absence) {
+  const f = () => { Pont.stop(); S.w = null; V = { p: DEPART }; garder(); dessiner(); }, k = W().slots.reduce((t, sl) => t + sl.data.reduce((u, d) => u + d.filter((q) => q.done).length, 0), 0);
+  if (!k) return f();
+  ouvrir({ ...(absence ? { absence: 1 } : {}), t: L`Tout effacer ?`, p: k > 1 ? L`Tes ${k} séries validées seront perdues.` : L`Ta série validée sera perdue.`, ok: L`Effacer la séance`, no: L`Continuer la séance`, fn: f });
 }
 function repartir() {
   const w = W(); if (!w) return; const m = Date.now(); w.absent = (w.absent || 0) + m - activite(w); w.repris = m; w.rest = null; w.deb = null; w.pp = null; Pont.stop(); V = { p: 'set' }; garder(); dessiner();
@@ -677,9 +682,10 @@ const A = Object.assign({}, ACTIONS_E, {
   nav(v) { V = { p: v }; dessiner(); },
   voir(v) { if (W() && W().sid === v) return A.reprendre(); V = { p: 'voir', v, ...(V.p === 'acc' ? { de: 'acc' } : {}) }; dessiner(); },
   demarrer(v) { if (W()) { const n = W().def.n; return ouvrir({ t: L`${n} est en cours`, p: L`Si tu commences une autre séance, celle-ci s’arrête là. Ses séries déjà validées sont gardées dans l’historique.`, ok: L`Terminer et commencer l’autre`, fn: () => { terminer(false); demarrer(v); } }); } demarrer(v); },
-  reprendre() { V = { p: W().rest ? 'rest' : 'set' }; dessiner(); oubliee(); },
+  reprendre() { if (oubliee(true)) return; V = { p: W().rest ? 'rest' : 'set' }; dessiner(); },
   reprise() { fermer(); repartir(); },
   oubfin() { fermer(); terminer(); },
+  oubabandon() { fermer(); abandonner(1); },
   corr() { V.corr = !V.corr; if (V.corr) { const a = serie(W().rest.ref); V.avant = { kg: a.kg, reps: a.reps }; for (const k of ['sec', 'm', 'int']) if (a[k] != null) V.avant[k] = a[k]; } dessiner(false); if (V.corr) { const c = $('.corr'); if (c) c.scrollIntoView({ block: 'center' }); } },
   annulercorr() { const a = serie(W().rest.ref); for (const k of ['sec', 'm', 'int', 'plus']) delete a[k]; Object.assign(a, V.avant); corrige(); V.corr = false; dessiner(false); },
   ckilos(v) { secouer(); const f = W().rest.ref, a = serie(f), c = EX[exId(f.s, f.x, f.i)].c, n = Math.min(999, Math.max(0, r2(a.kg + v * pas(c, S.reg)))); if (n === a.kg || n <= 0 && !zero(c)) return; a.kg = n; accepter($('#ckg')); $('#ckg').value = fmtKg(n); corrige(); },
@@ -717,7 +723,7 @@ const A = Object.assign({}, ACTIONS_E, {
   passerech() { const w = W(), sl = w.slots[w.cur.s]; sl.warm = Object.assign(sl.warm || {}, { fini: true }); remplir(); if (w.rest) alarme(); garder(); dessiner(); },
   plus() { const w = W(), sl = w.slots[w.cur.s]; sl.data.forEach((d) => d.push({ done: false })); if (serie(w.cur).done) aller({ s: w.cur.s, x: 0, i: sl.data[0].length - 1 }); garder(); dessiner(false); },
   moins() { const w = W(), sl = w.slots[w.cur.s], n = sl.data[0].length; if (n < 2) return; const f = () => { sl.data.forEach((d) => d.pop()); if (w.rest && w.rest.ref.s != null && w.rest.ref.s === w.cur.s && w.rest.ref.i >= n - 1) w.rest.ref = { libre: true }; if (w.cur.i >= n - 1) { const o = ordre(sl); const q = o.find((y) => !sl.data[y.x][y.i].done); const nx = q ? Object.assign({ s: w.cur.s }, q) : suivante(w.slots, w.cur.s, 0, n - 2) || Object.assign({ s: w.cur.s }, o[o.length - 1]); aller(nx); } garder(); dessiner(false); }; if (sl.data.some((d) => d[n - 1].done)) return ouvrir({ t: L`Retirer la série ${n} ?`, p: L`Elle est déjà validée. Son poids et ses reps seront effacés.`, ok: L`Retirer la série`, fn: f }); f(); },
-  finir() { const n = reste(); ouvrir({ t: L`Terminer la séance ?`, p: n ? L`Il reste ${plur(n, 'série')}. Seules les séries validées seront gardées.` : L`Toutes les séries sont faites.`, ok: L`Terminer et enregistrer`, alt: L`Abandonner sans rien garder`, no: L`Continuer la séance`, fn: terminer, falt: () => { const f = () => { Pont.stop(); S.w = null; V = { p: DEPART }; garder(); dessiner(); }, k = W().slots.reduce((t, sl) => t + sl.data.reduce((u, d) => u + d.filter((q) => q.done).length, 0), 0); if (!k) return f(); ouvrir({ t: L`Tout effacer ?`, p: k > 1 ? L`Tes ${k} séries validées seront perdues.` : L`Ta série validée sera perdue.`, ok: L`Effacer la séance`, no: L`Continuer la séance`, fn: f }); } }); },
+  finir() { const n = reste(); ouvrir({ t: L`Terminer la séance ?`, p: n ? L`Il reste ${plur(n, 'série')}. Seules les séries validées seront gardées.` : L`Toutes les séries sont faites.`, ok: L`Terminer et enregistrer`, alt: L`Abandonner sans rien garder`, no: L`Continuer la séance`, fn: terminer, falt: () => abandonner() }); },
   sec(v) { const r = W().rest; r.end = v > 0 ? Math.max(Date.now(), r.end) + v * 1000 : Math.max(Date.now(), r.end + v * 1000); r.total = Math.max(r.total, (r.end - Date.now()) / 1000); alarme(); garder(); battre(); },
   finpause() { finPause(Date.now()); },
   commencer() { const w = W(); w.deb = Date.now(); Pont.serie(); garder(); dessiner(false); },
@@ -756,7 +762,7 @@ window.recuFichier = (t) => {
 window.exportFini = (ok) => { if (ok) { S.exp = Date.now(); S.plus = 0; garder(); dessiner(false); } ouvrir({ t: ok ? L`Sauvegarde enregistrée` : L`Export non terminé`, p: ok ? L`Garde ce fichier ailleurs que sur ce téléphone, par exemple dans iCloud Drive.` : L`Le fichier n’a pas pu être enregistré. Réessaie.`, ok: L`Compris`, no: L`Fermer` }); };
 
 $('#modale').addEventListener('cancel', (e) => { e.preventDefault(); A.mno(); }); /* touche Échap */
-document.addEventListener('click', (e) => { if (FIGE) return; if (e.target.id === 'modale') return A.mno(); const b = e.target.closest('[data-a]'); if (b && !b.disabled && !tropTot(b.dataset.a) && !oubliee()) A[b.dataset.a](b.dataset.v, b); });
+document.addEventListener('click', (e) => { if (FIGE) return; if (e.target.id === 'modale') return A.mno(); const b = e.target.closest('[data-a]'); if (b && !b.disabled && !tropTot(b.dataset.a) && (b.dataset.a === 'nav' || !oubliee())) A[b.dataset.a](b.dataset.v, b); });
 /* « Oui, … kg » tombe là où était « Valider » : le second appui d'un double appui ne doit pas confirmer */
 const tropTot = (a) => a === 'mok' && !!M && !!M.inverse && performance.now() - M.t0 < 600;
 /* + et − laissent le clavier ouvert : sans cela l'écran descend et l'appui suivant tombe sur une série */
