@@ -165,3 +165,34 @@ test('durée tapée : un chiffre après la virgule est une fraction de minute, d
 });
 
 test('« Tapis incliné » propose la marche inclinée sur tapis en premier', () => { for (const n of ['Tapis incliné', 'Marche inclinée', 'Incline treadmill']) { const q = I.reconnaitre(n); ok.equal(q.id || q.sug[0], 'tapis_incl', n); } });
+
+test('programmes prêts à l’emploi : exercices valides, conformes, copiés avec identifiants neufs', () => {
+  ok.equal(P.MODELES.length, 4);
+  for (const m of P.MODELES) {
+    ok.ok(m.seances.length >= 3, m.id);
+    for (const z of m.seances) for (const q of z.places) { ok.ok(EX[q.id] && !EX[q.id].retire, m.id + ':' + q.id); }
+    const copie = P.copierProgramme(m, m.n);
+    const lu = P.lireProgrammes(JSON.parse(JSON.stringify({ progs: [copie] })));
+    ok.equal(lu.progs.length, 1, m.id);
+    ok.deepEqual(lu.progs[0], copie, m.id);
+    const origK = new Set(m.seances.flatMap((z) => z.places.map((q) => q.k)));
+    ok.ok(copie.seances.every((z) => z.places.every((q) => !origK.has(q.k))), m.id);
+    P.installerProgrammes([copie], copie.id);
+    ok.equal(P.SEANCES.length, m.seances.length, m.id);
+    ok.ok(P.SEANCES.every((s) => s.slots.length > 0), m.id);
+  }
+  P.installerProgrammes([], '');
+});
+
+test('séance libre : convertie en programme modifiable et gardée dans la sauvegarde sans programme actif', () => {
+  const h = { sid: 'llibre1', n: 'Séance libre', t: 1e12, dur: 1200, libre: 1, ex: [{ id: 'squat', k: 'k1', o: [8, 12], s: [{ kg: 60, reps: 10 }, { kg: 60, reps: 10 }] }, { id: 'planche', k: 'k2', o: [30, 45], s: [{ kg: 0, reps: 40 }] }] };
+  const p = P.programmeDepuisSeance(h, 'Séance libre');
+  const lu = P.lireProgrammes(JSON.parse(JSON.stringify({ progs: [p] })));
+  ok.equal(lu.progs.length, 1);
+  ok.deepEqual(lu.progs[0].seances[0].places.map((q) => [q.id, q.s.length]), [['squat', 2], ['planche', 1]]);
+  const sauv = L.lireSauvegarde(JSON.stringify({ hist: [h] }));
+  ok.equal(sauv.hist[0].libre, 1);
+  const { calculStreak } = require('../streak.js');
+  const st = calculStreak([h], { prevues: () => null, duProgramme: () => false, objectif: 0, now: h.t + 1000 });
+  ok.equal(st.faites, 1); ok.equal(st.pct, null);
+});

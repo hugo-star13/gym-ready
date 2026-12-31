@@ -61,4 +61,41 @@ function lireProgrammes(o) {
   }
   return { progs, exos };
 }
-if (typeof module !== 'undefined') module.exports = { JOURS, LIM, MODES, CIBLES, cibles, uniteDe, BORNES, objectifDefaut, KG0, ALLURE, allureTxt, neufId, SEANCES, PROGRAMME, propre, compiler, installerProgrammes, copierProgramme, lireProgrammes, get TOUTES() { return TOUTES; } };
+/* ---------- Programmes prêts à l'emploi ----------
+   Quatre programmes complets bâtis uniquement sur des exercices du catalogue, copiés avec des identifiants neufs à l'installation. */
+const _pl = (k, id, n, lo, hi, r = 90, warm = 0) => ({ k, id, s: Array.from({ length: n }, () => [lo, hi]), r, mode: 'class', note: '', warm, fin: '', ss: '' });
+const MODELES = [
+  { id: 'mfullbody', n: L`Full Body 3x`, desc: L`3 séances complètes pour tout le corps, barre et haltères.`, seances: [
+    { id: 'mfb1', n: L`Full Body A`, j: 1, places: [_pl('mfb1a', 'squat', 3, 6, 8, 120, 1), _pl('mfb1b', 'couche', 3, 8, 10, 120, 1), _pl('mfb1c', 'rowing_barre', 3, 8, 12, 90), _pl('mfb1d', 'ohp_h', 3, 8, 12, 90), _pl('mfb1e', 'planche', 3, 30, 45, 60)] },
+    { id: 'mfb2', n: L`Full Body B`, j: 3, places: [_pl('mfb2a', 'rdlbarre', 3, 8, 10, 120, 1), _pl('mfb2b', 'incline_h', 3, 8, 12, 90), _pl('mfb2c', 'tract_lat', 3, 8, 12, 90), _pl('mfb2d', 'laterales', 3, 12, 15, 60), _pl('mfb2e', 'curl_halt', 3, 10, 12, 60)] },
+    { id: 'mfb3', n: L`Full Body C`, j: 5, places: [_pl('mfb3a', 'presse', 3, 10, 12, 120, 1), _pl('mfb3b', 'couche_h', 3, 8, 12, 90), _pl('mfb3c', 'tirage_h', 3, 8, 12, 90), _pl('mfb3d', 'fentes', 3, 10, 12, 90), _pl('mfb3e', 'tri_corde', 3, 10, 15, 60)] }
+  ] },
+  { id: 'mupperlower', n: L`Haut / Bas 4x`, desc: L`4 séances alternant haut et bas du corps.`, seances: [
+    { id: 'mul1', n: L`Haut A`, j: 1, places: [_pl('mul1a', 'couche', 4, 6, 8, 120, 1), _pl('mul1b', 'rowing_barre', 4, 8, 10, 90), _pl('mul1c', 'ohp_h', 3, 8, 12, 90), _pl('mul1d', 'tract_lat', 3, 8, 12, 90), _pl('mul1e', 'curl_halt', 3, 10, 12, 60), _pl('mul1f', 'tri_corde', 3, 10, 12, 60)] },
+    { id: 'mul2', n: L`Bas A`, j: 2, places: [_pl('mul2a', 'squat', 4, 6, 8, 150, 1), _pl('mul2b', 'rdlbarre', 3, 8, 10, 120), _pl('mul2c', 'legext', 3, 10, 15, 90), _pl('mul2d', 'legcurl', 3, 10, 15, 90), _pl('mul2e', 'mollets_de', 3, 12, 15, 60), _pl('mul2f', 'planche', 3, 30, 45, 60)] },
+    { id: 'mul3', n: L`Haut B`, j: 4, places: [_pl('mul3a', 'incline_h', 3, 8, 12, 90, 1), _pl('mul3b', 'tirage_h', 3, 8, 12, 90), _pl('mul3c', 'dips', 3, 8, 12, 90), _pl('mul3d', 'face_pull', 3, 12, 15, 60), _pl('mul3e', 'laterales', 3, 12, 15, 60), _pl('mul3f', 'marteau', 3, 10, 12, 60)] },
+    { id: 'mul4', n: L`Bas B`, j: 5, places: [_pl('mul4a', 'deadlift', 3, 5, 6, 150, 1), _pl('mul4b', 'presse', 3, 10, 12, 120), _pl('mul4c', 'bulgares', 3, 8, 12, 90), _pl('mul4d', 'legcurl_as', 3, 10, 15, 90), _pl('mul4e', 'mollets_as', 3, 12, 15, 60), _pl('mul4f', 'crunch', 3, 12, 20, 60)] }
+  ] },
+  { id: 'mppl', n: L`Push / Pull / Legs 3x`, desc: L`3 séances ciblées : poussée, tirage et jambes.`, seances: [
+    { id: 'mppl1', n: L`Push`, j: 1, places: [_pl('mppl1a', 'couche', 4, 6, 8, 120, 1), _pl('mppl1b', 'incline_h', 3, 8, 12, 90), _pl('mppl1c', 'ohp_h', 3, 8, 12, 90), _pl('mppl1d', 'laterales', 3, 12, 15, 60), _pl('mppl1e', 'tri_corde', 3, 10, 15, 60)] },
+    { id: 'mppl2', n: L`Pull`, j: 3, places: [_pl('mppl2a', 'tractions', 3, 6, 10, 120), _pl('mppl2b', 'rowing_barre', 4, 8, 10, 90, 1), _pl('mppl2c', 'tirage_h', 3, 10, 12, 90), _pl('mppl2d', 'face_pull', 3, 12, 15, 60), _pl('mppl2e', 'curl_halt', 3, 10, 12, 60), _pl('mppl2f', 'marteau', 3, 10, 12, 60)] },
+    { id: 'mppl3', n: L`Legs`, j: 5, places: [_pl('mppl3a', 'squat', 4, 6, 8, 150, 1), _pl('mppl3b', 'rdlbarre', 3, 8, 10, 120), _pl('mppl3c', 'presse', 3, 10, 12, 120), _pl('mppl3d', 'legcurl', 3, 10, 15, 90), _pl('mppl3e', 'mollets_de', 3, 12, 15, 60), _pl('mppl3f', 'planche', 3, 30, 45, 60)] }
+  ] },
+  { id: 'mmaison', n: L`Maison poids du corps 3x`, desc: L`3 séances sans matériel, à faire chez soi.`, seances: [
+    { id: 'mma1', n: L`Corps entier A`, j: 1, places: [_pl('mma1a', 'air_squat', 3, 12, 20, 60), _pl('mma1b', 'pompe', 3, 8, 15, 60), _pl('mma1c', 'pont', 3, 12, 20, 60), _pl('mma1d', 'superman', 3, 10, 15, 60), _pl('mma1e', 'planche', 3, 30, 45, 60)] },
+    { id: 'mma2', n: L`Corps entier B`, j: 3, places: [_pl('mma2a', 'fente_corps', 3, 10, 15, 60), _pl('mma2b', 'pompe_diamant', 3, 8, 12, 60), _pl('mma2c', 'pike', 3, 8, 12, 60), _pl('mma2d', 'dips_banc', 3, 10, 15, 60), _pl('mma2e', 'crunch', 3, 15, 20, 60)] },
+    { id: 'mma3', n: L`Corps entier C`, j: 5, places: [_pl('mma3a', 'bulgares_corps', 3, 10, 15, 60), _pl('mma3b', 'pompe_incl', 3, 10, 15, 60), _pl('mma3c', 'pont_uni', 3, 10, 15, 60), _pl('mma3d', 'mollets_corps', 3, 15, 20, 60), _pl('mma3e', 'grimpeur', 3, 15, 20, 60)] }
+  ] }
+];
+/* convertir une séance libre enregistrée en programme réutilisable */
+function programmeDepuisSeance(h, nom) {
+  const places = (h && Array.isArray(h.ex) ? h.ex : []).filter((e) => EX[e.id] && Array.isArray(e.s) && e.s.length).slice(0, LIM.places).map((e) => {
+    const x = EX[e.id], u = uniteDe(x, e.s[0].u || (x.d ? 's' : 'reps')), def = objectifDefaut(x, u);
+    const max = BORNES[u], o = Array.isArray(e.o) && e.o.length === 2 && Number.isInteger(e.o[0]) && Number.isInteger(e.o[1]) && e.o[0] >= 1 && e.o[1] >= e.o[0] && e.o[1] <= max ? e.o.slice() : def.slice();
+    const s = e.s.slice(0, LIM.series).map(() => o.slice()), q = { k: neufId('k'), id: e.id, s, r: 90, mode: 'class', note: '', warm: 0, fin: '', ss: '' };
+    if (u !== cibles(x)[0]) q.u = u;
+    return q;
+  });
+  return { id: neufId('p'), n: propre(nom || h && h.n, 30) || L`Séance libre`, seances: [{ id: neufId('s'), n: propre(h && h.n, 18) || L`Séance libre`, j: 0, places }] };
+}
+if (typeof module !== 'undefined') module.exports = { JOURS, LIM, MODES, MODELES, CIBLES, cibles, uniteDe, BORNES, objectifDefaut, KG0, ALLURE, allureTxt, neufId, SEANCES, PROGRAMME, propre, compilerSeance, compiler, installerProgrammes, copierProgramme, lireProgrammes, programmeDepuisSeance, get TOUTES() { return TOUTES; } };
