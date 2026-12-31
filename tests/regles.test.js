@@ -165,3 +165,32 @@ test('durée tapée : un chiffre après la virgule est une fraction de minute, d
 });
 
 test('« Tapis incliné » propose la marche inclinée sur tapis en premier', () => { for (const n of ['Tapis incliné', 'Marche inclinée', 'Incline treadmill']) { const q = I.reconnaitre(n); ok.equal(q.id || q.sug[0], 'tapis_incl', n); } });
+
+test('disques : barre personnalisée, disques disponibles, barre vide et charges impossibles', () => {
+  ok.deepEqual(L.disques(20), []);
+  ok.deepEqual(L.disques(100), [25, 15]);
+  ok.deepEqual(L.disques(65, 15), [25]);
+  ok.deepEqual(L.disques(15, 15), []);
+  ok.deepEqual(L.disques(60, 20, [10, 5]), [10, 10]);
+  ok.deepEqual(L.disques(60, 20, [5, 10]), [10, 10]);
+  ok.deepEqual(L.disques(45, 0, [20, 2.5]), [20, 2.5]);
+  ok.equal(L.disques(15, 20), null);
+  ok.equal(L.disques(62.5, 20, [20, 10, 5]), null);
+  ok.equal(L.disques(60, 20, []), null);
+  ok.deepEqual(L.disques(20, 20, []), []);
+});
+
+test('sauvegarde : barreKg et disques validés et normalisés', () => {
+  const bon = L.lireSauvegarde(JSON.stringify({ hist: [], reg: { barreKg: 15, disques: [5, 20, 10, 5] } }));
+  ok.equal(bon.reg.barreKg, 15);
+  ok.deepEqual(bon.reg.disques, [20, 10, 5]);
+  ok.equal(bon.ecarte.reglages, 0);
+  const faux = L.lireSauvegarde(JSON.stringify({ hist: [], reg: { barreKg: -5, disques: [] } }));
+  ok.equal(faux.reg.barreKg, L.BARRE);
+  ok.deepEqual(faux.reg.disques, L.PLATES);
+  ok.equal(faux.ecarte.reglages, 2);
+  const inconnu = L.lireSauvegarde(JSON.stringify({ hist: [], reg: { barreKg: 99, disques: [20, 7] } }));
+  ok.equal(inconnu.reg.barreKg, L.BARRE);
+  ok.deepEqual(inconnu.reg.disques, L.PLATES);
+  ok.equal(inconnu.ecarte.reglages, 2);
+});

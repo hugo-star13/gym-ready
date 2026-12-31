@@ -1,7 +1,7 @@
 /* Règles du programme, sans interface : testables seules. */
-const REGLAGES = { sexe:'h', barre:2.5, haltere:1, machine:5, aide:2.5, poids:0, nom:'', ech:true, son:true, fort:false, eveil:true };
 const PLATES = [25,20,15,10,5,2.5,1.25];
 const BARRE = 20;
+const REGLAGES = { sexe:'h', barre:2.5, haltere:1, machine:5, aide:2.5, barreKg:BARRE, disques:PLATES.slice(), poids:0, nom:'', ech:true, son:true, fort:false, eveil:true };
 const r2 = (n) => Math.round(n * 100) / 100;
 const fmtKg = (n) => String(r2(n)).replace('.', DEC);
 function lireKg(t){ const s = String(t).trim().replace(',', '.'); if (!/^\d+(\.\d+)?$|^\d+\.$|^\.\d+$/.test(s)) return null; const n = parseFloat(s); return isFinite(n) ? r2(n) : null; }
@@ -12,7 +12,7 @@ const corps = (g) => g.poids || 75;
 const monter = (kg, c, g) => c === 'aide' ? Math.max(0, r2(kg - pas(c, g))) : r2(kg + pas(c, g));
 const arrondi = (n, p) => r2(Math.round(n / p) * p);
 /* disques par côté, null si impossible */
-function disques(kg, vide = BARRE){ let r = r2((kg - vide) / 2); if (!(r >= 0)) return null; const l = []; for (const d of PLATES) while (r >= d - 0.001) { l.push(d); r = r2(r - d); } return r > 0.001 ? null : l; }
+function disques(kg, vide = BARRE, dispo = PLATES){ let r = r2((kg - vide) / 2); if (!(r >= 0)) return null; const p = Array.isArray(dispo) ? dispo.filter((d) => typeof d === 'number' && isFinite(d) && d > 0).sort((a, b) => b - a) : PLATES; if (!p.length) return r > 0.001 ? null : []; const l = []; for (const d of p) while (r >= d - 0.001) { l.push(d); r = r2(r - d); } return r > 0.001 ? null : l; }
 /* ---------- Ce qui se note ----------
    Une série garde sa valeur principale dans reps : des reps, des secondes, des mètres ou des calories selon u.
    Sans u, l'unité est la plus simple : secondes pour un exercice tenu, reps sinon (tout l'historique d'avant la 0.1.8).
@@ -118,8 +118,8 @@ function lireSauvegarde(txt){
     if (!ex.length) { E.seances++; continue; }
     const y = { sid:h.sid, n:PGS().propre(h.n, 18) || L`Séance importée`, t:h.t, dur: temps(h.dur, 1e6) ? h.dur : 0 }; for (const k of ['tw','tp']) if (temps(h[k], 1e6)) y[k] = h[k]; if (num(h.pv, 1, 7)) y.pv = Math.round(h.pv); y.ex = ex; if (/^[a-z0-9]{2,20}$/.test(h.pg)) y.pg = h.pg; if (h.f === 2) y.f = 2; hist.push(y);
   }
-  const g = Object.assign({}, REGLAGES), q = o.reg || {}, reg = (k, ok) => { if (ok) g[k] = q[k]; else if (q[k] != null && q[k] !== REGLAGES[k]) E.reglages++; };
-  reg('sexe', q.sexe === 'f' || q.sexe === 'h'); for (const k of ['barre','haltere','machine','aide']) reg(k, num(q[k], .5, 20)); reg('poids', num(q.poids, 30, 250)); g.nom = PGS().propre(q.nom, 20); for (const k of ['ech','son','fort','eveil']) reg(k, typeof q[k] === 'boolean');
+  const g = Object.assign({}, REGLAGES, { disques: REGLAGES.disques.slice() }), q = o.reg || {}, reg = (k, ok) => { if (ok) g[k] = q[k]; else if (q[k] != null && q[k] !== REGLAGES[k]) E.reglages++; };
+  reg('sexe', q.sexe === 'f' || q.sexe === 'h'); for (const k of ['barre','haltere','machine','aide']) reg(k, num(q[k], .5, 20)); reg('barreKg', num(q.barreKg, 0, 50)); if (q.disques != null) { if (Array.isArray(q.disques) && q.disques.length && q.disques.every((d) => PLATES.includes(d))) g.disques = [...new Set(q.disques)].sort((a, b) => b - a); else E.reglages++; } reg('poids', num(q.poids, 30, 250)); g.nom = PGS().propre(q.nom, 20); for (const k of ['ech','son','fort','eveil']) reg(k, typeof q[k] === 'boolean');
   return { hist: ranger(migrer(hist, X).sort((a, b) => a.t - b.t)), reg: g, ecarte: E };
 }
 /* avant la 0.1.8, élastique et saut sur caisse se notaient en kilos : ces kilos sont mis de côté (kga), pour ne pas les lire comme un niveau ou des centimètres.
@@ -161,4 +161,4 @@ const ranger = (hist) => { const p = PRG().PROGRAMME; return p.ranger ? p.ranger
 function EXR(){ return typeof EX !== 'undefined' ? EX : require('./data.js').EX; }
 const PGS = () => typeof lireProgrammes !== 'undefined' ? { lireProgrammes, propre } : require('./programmes.js');
 function PRG(){ return typeof SEANCES !== 'undefined' ? { SEANCES, PROGRAMME } : require('./programmes.js'); }
-if (typeof module !== 'undefined') module.exports = { sansKg, uniteSimple, uSerie, vueSerie, monte, allureFaite, enKm, dureeTxt, distTxt, valTxt, niveauTxt, pasValeur, lireDuree, migrer, migrerSeance, REGLAGES, lireKg, fmtKg, disques, corps, monter, plage, seuil, memeObjectif, montees, classeOk, conseil, depart, baisse, suspect, ordre, suivante, lireSauvegarde, parMuscle, apresSeance, ranger, direEcarts };
+if (typeof module !== 'undefined') module.exports = { sansKg, uniteSimple, uSerie, vueSerie, monte, allureFaite, enKm, dureeTxt, distTxt, valTxt, niveauTxt, pasValeur, lireDuree, migrer, migrerSeance, PLATES, BARRE, REGLAGES, lireKg, fmtKg, disques, corps, monter, plage, seuil, memeObjectif, montees, classeOk, conseil, depart, baisse, suspect, ordre, suivante, lireSauvegarde, parMuscle, apresSeance, ranger, direEcarts };
