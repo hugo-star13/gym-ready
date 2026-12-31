@@ -13,6 +13,17 @@ let plein = false;
 const S0 = charger();
 const S = { hist: ranger(S0.hist || []), reg: Object.assign({}, REGLAGES, S0.reg), alts: S0.alts || {}, w: S0.w || null, exp: S0.exp || 0, exos: S0.exos || {}, progs: S0.progs || [], prog: S0.prog || '', pose: S0.pose || 0, averti: S0.averti || 0, vu: S0.vu || '', mod: S0.mod || 0, plus: S0.plus || 0, imp: S0.imp || {}, ou: S0.ou || 0 };
 installerExos(); retires(); migrer(S.hist, EX); installerProgrammes(S.progs, S.prog); reglerProfondeur();
+/* index en mémoire de l'historique (jamais enregistré dans S) : par exercice et par (exercice, place) */
+let H_EXO = new Map(), H_SLOT = new Map();
+function indexerSeance(h) {
+  for (const e of h.ex) {
+    let l = H_EXO.get(e.id); if (!l) H_EXO.set(e.id, l = []); l.push({ h, e });
+    const c = e.id + '\0' + (e.k || ''); let s = H_SLOT.get(c); if (!s) H_SLOT.set(c, s = []); s.push({ h, e });
+  }
+}
+function indexerHist() { H_EXO = new Map(); H_SLOT = new Map(); for (const h of S.hist) indexerSeance(h); }
+const bucketDe = (id, k) => (k != null ? H_SLOT.get(id + '\0' + k) : H_EXO.get(id)) || [];
+indexerHist();
 /* un exercice absent de cette version garde sa place et son historique, sans image ni technique */
 function retires() {
   const w = S.w && S.w.def ? S.w : null, l = [...S.hist.flatMap((h) => h.ex.map((e) => e.id)), ...S.progs.flatMap((p) => p.seances.flatMap((z) => z.places.flatMap((q) => [q.id, q.ss]))), ...(w ? [...w.def.slots.flatMap((q) => [...q.alt, q.ss]), ...w.slots.map((q) => q.alt)] : [])];
@@ -28,7 +39,9 @@ const $ = (q) => document.querySelector(q);
 const sea = (id) => S.w && S.w.def && S.w.sid === id ? S.w.def : SEANCES.find((s) => s.id === id) || TOUTES.find((s) => s.id === id);
 /* une séance de l'historique peut venir d'un programme changé ou supprimé depuis */
 const nomH = (h) => (sea(h.sid) || {}).n || h.n || L`Séance importée`, LIBRE = { k: '', alt: [], s: [[8, 12], [8, 12], [8, 12]], r: 90, mode: 'class' };
-const slotDe = (k) => { for (const s of [...(S.w && S.w.def ? [S.w.def] : []), ...TOUTES]) for (const z of s.slots) if (z.k === k) return z; };
+const W_SLOTS = new WeakMap();
+function slotsW(def) { let m = W_SLOTS.get(def); if (!m) { m = new Map(); for (const z of def.slots) if (!m.has(z.k)) m.set(z.k, z); W_SLOTS.set(def, m); } return m; }
+const slotDe = (k) => (S.w && S.w.def && slotsW(S.w.def).get(k)) || CACHE_PROGS.slots.get(k);
 const jourC = (t) => new Date(t).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' });
 const jourL = (t) => new Date(t).toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
 const maj = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -152,31 +165,42 @@ const premiere = (l) => l.find((q) => q);
 /* dernière fois utile à une place : la même place d'abord, si l'objectif de reps était le même ou proche (un jour lourd ne règle pas un jour de volume),
    puis les autres places du même programme. e.o garde l'objectif du jour, donc changer celui d'une place ne reprend pas l'ancienne charge.
    Chaque programme ne suit que ses propres séances : la charge faite dans un autre est seulement montrée, voir ailleurs(). */
-function dernier(id, ok) { return chercher((e, h) => e.id === id && (!ok || ok(e, h))); }
+function dernier(id, ok, k) { return chercher(id, ok, k); }
 /* la même unité et le même objectif, ou un objectif proche */
 const comparable = (e, z) => { const q = premiere(places(e)), x = EX[e.id], u = uPlace(z, e.id); return uSerie(x, q) === u && memeObjectif(e.o, q.reps, plage(z, 0), u === 'm' || u === 'cal' || x.ms === 'cardio'); };
-function progDe(h) { return h.pg || (S.progs.find((p) => p.seances.some((z) => z.id === h.sid)) || {}).id || ''; }
-const progPlace = (z) => (S.progs.find((p) => p.seances.some((s) => s.places.some((q) => q.k === z.k))) || {}).id || S.prog;
+function progDe(h) { return h.pg || CACHE_PROGS.progSeance.get(h.sid) || ''; }
+const progPlace = (z) => CACHE_PROGS.progPlace.get(z.k) || S.prog;
 const sien = (z) => { const p = progPlace(z); return (e, h) => e.k === z.k || progDe(h) === p; };
-function dernierIci(id, z) { const m = sien(z); return dernier(id, (e) => e.k === z.k && comparable(e, z)) || dernier(id, (e, h) => m(e, h) && comparable(e, z)); }
+function dernierIci(id, z) { const m = sien(z); return dernier(id, (e) => comparable(e, z), z.k) || dernier(id, (e, h) => m(e, h) && comparable(e, z)); }
 /* dernière fois dans un autre programme, si elle est plus récente qu'ici : une information, jamais la charge proposée */
 function ailleurs(id, z) { const m = sien(z), a = dernier(id, (e, h) => !m(e, h)), d = a && dernier(id, m); return a && !(d && d.t >= a.t) ? a : null; }
 /* chaque séance garde le programme où elle a été faite, même si la séance en est retirée plus tard */
-function noterProg() { for (const h of S.hist) if (!h.pg) { const p = progDe(h); if (p) h.pg = p; } }
-function chercher(ici) {
-  let o = null;
-  for (let i = S.hist.length - 1; i >= 0; i--) {
-    const h = S.hist[i], e = h.ex.find((x) => ici(x, h)); if (!e) continue;
+function noterProg() { let mod = false; for (const h of S.hist) if (!h.pg) { const p = progDe(h); if (p) { h.pg = p; mod = true; } } if (mod) indexerHist(); }
+function chercher(id, ok, k) {
+  const l = bucketDe(id, k); let o = null;
+  for (let i = l.length - 1; i >= 0; i--) {
+    let j = i; while (j > 0 && l[j - 1].h === l[i].h) j--;
+    let e = null; for (let m = j; m <= i; m++) if (!ok || ok(l[m].e, l[m].h)) { e = l[m].e; break; }
+    const h = l[i].h; i = j; if (!e) continue;
     const z = slotDe(e.k), s = places(e).map((q) => ({ kg: q.kg, reps: q.reps, u: q.u, sec: q.sec, m: q.m, int: q.int, t: h.t }));
-    if (!o) { o = { t: h.t, s }; if (!z || z.mode === 'class') return o; } else for (let j = 0; j < s.length; j++) if (!o.s[j] && s[j]) o.s[j] = s[j];
-    if (z.s.every((_, j) => o.s[j])) return o;
+    if (!o) { o = { t: h.t, s }; if (!z || z.mode === 'class') return o; } else for (let m = 0; m < s.length; m++) if (!o.s[m] && s[m]) o.s[m] = s[m];
+    if (z && z.s.every((_, m) => o.s[m])) return o;
   }
   return o;
 }
 
-const seances = (id, n, ok) => { const o = []; for (let i = S.hist.length - 1; i >= 0 && o.length < n; i--) { const e = S.hist[i].ex.find((x) => x.id === id && (!ok || ok(x, S.hist[i]))); if (e) o.push({ t: S.hist[i].t, s: e.s.map((q) => vueSerie(EX[id], q)) }); } return o; };
+function seances(id, n, ok, k) {
+  const l = bucketDe(id, k), o = [];
+  for (let i = l.length - 1; i >= 0 && o.length < n; i--) {
+    let j = i; while (j > 0 && l[j - 1].h === l[i].h) j--;
+    let e = null; for (let m = j; m <= i; m++) if (!ok || ok(l[m].e, l[m].h)) { e = l[m].e; break; }
+    const h = l[i].h; i = j;
+    if (e) o.push({ t: h.t, s: e.s.map((q) => vueSerie(EX[id], q)) });
+  }
+  return o;
+}
 const dernTxt = (id) => { const d = seances(id, 1)[0]; return d ? L`${faitTxt(id, d.s[0])}, le ${jourC(d.t)}` : L`Jamais fait`; };
-function passees(id, z) { const m = sien(z); let l = seances(id, 3, (e) => e.k === z.k), a = ''; if (!l.length) l = seances(id, 3, m); if (!l.length) { l = seances(id, 3); a = ', ' + L`autre programme`; } const c = EX[id].c; return l.length ? `<section class="pass"><h2>${l.length > 1 ? L`Tes ${l.length} dernières séances` : L`Ta dernière séance`}${a}</h2>${l.map((q) => `<div><span>${jourC(q.t)}</span><b>${maj(liste(c, q.s, (x) => setTxt(id, x), ',  '))}</b></div>`).join('')}</section>` : ''; }
+function passees(id, z) { const m = sien(z); let l = seances(id, 3, null, z.k), a = ''; if (!l.length) l = seances(id, 3, m); if (!l.length) { l = seances(id, 3); a = ', ' + L`autre programme`; } const c = EX[id].c; return l.length ? `<section class="pass"><h2>${l.length > 1 ? L`Tes ${l.length} dernières séances` : L`Ta dernière séance`}${a}</h2>${l.map((q) => `<div><span>${jourC(q.t)}</span><b>${maj(liste(c, q.s, (x) => setTxt(id, x), ',  '))}</b></div>`).join('')}</section>` : ''; }
 /* première fois à cette place : dernière charge du même exercice ailleurs, sinon de la variante comparable, à la même série si possible */
 function repere(id, i, z) {
   if (dernierIci(id, z)) return ''; if (!dernier(id, sien(z)) && ailleurs(id, z)) return autreProg(id, i, z);
@@ -204,8 +228,8 @@ function demarrer(sid) {
   remplir(); V = { p: 'set' }; garder(); dessiner();
 }
 function conseilDe(o) { const id = exId(o.s, o.x, o.i), z = slotW(o.s), d = dernierIci(id, z); return conseil(z, EX[id].c, d && d.s, o.i, S.reg, !monte(EX[id], uPlace(z, id))); }
-function proposition(o) {
-  const z = slotW(o.s), id = exId(o.s, o.x, o.i), c = EX[id].c, q = conseilDe(o), sl = W().slots[o.s];
+function proposition(o, q = conseilDe(o)) {
+  const z = slotW(o.s), id = exId(o.s, o.x, o.i), c = EX[id].c, sl = W().slots[o.s];
   const pr = o.i > 0 && sl.data[o.x][o.i - 1].done && exId(o.s, o.x, o.i - 1) === id ? sl.data[o.x][o.i - 1].kg : null;
   if (!c) return 0;
   if (z.mode === 'class' && pr != null) return pr;
@@ -223,7 +247,7 @@ function remplir() {
   const id = exId(o.s, o.x, o.i), e = EX[id], c = e.c, u = uPlace(z, id), [lo, hi] = plage(z, o.i);
   if (w.fin) { const d = a.d || [], ref = d.length ? d[d.length - 1].kg : a.kg; w.buf = FINS[z.fin].garde ? { kg: fmtKg(a.kg), reps: 6 } : { kg: fmtKg(baisse(ref, c, S.reg)), reps: 6 }; return; }
   if (a.done) { w.buf = { kg: fmtKg(a.kg), reps: a.reps, sec: a.sec, m: a.m, int: a.int, plus: a.sec || a.m ? true : undefined }; return; }
-  const k = proposition(o), q = conseilDe(o), d = q && q.last;
+  const q = conseilDe(o), k = proposition(o, q), d = q && q.last;
   w.buf = { kg: k == null ? '' : fmtKg(k), reps: q && !q.up && d ? d.reps : lo };
   if (e.ms === 'cardio') w.buf.int = z.int == null ? null : z.int;
   /* course avec une allure visée : le temps ou la distance qui y répond est proposé */
@@ -336,7 +360,7 @@ function terminer(fete = true) {
   if (oubli) w.tp = Math.max(0, (w.tp || 0) - (w.ap || 0)); else if (w.rest) w.tp = (w.tp || 0) + borne(Date.now() - w.rest.deb, PAUSE_MAX); else travail();
   const ex = []; w.slots.forEach((sl, s) => sl.data.forEach((d, x) => { const par = {}; d.forEach((q, i) => { if (!q.done) return; const id = exId(s, x, i), l = par[id] = par[id] || [], note = (m) => sansKg(EX[id].c) ? { kg: 0, lv: m.kg, reps: m.reps } : { kg: m.kg, reps: m.reps }, y = note(q); for (const k of ['u', 'sec', 'm', 'int']) if (q[k] != null) y[k] = q[k]; if (l.length !== i) y.i = i; if (q.d && q.d.length) y.d = q.d.map(note); if (q.w != null) y.w = q.w; if (q.p != null) y.p = q.p; l.push(y); }); Object.keys(par).forEach((id) => ex.push({ id, k: sl.k, o: plage(w.def.slots[s], 0), s: par[id] })); }));
   const nom = w.def.n; S.w = null; if (!ex.length) { V = { p: DEPART }; garder(); return dessiner(); }
-  const h = { sid: w.sid, n: nom, t: w.t, dur: Math.round(ecoule(w, oubli ? der : Date.now()) / 1000), tw: Math.round(w.tw || 0), tp: Math.round(w.tp || 0), pv: prevuesDe(w.sid) || undefined, ex, f: 2 }; S.hist.push(h); ranger(S.hist); garder();
+  const h = { sid: w.sid, n: nom, t: w.t, dur: Math.round(ecoule(w, oubli ? der : Date.now()) / 1000), tw: Math.round(w.tw || 0), tp: Math.round(w.tp || 0), pv: prevuesDe(w.sid) || undefined, ex, f: 2 }; S.hist.push(h); ranger(S.hist); if (PROGRAMME.ranger || S.hist[S.hist.length - 1] !== h) indexerHist(); else indexerSeance(h); garder();
   /* le streak à l'heure de début : une séance finie après minuit le dimanche compte dans sa semaine */
   V = { p: 'bilan', i: S.hist.indexOf(h), neuf: true, fete: fete && { avant: streak(S.hist.filter((x) => x !== h), w.t), apres: streak(S.hist, w.t) } }; dessiner();
 }
@@ -407,7 +431,7 @@ const choisie = (k) => k.alt.includes(S.alts[k.k]) ? S.alts[k.k] : k.alt[0];
 const exosDe = (z) => { const w = W(), ici = w && w.sid === z.id; return (ici ? w.def : z).slots.flatMap((k, i) => [ici ? w.slots[i].alt : choisie(k), k.ss]).filter(Boolean); };
 const derniereFois = (sid) => { for (let i = S.hist.length - 1; i >= 0; i--) if (S.hist[i].sid === sid) return S.hist[i]; };
 /* séances par semaine : celles prévues le jour où la séance a été faite, sinon celles du programme aujourd'hui. Modifier un programme ne change donc pas les semaines passées */
-const prevuesDe = (sid, h) => { if (h && h.pv) return h.pv; const p = progs().find((q) => q.seances.some((z) => z.id === sid)); return p ? compiler(p).length || null : null; };
+const prevuesDe = (sid, h) => h && h.pv ? h.pv : CACHE_PROGS.prevues.get(sid) || null;
 const streak = (hist = S.hist, now = Date.now()) => calculStreak(hist, { prevues: prevuesDe, duProgramme: (id) => SEANCES.some((z) => z.id === id), objectif: SEANCES.length, now });
 /* accueil : le streak, la semaine et la prochaine séance */
 function pAccueil() {
@@ -473,7 +497,7 @@ function pSet() {
   }
   const a = serie(o), [lo, hi] = plage(z, o.i), q = conseilDe(o), nb = sl.data[o.x].length;
   const nomS = (y) => z.ss ? `${EX[exId(o.s, y.x, y.i)].n} ${y.i + 1}` : L`Série ${y.i + 1}`;
-  const rang = (y) => { const b = serie({ s: o.s, x: y.x, i: y.i }), idy = exId(o.s, y.x, y.i), c = EX[idy].c, g = conseilDe({ s: o.s, x: y.x, i: y.i }), pv = b.done ? null : proposition({ s: o.s, x: y.x, i: y.i });
+  const rang = (y) => { const yo = { s: o.s, x: y.x, i: y.i }, b = serie(yo), idy = exId(o.s, y.x, y.i), c = EX[idy].c, g = b.done ? null : conseilDe(yo), pv = b.done ? null : proposition(yo, g);
     return `<button class="rang${b.done ? ' fait' : ''}" data-a="serie" data-x="${y.x}" data-v="${y.i}"><div><b>${nomS(y)}</b><span>${b.done ? (b.d ? '+ ' + b.d.map((m) => setTxt(idy, m)).join(', + ') : b.v && b.v !== sl.alt ? nomV(b.v) : L`Faite, touche 2 fois pour corriger`) : g && g.last ? L`Dernière fois : ${faitTxt(idy, g.last)}` : butTxt(z, idy, y.i)}</span></div><div class="rd"><strong>${b.done ? ico.ok + faitTxt(idy, b, false, false) : (g && g.up && pv === g.kg ? ico.up(18) : '') + (pv == null ? '' : kgTxt(c, pv))}</strong>${b.done || !(g && g.last) ? '' : `<span>${butTxt(z, idy, y.i)}</span>`}</div></button>`; };
   const l = ordre(sl), p = l.findIndex((y) => y.x === o.x && y.i === o.i);
   const fs = FINS[z.fin];
@@ -517,7 +541,7 @@ function pRest() {
 function pPlan() {
   const w = W(), z = sea(w.sid), tot = w.slots.reduce((a, sl) => a + sl.data.reduce((b, d) => b + d.length, 0), 0), h = echauffe(w.cur.s);
   const bloc = (sl, s) => `<div${sl.data.length > 1 ? ' class="grp"' : ''}>` + sl.data.map((d, x) => { const id = exId(s, x), c = EX[id].c, q = slotW(s);
-    return `<button class="pb" data-a="slot" data-v="${s}"><div class="pn"><b>${EX[id].n}</b><span>${q.ss ? L`superset, repos ${texteRepos(q.r)}` : L`repos ${texteRepos(q.r)}`}</span></div><div class="pc">${d.map((y, i) => { const o = { s, x, i }, on = !h && w.cur.s === s && w.cur.x === x && w.cur.i === i && !y.done, k = y.done ? y.kg : proposition(o), g = !y.done && conseilDe(o), l = plage(q, i);
+    return `<button class="pb" data-a="slot" data-v="${s}"><div class="pn"><b>${EX[id].n}</b><span>${q.ss ? L`superset, repos ${texteRepos(q.r)}` : L`repos ${texteRepos(q.r)}`}</span></div><div class="pc">${d.map((y, i) => { const o = { s, x, i }, on = !h && w.cur.s === s && w.cur.x === x && w.cur.i === i && !y.done, g = y.done ? null : conseilDe(o), k = y.done ? y.kg : proposition(o, g), l = plage(q, i);
       return `<i class="${y.done ? 'f' : on ? 'on' : ''}"><b>${y.done ? setTxt(exId(s, x, i), y) : k == null ? L`À choisir` : (g && g.up && g.kg === k ? '↑ ' : '') + (c === 'aide' && k ? L`Aide ${fmtKg(k)}` : !c ? valTxt(id, EX[id], uPlace(q, id), l[0]) : sansKg(c) ? kgCourt(c, k) : kgCourt(c, k) + ' kg')}</b><small>${y.done ? ico.ok + (y.d ? '+ ' + y.d.map((m) => m.reps).join(' + ') + ' ' + L`reps` : y.v && y.v !== sl.alt ? nomV(y.v).split(' ')[0].toLowerCase() : c === 'aide' && y.kg ? L`d’aide, fait` : L`fait`) : !c && l[0] === l[1] && !q.al ? '' : butTxt(q, id, i)}</small></i>`; }).join('')}</div></button>`; }).join('') + '</div>';
   return `<div class="scr"><header class="bande"><div class="hl"><button class="ret" data-a="quitplan" aria-label="${L`Retour`}">${ico.ret}</button>${w.rest ? `<button class="pill" data-a="versrepos" id="pill">${pilule()}</button>` : `<span id="chr">${mmss(Math.floor(ecoule(w) / 1000))}</span>`}</div><h1>${z.n}</h1><p>${L`${plur(tot - reste(), 'série')} sur ${tot}`}${h && h.list ? ', ' + L`échauffement en cours` : ''}</p></header>
   <div class="plan">${w.slots.map(bloc).join('')}</div><p class="note">${L`Touche un exercice pour y aller.`}</p><button class="lien fin" data-a="finir">${L`Terminer la séance`}</button><div class="bas colle"><button class="gros" data-a="quitplan">${w.rest ? L`Retour à la pause` : L`Retour à ma série`}</button></div></div>`;
@@ -577,7 +601,7 @@ function enregistrerCorrection() {
     if (lv) { if (q.kg) q.ref.lv = q.kg; } else if (c) q.ref.kg = q.kg;
     q.ref.reps = q.reps; for (const k of ['sec', 'm', 'int']) if (q[k] != null) q.ref[k] = q[k]; else delete q.ref[k];
   }
-  CH = null; fermer(); garder(); dessiner(false);
+  CH = null; indexerHist(); fermer(); garder(); dessiner(false);
 }
 function pHist() {
   if (!S.hist.length) return `<div class="scr"><div class="page"><h1>${L`Historique`}</h1><div class="rienh"><img src="${img('squat')}" alt=""><b>${L`Rien pour l’instant`}</b><p>${L`Après ta première séance, tu verras ici tes charges, tes progrès et la charge conseillée pour la fois suivante.`}</p></div></div>${nav('hist')}</div>`;
@@ -729,7 +753,7 @@ const A = Object.assign({}, ACTIONS_E, {
   hkilos(v) { const q = CH.l[CH.j], c = EX[CH.id].c, k = q.kg; if (k == null) return $('#hkg').focus(); const n = Math.min(999, Math.max(0, r2(k + v * pas(c, S.reg)))); if (n === k || n <= 0 && !zero(c)) return; q.kg = n; accepter($('#hkg')); $('#hkg').value = fmtKg(n); majLigne(); },
   hreps(v) { const q = CH.l[CH.j]; q.reps = Math.min(MAXR('h'), Math.max(1, q.reps + +v)); $('#hrepsv').textContent = q.reps; $('#hrepsv').classList.toggle('cent', q.reps > 99); majLigne(); },
   henr() { enregistrerCorrection(); },
-  suppr(v) { ouvrir({ t: L`Supprimer cette séance ?`, p: L`Ses charges ne compteront plus dans ton historique ni dans les suggestions. C’est définitif.`, ok: L`Supprimer`, fn: () => { S.hist.splice(+v, 1); garder(); V = { p: 'hist' }; dessiner(); } }); },
+  suppr(v) { ouvrir({ t: L`Supprimer cette séance ?`, p: L`Ses charges ne compteront plus dans ton historique ni dans les suggestions. C’est définitif.`, ok: L`Supprimer`, fn: () => { S.hist.splice(+v, 1); indexerHist(); garder(); V = { p: 'hist' }; dessiner(); } }); },
   /* les textes sont choisis au chargement de la page ; ceux que la personne a tapés ne changent pas */
   langue(v) { if (v === LANGUE) return; S.reg.langue = v; if (S.w) S.w.langue = 1; garder(); location.reload(); },
   sexe(v) { S.reg.sexe = v; garder(); dessiner(false); Pont.horsLigne(v); },
@@ -749,7 +773,7 @@ window.recuFichier = (t) => {
   const quoi = [nh ? plur(nh, 'séance') : '', np ? plur(np, 'programme') : ''].filter(Boolean).join(' ' + L`et` + ' ');
   ouvrir({ t: L`Restaurer ${quoi} ?`, p: [nh && S.hist.length ? L`L’historique du fichier remplace le tien (${plur(S.hist.length, 'séance')}).` : '', np && S.progs.length ? L`Tes autres programmes restent.` : '', av].filter(Boolean).join(' ') || L`Le contenu du fichier sera ajouté à l’app.`, ok: L`Restaurer`, fn: () => {
     const neuf = !S.hist.length && !S.progs.length;
-    if (nh || neuf) { const nom = o.reg.nom || S.reg.nom; S.hist = o.hist; S.reg = S.reg.langue ? { ...o.reg, langue: S.reg.langue } : o.reg; S.reg.nom = nom; } Object.assign(S.exos, q.exos); installerExos(); for (const p of q.progs) { const i = S.progs.findIndex((x) => x.id === p.id); if (i < 0) S.progs.push(p); else S.progs[i] = p; }
+    if (nh || neuf) { const nom = o.reg.nom || S.reg.nom; S.hist = o.hist; S.reg = S.reg.langue ? { ...o.reg, langue: S.reg.langue } : o.reg; S.reg.nom = nom; indexerHist(); } Object.assign(S.exos, q.exos); installerExos(); for (const p of q.progs) { const i = S.progs.findIndex((x) => x.id === p.id); if (i < 0) S.progs.push(p); else S.progs[i] = p; }
     if (brut.prog && prog(brut.prog)) S.prog = brut.prog; for (const [k, v] of Object.entries(brut.alts && typeof brut.alts === 'object' ? brut.alts : {})) if (/^\w{1,20}$/.test(k) && Object.prototype.hasOwnProperty.call(EX, v)) S.alts[k] = v;
     maj2(); if (neuf) S.exp = Date.now(); garder(); V = { p: nh ? 'hist' : 'progs' }; dessiner(); } });
 };

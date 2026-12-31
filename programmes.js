@@ -25,6 +25,7 @@ const allureTxt = (s) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '
 
 /* ce que lisent les écrans de séance ; les deux restent les mêmes objets, seul leur contenu change */
 const SEANCES = [], PROGRAMME = {};
+const CACHE_PROGS = { slots: new Map(), progPlace: new Map(), progSeance: new Map(), prevues: new Map() };
 let TOUTES = [];   /* séances de tous les programmes, pour relire l'historique */
 
 const neufId = (p) => p + Date.now().toString(36).slice(-6) + Math.random().toString(36).slice(2, 5);
@@ -39,10 +40,22 @@ const compilerSeance = (z) => ({ id: z.id, n: z.n, j: z.j, jour: z.j ? JOURS[z.j
 const compiler = (p) => p.seances.map(compilerSeance).filter((z) => z.slots.length);
 /* à rappeler après chaque changement de programme */
 function installerProgrammes(progs, actif) {
+  const comp = progs.map(compiler);
   /* sans choix de la personne, le premier qui a des exercices sert */
-  const p = progs.find((q) => q.id === actif) || progs.find((q) => compiler(q).length);
-  SEANCES.splice(0, SEANCES.length, ...(p ? compiler(p) : [])); PROGRAMME.id = p ? p.id : ''; PROGRAMME.n = p ? p.n : ''; PROGRAMME.semaine = SEANCES.length;
-  TOUTES = progs.flatMap(compiler); return p;
+  let ia = progs.findIndex((q) => q.id === actif); if (ia < 0) ia = comp.findIndex((c) => c.length);
+  const p = ia >= 0 ? progs[ia] : undefined;
+  SEANCES.splice(0, SEANCES.length, ...(ia >= 0 ? comp[ia] : [])); PROGRAMME.id = p ? p.id : ''; PROGRAMME.n = p ? p.n : ''; PROGRAMME.semaine = SEANCES.length;
+  TOUTES = comp.flat();
+  CACHE_PROGS.slots.clear(); CACHE_PROGS.progPlace.clear(); CACHE_PROGS.progSeance.clear(); CACHE_PROGS.prevues.clear();
+  for (let i = 0; i < progs.length; i++) {
+    const q = progs[i], pv = comp[i].length || null;
+    for (const s of q.seances) {
+      if (!CACHE_PROGS.progSeance.has(s.id)) { CACHE_PROGS.progSeance.set(s.id, q.id); CACHE_PROGS.prevues.set(s.id, pv); }
+      for (const pl of s.places) if (!CACHE_PROGS.progPlace.has(pl.k)) CACHE_PROGS.progPlace.set(pl.k, q.id);
+    }
+    for (const s of comp[i]) for (const z of s.slots) if (!CACHE_PROGS.slots.has(z.k)) CACHE_PROGS.slots.set(z.k, z);
+  }
+  return p;
 }
 /* copie avec de nouveaux identifiants : l'historique de l'original ne bouge pas */
 const copierProgramme = (p, n) => ({ id: neufId('p'), n, seances: p.seances.map((z) => Object.assign({}, z, { id: neufId('s'), places: z.places.map((q) => Object.assign({}, q, { k: neufId('k'), s: q.s.map((x) => x.slice()) })) })) });
@@ -61,4 +74,4 @@ function lireProgrammes(o) {
   }
   return { progs, exos };
 }
-if (typeof module !== 'undefined') module.exports = { JOURS, LIM, MODES, CIBLES, cibles, uniteDe, BORNES, objectifDefaut, KG0, ALLURE, allureTxt, neufId, SEANCES, PROGRAMME, propre, compiler, installerProgrammes, copierProgramme, lireProgrammes, get TOUTES() { return TOUTES; } };
+if (typeof module !== 'undefined') module.exports = { JOURS, LIM, MODES, CIBLES, cibles, uniteDe, BORNES, objectifDefaut, KG0, ALLURE, allureTxt, neufId, SEANCES, PROGRAMME, CACHE_PROGS, propre, compiler, installerProgrammes, copierProgramme, lireProgrammes, get TOUTES() { return TOUTES; } };
