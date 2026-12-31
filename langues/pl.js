@@ -3,6 +3,24 @@
 (globalThis.DICO = globalThis.DICO || {}).pl = {
 t: {
 "Langue":"Język",
+"RPE visé : {0}":"Docelowe RPE: {0}",
+"RPE {0}":"RPE {0}",
+"RPE (visé {0})":"RPE (cel {0})",
+"RPE":"RPE",
+"Effacer le RPE":"Wyczyść RPE",
+"RPE de 1 à 10":"RPE od 1 do 10",
+"Note d’exercice":"Notatka do ćwiczenia",
+"Réglage, sensation, consigne…":"Ustawienie, odczucia, wskazówka…",
+"Note de séance":"Notatka do treningu",
+"Énergie, sommeil, contexte…":"Energia, sen, kontekst…",
+"Ajouter une note d’exercice…":"Dodaj notatkę do ćwiczenia…",
+"Ajouter une note de séance…":"Dodaj notatkę do treningu…",
+"Contient une note":"Zawiera notatkę",
+"RPE visé, facultatif":"Docelowe RPE, opcjonalne",
+"De 1 à 10":"Od 1 do 10",
+"Aucun":"Brak",
+"RPE : moins":"RPE: mniej",
+"RPE : plus":"RPE: więcej",
 "Enregistrement impossible":"Nie można zapisać",
 "Le téléphone refuse d’enregistrer. Ne ferme pas l’app, et exporte ton historique depuis les paramètres.":"Telefon nie pozwala na zapis. Nie zamykaj aplikacji i wyeksportuj historię w Ustawieniach.",
 "Compris":"Rozumiem",
@@ -3937,7 +3955,7 @@ Zasady:
 - "materiel" (sprzęt): "barre" (sztanga), "halteres" (hantle), "machine" (maszyna ze stosem lub wyciąg), "disques" (maszyna na talerze), "poids_du_corps" (masa ciała) albo "assistance" (maszyna wspomagająca). Najbliższa wartość.
 - "muscle": główny mięsień, wybrany z tej listy: ${muscles}.
 - "unite": co liczy seria. "reps" (powtórzenia); "secondes" dla ćwiczenia statycznego albo czasu (20 min = 1200); "metres" dla dystansu (5 km = 5000); "calories" (kalorie). Jedna na ćwiczenie: jeśli mój plan podaje dwie, zostaw tę, która jest celem, a drugą wpisz w "note".
-- "intensite": tylko dla cardio, docelowa intensywność od 0 do 10, inaczej null.
+- "intensite": docelowa intensywność od 0 do 10 dla cardio lub docelowe RPE od 1 do 10 dla ćwiczeń siłowych, inaczej null.
 - "hauteur_cm": wysokość skrzyni przy skoku albo wejściu, w centymetrach, inaczej null.
 - "elastique": siła gumy, "tres_leger" (bardzo lekka), "leger" (lekka), "moyen" (średnia), "fort" (mocna) albo "tres_fort" (bardzo mocna), inaczej null.
 - "cote": przy ćwiczeniu na jedną rękę lub nogę "un_cote" (wszystkie powtórzenia na jedną stronę, potem na drugą) albo "alterne" (zmiana strony co powtórzenie), null, jeśli nic o tym nie ma.
@@ -3951,7 +3969,7 @@ Zasady:
 - "echauffement": true, jeśli przed ćwiczeniem zaplanowano serie rozgrzewkowe.
 - "degressive": true, jeśli ostatnia seria to drop set.
 - "superset": null albo { "nom": "...", "texte_origine": "...", "materiel": "...", "muscle": "..." } dla drugiego ćwiczenia wykonywanego bez przerwy. Ma te same serie i powtórzenia i nie pojawia się drugi raz w "exercices". Od trzech ćwiczeń z rzędu albo gdy powtórzenia się różnią, wpisz je osobno i zaznacz to w "remarques".
-- "note": najwyżej 60 znaków. Wpisz tu tempo, RPE lub zaplanowany ciężar, jeśli są podane.
+- "note": najwyżej 200 znaków. Wpisz tu tempo lub zaplanowany ciężar, jeśli są podane.
 - Ciężary: aplikacja nie importuje żadnej liczby jako ciężaru. Jeśli mój plan go przewiduje, wpisz go w "note" i zaznacz, czego dotyczy. Maszyna na talerze: talerze tylko z jednej strony („40 kg na stronę”); jeśli mój plan mówi, że to suma talerzy, podziel ją na pół. Hantle lub kettlebelle: ciężar jednej sztuki. Sztanga: całość, razem z gryfem. Jeśli mój plan tego nie precyzuje, przepisz liczbę bez zmian.
 - "jour": dzień tygodnia małymi literami albo null.
 - Najwyżej ${LIM.seances} treningów i ${LIM.places} ćwiczeń na trening. Nazwa planu: najwyżej 30 znaków. Nazwa treningu: najwyżej 18. Jeśli plan zmienia się co tydzień, przygotuj pierwszy tydzień i zaznacz to w "remarques".

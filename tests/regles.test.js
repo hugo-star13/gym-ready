@@ -70,8 +70,8 @@ test('fiche préremplie pour un exercice absent', () => {
   const q = (p) => I.analyser(progI([ex('Zzyx', p)])).seances[0].ex[0], a = q({ materiel: 'poids_du_corps', muscle: MUSCLES.biceps.toUpperCase() }); ok.deepEqual([a.c, a.mu], ['lest', 'biceps']); const b = q({ materiel: '__proto__', muscle: 5 }); ok.deepEqual([b.c, b.mu], ['', '']);
 });
 test('valeurs absurdes : bornées et signalées', () => {
-  const r = I.analyser(progI([ex('Dips', { series: [{ min: 12, max: 8 }, { min: -1, max: 'x' }, null], pause: 9999, charge: { toString: 1 }, unite: { toString: 1 }, note: 'a'.repeat(99) }), ex({ toString: 1 }), 5, ex('Dips', { series: Array(30).fill({ min: '5', max: '5' }) }), ex('Dips', { series: [], charge: 'zigzag' })])), l = r.seances[0].ex;
-  ok.deepEqual(l[0].s, [[8, 12], null, null]); ok.equal(l[0].r, 90); ok.equal(l[0].note.length, 60); ok.equal(l[0].av.length, 3); ok.equal(l[3].s.length, 20); ok.deepEqual(l[3].s[0], [5, 5]); ok.equal(l[4].av.length, 2); ok.equal(l.length, 5);
+  const r = I.analyser(progI([ex('Dips', { series: [{ min: 12, max: 8 }, { min: -1, max: 'x' }, null], pause: 9999, charge: { toString: 1 }, unite: { toString: 1 }, note: 'a'.repeat(250) }), ex({ toString: 1 }), 5, ex('Dips', { series: Array(30).fill({ min: '5', max: '5' }) }), ex('Dips', { series: [], charge: 'zigzag' })])), l = r.seances[0].ex;
+  ok.deepEqual(l[0].s, [[8, 12], null, null]); ok.equal(l[0].r, 90); ok.equal(l[0].note.length, 200); ok.equal(l[0].av.length, 3); ok.equal(l[3].s.length, 20); ok.deepEqual(l[3].s[0], [5, 5]); ok.equal(l[4].av.length, 2); ok.equal(l.length, 5);
   for (const k of ['__proto__', 'constructor', 'toString']) ok.equal(I.analyser(progI([ex('Dips', { charge: k })])).seances[0].ex[0].mode, 'class');
   const g = I.analyser(progI(Array(20).fill(ex('Dips')), {})); ok.equal(g.seances[0].ex.length, 15); ok.equal(g.averts.length, 1);
 });
@@ -139,7 +139,7 @@ test('version 2 : distances, temps, calories, hauteur, élastique, côtés et pa
       ex('Saut test', { hauteur_cm: 60, intensite: 7 }), ex('Tirage élastique test', { elastique: 'fort', cote: 'alterne', pause_bas: 2 }), ex('Traîneau test', { unite: 'metres', charge: 'croissante', degressive: true, echauffement: true, superset: { nom: 'Saut test' } }), ex('Dips aux barres parallèles', { unite: 'calories', series: [{ min: 15, max: 15 }] })], { version: 2 }));
     ok.equal(I.aChoisir(r), 0); const c = I.construire(r), l = c.seances[0].places;
     ok.deepEqual(l.slice(0, 4).map((q) => [q.u, q.s[0][0], q.int]), [['m', 500, 7], [undefined, 1200, undefined], ['m', 1500, undefined], ['cal', 15, undefined]]);
-    ok.deepEqual([l[4].kg0, l[4].int, l[4].u], [60, undefined, undefined]); ok.deepEqual([l[5].kg0, l[5].cote, l[5].pb], [4, 'alterne', 2]);
+    ok.deepEqual([l[4].kg0, l[4].int, l[4].u], [60, 7, undefined]); ok.deepEqual([l[5].kg0, l[5].cote, l[5].pb], [4, 'alterne', 2]);
     ok.deepEqual([l[6].mode, l[6].warm, l[6].fin, l[6].ss, l[7].id], ['class', 0, '', '', 'tstbox']); /* mètres et reps ne s’enchaînent pas */
     ok.deepEqual([l[8].id, l[8].s[0]], [I.reconnaitre('Dips aux barres parallèles').id, [8, 12]]); ok.ok(I.ecartsI(r.seances[0].ex[7]).length);
     ok.deepEqual(P.lireProgrammes(JSON.parse(JSON.stringify({ progs: [c] }))).progs[0], c, 'gardé dans la sauvegarde');
@@ -165,3 +165,43 @@ test('durée tapée : un chiffre après la virgule est une fraction de minute, d
 });
 
 test('« Tapis incliné » propose la marche inclinée sur tapis en premier', () => { for (const n of ['Tapis incliné', 'Marche inclinée', 'Incline treadmill']) { const q = I.reconnaitre(n); ok.equal(q.id || q.sug[0], 'tapis_incl', n); } });
+
+test('RPE musculation et notes de séance / exercice : import, programmes et sauvegarde', () => {
+  const note180 = 'Rack cran 4, tempo 3-1-1. ' + 'x'.repeat(155);
+  const r = I.analyser(progI([
+    ex('Développé couché barre', { intensite: 8, note: note180 }),
+    ex('Squat', { intensite: 0 }),
+    ex('Rameur', { unite: 'secondes', series: [{ min: 600, max: 600 }], intensite: 0 })
+  ], { version: 2 }));
+  r.seances[0].ex[1].id = 'squat';
+  const c = I.construire(r), pl = c.seances[0].places;
+  ok.equal(pl[0].int, 8);
+  ok.equal(pl[0].note.length, note180.length);
+  ok.equal(pl[1].int, undefined);
+  ok.ok(I.ecartsI(r.seances[0].ex[1]).some((t) => /Intensité non reprise/.test(t)));
+  ok.equal(pl[2].int, 0);
+  const luP = P.lireProgrammes(JSON.parse(JSON.stringify({ progs: [c] }))).progs[0].seances[0].places;
+  ok.equal(luP[0].int, 8);
+  ok.equal(luP[0].note, note180);
+  ok.equal(luP[2].int, 0);
+
+  const sauv = L.lireSauvegarde(JSON.stringify({
+    hist: [
+      { sid: 's1', n: 'Haut', t: 1e12, dur: 1800, note: '<b>Bonne énergie</b>\nBien dormi ' + 'z'.repeat(420), ex: [{ id: 'couche', k: 'k1', note: '<script>Rack 4</script> ' + 'y'.repeat(210), s: [{ kg: 80, reps: 10, int: 8 }, { kg: 80, reps: 10 }] }] },
+      { sid: 's2', n: 'Ancienne', t: 1e12 + 1000, dur: 1200, ex: [{ id: 'squat', k: 'k2', s: [{ kg: 100, reps: 8 }] }] }
+    ]
+  }));
+  ok.equal(sauv.hist.length, 2);
+  ok.ok(!/[<>"]/.test(sauv.hist[0].note));
+  ok.equal(sauv.hist[0].note.length, 400);
+  ok.ok(!/[<>"]/.test(sauv.hist[0].ex[0].note));
+  ok.equal(sauv.hist[0].ex[0].note.length, 200);
+  ok.equal(sauv.hist[0].ex[0].s[0].int, 8);
+  ok.equal(sauv.hist[0].ex[0].s[1].int, undefined);
+  ok.equal(sauv.hist[1].note, undefined);
+  ok.equal(sauv.hist[1].ex[0].note, undefined);
+
+  /* la progression de charge reste inchangée avec ou sans RPE */
+  const z = place(3, 8, 12);
+  ok.deepEqual(L.conseil(z, 'barre', [{ kg: 80, reps: 10, int: 10 }, { kg: 80, reps: 10, int: 10 }, { kg: 80, reps: 10, int: 10 }], 0, G).kg, 82.5);
+});

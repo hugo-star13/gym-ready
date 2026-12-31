@@ -96,7 +96,8 @@ const ico = {
   ok: '<svg class="i26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="13" fill="var(--texte)"/><path d="M7.5 13.500l4 4 7.500-8.500" fill="none" stroke="var(--fond)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   up: (n) => `<svg style="width:${n}px;height:${n}px;flex:none" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="11" fill="var(--ca)"/><path d="M11 16V6.500M6.500 10.500L11 6l4.500 4.500" fill="none" stroke="var(--fond)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   ret: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg>',
-  sui: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4l8 8-8 8"/></svg>'
+  sui: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4l8 8-8 8"/></svg>',
+  note: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14l-5-3-5 3-6-3V5z"/><path d="M8 8h8M8 12h5"/></svg>'
 };
 const zero = (c) => !c || c === 'lest' || c === 'aide'; /* 0 kg autorisé, ou rien à charger */
 /* la charge en toutes lettres ; vide quand il n'y a rien à charger. Élastique : son niveau ; hauteur : en centimètres */
@@ -138,7 +139,7 @@ const unCoteTxt = (id) => jambe(id) ? L`Une jambe, puis l’autre` : L`Un bras, 
 const coteTxt = (z, id) => !EX[id].ct ? '' : z.cote === 'alterne' ? L`En alternant à chaque rep` : z.cote === 'un_cote' ? unCoteTxt(id) : '';
 const consigne = (z, id) => [coteTxt(z, id), z.pb && uPlace(z, id) === 'reps' ? L`Pause de ${z.pb} s en bas` : ''].filter(Boolean);
 /* tout ce qu'une place précise en plus de ses séries : ce que montre l'aperçu avant d'ajouter un programme */
-const precisTxt = (p, id) => { const c = EX[id].c; return [p.int != null ? L`Intensité visée : ${p.int}/10` : '', p.kg0 ? c === 'hauteur' ? L`Caisse de ${p.kg0} cm` : kgTxt(c, p.kg0) : '', ...consigne(p, id)].filter(Boolean); };
+const precisTxt = (p, id) => { const c = EX[id].c; return [p.int != null ? (EX[id].ms === 'cardio' ? L`Intensité visée : ${p.int}/10` : L`RPE visé : ${p.int}`) : '', p.kg0 ? c === 'hauteur' ? L`Caisse de ${p.kg0} cm` : kgTxt(c, p.kg0) : '', ...consigne(p, id)].filter(Boolean); };
 /* un seul côté ou en alternant : la même animation, faite de ce côté-là */
 const vueCote = (z, id) => z && z.cote && EX[id].ct && (ANIM_COTE[id] || {})[z.cote] || '';
 const unite = (e) => (e.c === 'elastique' ? L`Même niveau pour un même élastique` : e.c === 'hauteur' ? L`Hauteur de la caisse` : !e.c ? '' : e.sens || { kb: L`Poids d’une kettlebell`, total: L`Poids total, barre comprise`, barre: L`Barre de 20 kg comprise`, haltere: L`Poids d’un seul haltère`, disques: L`Total des disques`, aide: L`Aide affichée sur la machine`, lest: L`0 si tu n’ajoutes pas de poids` }[e.c] || maj(e.u || L`affiché sur la machine`)) + (e.cote && e.c ? e.d ? L`, durée de chaque côté` : L`, reps de chaque côté` : '');
@@ -174,9 +175,10 @@ function chercher(ici) {
   return o;
 }
 
-const seances = (id, n, ok) => { const o = []; for (let i = S.hist.length - 1; i >= 0 && o.length < n; i--) { const e = S.hist[i].ex.find((x) => x.id === id && (!ok || ok(x, S.hist[i]))); if (e) o.push({ t: S.hist[i].t, s: e.s.map((q) => vueSerie(EX[id], q)) }); } return o; };
+const rpeTxt = (id, q) => EX[id].ms !== 'cardio' && q.int != null ? ` (${L`RPE ${q.int}`})` : '';
+const seances = (id, n, ok) => { const o = []; for (let i = S.hist.length - 1; i >= 0 && o.length < n; i--) { const e = S.hist[i].ex.find((x) => x.id === id && (!ok || ok(x, S.hist[i]))); if (e) o.push({ t: S.hist[i].t, s: e.s.map((q) => vueSerie(EX[id], q)), note: e.note || '' }); } return o; };
 const dernTxt = (id) => { const d = seances(id, 1)[0]; return d ? L`${faitTxt(id, d.s[0])}, le ${jourC(d.t)}` : L`Jamais fait`; };
-function passees(id, z) { const m = sien(z); let l = seances(id, 3, (e) => e.k === z.k), a = ''; if (!l.length) l = seances(id, 3, m); if (!l.length) { l = seances(id, 3); a = ', ' + L`autre programme`; } const c = EX[id].c; return l.length ? `<section class="pass"><h2>${l.length > 1 ? L`Tes ${l.length} dernières séances` : L`Ta dernière séance`}${a}</h2>${l.map((q) => `<div><span>${jourC(q.t)}</span><b>${maj(liste(c, q.s, (x) => setTxt(id, x), ',  '))}</b></div>`).join('')}</section>` : ''; }
+function passees(id, z) { const m = sien(z); let l = seances(id, 3, (e) => e.k === z.k), a = ''; if (!l.length) l = seances(id, 3, m); if (!l.length) { l = seances(id, 3); a = ', ' + L`autre programme`; } const c = EX[id].c; return l.length ? `<section class="pass"><h2>${l.length > 1 ? L`Tes ${l.length} dernières séances` : L`Ta dernière séance`}${a}</h2>${l.map((q) => `<div><span>${jourC(q.t)}</span><b>${maj(liste(c, q.s, (x) => setTxt(id, x) + rpeTxt(id, x), ',  '))}</b>${q.note ? `<p class="pass-note">${q.note}</p>` : ''}</div>`).join('')}</section>` : ''; }
 /* première fois à cette place : dernière charge du même exercice ailleurs, sinon de la variante comparable, à la même série si possible */
 function repere(id, i, z) {
   if (dernierIci(id, z)) return ''; if (!dernier(id, sien(z)) && ailleurs(id, z)) return autreProg(id, i, z);
@@ -217,6 +219,7 @@ function proposition(o) {
 }
 /* champ de saisie pré-rempli pour l'étape active */
 function remplir() {
+  RPE_OUV[''] = false;
   const w = W(), o = w.cur, z = slotW(o.s), a = serie(o), h = echauffe(o.s);
   if (h && h.list) { const m = h.list.find((q) => !q.done); w.buf = { kg: fmtKg(m.kg), reps: m.reps }; return; }
   if (h) { w.buf = { kg: '', reps: 0 }; return; }
@@ -286,7 +289,7 @@ const validee = () => { if (FIGE) FIGE.ok = 1; };
 /* note sur la série ce que compte l'exercice ; rien d'autre ne reste d'une saisie précédente */
 function noterSerie(a, b, e, u) {
   a.reps = b.reps; delete a.u; delete a.sec; delete a.m; delete a.int;
-  if (u !== uniteSimple(e)) a.u = u; for (const k of ['sec', 'm']) if (b[k] > 0) a[k] = b[k]; if (e.ms === 'cardio' && b.int != null) a.int = b.int;
+  if (u !== uniteSimple(e)) a.u = u; for (const k of ['sec', 'm']) if (b[k] > 0) a[k] = b[k]; if (b.int != null) a.int = b.int;
 }
 /* « 2,5 » mètres n'est pas « trop petit » : la case dit ce qu'elle attend (même message qu'à la création) */
 const refusValeur = (f, id) => /^[0:.,]*$/.test(f.value.trim()) ? L`Entre une valeur au-dessus de 0.` : REFUS[sorte(f.dataset.u || 'reps', EX[id], id)];
@@ -334,9 +337,9 @@ function repartir() {
 function terminer(fete = true) {
   const w = W(); Pont.stop(); const der = activite(w), oubli = Date.now() - der >= 36e5; /* restée ouverte plus d'une heure sans série : la durée s'arrête à la dernière */
   if (oubli) w.tp = Math.max(0, (w.tp || 0) - (w.ap || 0)); else if (w.rest) w.tp = (w.tp || 0) + borne(Date.now() - w.rest.deb, PAUSE_MAX); else travail();
-  const ex = []; w.slots.forEach((sl, s) => sl.data.forEach((d, x) => { const par = {}; d.forEach((q, i) => { if (!q.done) return; const id = exId(s, x, i), l = par[id] = par[id] || [], note = (m) => sansKg(EX[id].c) ? { kg: 0, lv: m.kg, reps: m.reps } : { kg: m.kg, reps: m.reps }, y = note(q); for (const k of ['u', 'sec', 'm', 'int']) if (q[k] != null) y[k] = q[k]; if (l.length !== i) y.i = i; if (q.d && q.d.length) y.d = q.d.map(note); if (q.w != null) y.w = q.w; if (q.p != null) y.p = q.p; l.push(y); }); Object.keys(par).forEach((id) => ex.push({ id, k: sl.k, o: plage(w.def.slots[s], 0), s: par[id] })); }));
-  const nom = w.def.n; S.w = null; if (!ex.length) { V = { p: DEPART }; garder(); return dessiner(); }
-  const h = { sid: w.sid, n: nom, t: w.t, dur: Math.round(ecoule(w, oubli ? der : Date.now()) / 1000), tw: Math.round(w.tw || 0), tp: Math.round(w.tp || 0), pv: prevuesDe(w.sid) || undefined, ex, f: 2 }; S.hist.push(h); ranger(S.hist); garder();
+  const ex = []; w.slots.forEach((sl, s) => sl.data.forEach((d, x) => { const par = {}; d.forEach((q, i) => { if (!q.done) return; const id = exId(s, x, i), l = par[id] = par[id] || [], note = (m) => sansKg(EX[id].c) ? { kg: 0, lv: m.kg, reps: m.reps } : { kg: m.kg, reps: m.reps }, y = note(q); for (const k of ['u', 'sec', 'm', 'int']) if (q[k] != null) y[k] = q[k]; if (l.length !== i) y.i = i; if (q.d && q.d.length) y.d = q.d.map(note); if (q.w != null) y.w = q.w; if (q.p != null) y.p = q.p; l.push(y); }); Object.keys(par).forEach((id) => { const nt = propre(sl.notes && sl.notes[id], 200); ex.push({ id, k: sl.k, o: plage(w.def.slots[s], 0), ...(nt ? { note: nt } : {}), s: par[id] }); }); }));
+  const nom = w.def.n, wNote = propre(w.note, 400); S.w = null; if (!ex.length) { V = { p: DEPART }; garder(); return dessiner(); }
+  const h = { sid: w.sid, n: nom, t: w.t, dur: Math.round(ecoule(w, oubli ? der : Date.now()) / 1000), tw: Math.round(w.tw || 0), tp: Math.round(w.tp || 0), pv: prevuesDe(w.sid) || undefined, ...(wNote ? { note: wNote } : {}), ex, f: 2 }; S.hist.push(h); ranger(S.hist); garder();
   /* le streak à l'heure de début : une séance finie après minuit le dimanche compte dans sa semaine */
   V = { p: 'bilan', i: S.hist.indexOf(h), neuf: true, fete: fete && { avant: streak(S.hist.filter((x) => x !== h), w.t), apres: streak(S.hist, w.t) } }; dessiner();
 }
@@ -352,6 +355,16 @@ const valeur = (id, u, v, p, k) => `<div class="charge val"><button data-a="${p}
 const barres = (n) => [1, 2, 3, 4, 5].map((i) => `<i${i <= n ? ' class="on"' : ''}></i>`).join('');
 const crans = (p, c, n) => `<div class="compte crans"><button data-a="${p}val" data-k="kg" data-v="-1" aria-label="${c === 'elastique' ? L`Élastique moins fort` : L`5 centimètres de moins`}">−</button><div><b id="${p}b-kg">${c === 'elastique' ? niveauTxt(n) : n}</b><small id="${p}s-kg">${c === 'elastique' ? `<span class="niv" aria-hidden="true">${barres(n)}</span> ${L`${n} sur 5`}` : 'cm'}</small></div><button data-a="${p}val" data-k="kg" data-v="1" aria-label="${c === 'elastique' ? L`Élastique plus fort` : L`5 centimètres de plus`}">+</button></div>`;
 const intTxt = (z) => z && z.int != null ? L`intensité, visée ${z.int}/10` : L`intensité, facultative`;
+let RPE_OUV = { '': false, c: false, h: false };
+function rpeChip(z, q, p) {
+  const v = q.int, cible = z && z.int != null ? z.int : null, ouv = !!RPE_OUV[p];
+  const etiq = v != null ? L`RPE ${v}` : cible != null ? L`RPE (visé ${cible})` : L`RPE`;
+  return `<div class="rpe-bar" id="${p}rpe"><div class="rpe-row"><button class="rpe-chip${v != null ? ' on' : ''}" data-a="${p}rpe" aria-expanded="${ouv}">${etiq}</button>${v != null ? `<button class="rpe-clr" data-a="${p}rpeclr" aria-label="${L`Effacer le RPE`}">×</button>` : ''}</div>${ouv ? `<div class="rpe-grid" role="group" aria-label="${L`RPE de 1 à 10`}">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<button class="rpe-n${v === n ? ' on' : cible === n ? ' cible' : ''}" data-a="${p}rpeval" data-v="${n}" aria-pressed="${v === n}">${n}</button>`).join('')}</div>` : ''}</div>`;
+}
+function majRpe(p) { const x = visee(p), el = $('#' + p + 'rpe'); if (el) el.outerHTML = rpeChip(x.z, x.q, p); }
+function rpeToggle(p) { secouer(); RPE_OUV[p] = !RPE_OUV[p]; majRpe(p); }
+function rpeChoisir(p, v) { secouer(); const x = visee(p), n = +v; if (x.q.int === n) delete x.q.int; else x.q.int = n; RPE_OUV[p] = false; majRpe(p); suivre(p); }
+function rpeEffacer(p) { secouer(); const x = visee(p); delete x.q.int; RPE_OUV[p] = false; majRpe(p); suivre(p); }
 /* ce qu'on peut noter en plus de l'objectif : la distance d'un cardio, ou sa durée */
 const autreDe = (e, u) => e.ms === 'cardio' ? (u === 's' ? 'm' : 'sec') : e.ms === 'reps_distance' ? 'm' : null;
 const allureLigne = (id, u, q) => { const a = allureFaite(q, u); return `<span>${L`Allure réalisée`}</span><b>${a ? allureTxt(a) : '–'}</b>`; };
@@ -364,6 +377,7 @@ function saisie(id, u, z, q, p) {
   l.push(u === 'reps' || u === 's' && e.ms !== 'cardio' ? compte(p + 'reps', q.reps, u === 's') : valeur(id, u, q.reps, p, 'reps'));
   if (montre) l.push(valeur(id, autre === 'sec' ? 's' : 'm', q[autre], p, autre));
   if (e.ms === 'cardio' && (z && z.int != null || !montre)) l.push(`<div class="compte"><button data-a="${p}val" data-k="int" data-v="-1" aria-label="${L`Intensité : moins`}">−</button><div><b id="${p}b-int">${q.int == null ? '–' : q.int}</b><small>${intTxt(z)}</small></div><button data-a="${p}val" data-k="int" data-v="1" aria-label="${L`Intensité : plus`}">+</button></div>`);
+  else if (e.ms !== 'cardio' && !(p === 'h' && q.drop)) l.push(rpeChip(z, q, p));
   if (e.al) l.push(`<div class="allure" id="${p}allure">${allureLigne(id, u, q)}</div>`);
   else if (autre) l.push(`<button class="lien noter" data-a="${p}noter">${autre === 'm' ? (montre ? L`Ne pas noter la distance` : L`Noter aussi la distance`) : montre ? L`Ne pas noter la durée` : L`Noter aussi la durée`}</button>`);
   return `<div class="saisie" id="${p}sai">${l.join('')}</div>`;
@@ -474,7 +488,7 @@ function pSet() {
   const a = serie(o), [lo, hi] = plage(z, o.i), q = conseilDe(o), nb = sl.data[o.x].length;
   const nomS = (y) => z.ss ? `${EX[exId(o.s, y.x, y.i)].n} ${y.i + 1}` : L`Série ${y.i + 1}`;
   const rang = (y) => { const b = serie({ s: o.s, x: y.x, i: y.i }), idy = exId(o.s, y.x, y.i), c = EX[idy].c, g = conseilDe({ s: o.s, x: y.x, i: y.i }), pv = b.done ? null : proposition({ s: o.s, x: y.x, i: y.i });
-    return `<button class="rang${b.done ? ' fait' : ''}" data-a="serie" data-x="${y.x}" data-v="${y.i}"><div><b>${nomS(y)}</b><span>${b.done ? (b.d ? '+ ' + b.d.map((m) => setTxt(idy, m)).join(', + ') : b.v && b.v !== sl.alt ? nomV(b.v) : L`Faite, touche 2 fois pour corriger`) : g && g.last ? L`Dernière fois : ${faitTxt(idy, g.last)}` : butTxt(z, idy, y.i)}</span></div><div class="rd"><strong>${b.done ? ico.ok + faitTxt(idy, b, false, false) : (g && g.up && pv === g.kg ? ico.up(18) : '') + (pv == null ? '' : kgTxt(c, pv))}</strong>${b.done || !(g && g.last) ? '' : `<span>${butTxt(z, idy, y.i)}</span>`}</div></button>`; };
+    return `<button class="rang${b.done ? ' fait' : ''}" data-a="serie" data-x="${y.x}" data-v="${y.i}"><div><b>${nomS(y)}</b><span>${b.done ? (b.d ? '+ ' + b.d.map((m) => setTxt(idy, m)).join(', + ') : b.v && b.v !== sl.alt ? nomV(b.v) : L`Faite, touche 2 fois pour corriger`) : g && g.last ? L`Dernière fois : ${faitTxt(idy, g.last)}` : butTxt(z, idy, y.i)}</span></div><div class="rd"><strong>${b.done ? ico.ok + faitTxt(idy, b, false, false) + rpeTxt(idy, b) : (g && g.up && pv === g.kg ? ico.up(18) : '') + (pv == null ? '' : kgTxt(c, pv))}</strong>${b.done || !(g && g.last) ? '' : `<span>${butTxt(z, idy, y.i)}</span>`}</div></button>`; };
   const l = ordre(sl), p = l.findIndex((y) => y.x === o.x && y.i === o.i);
   const fs = FINS[z.fin];
   let msg; const suit = o.i > 0 && exId(o.s, o.x, o.i - 1) === id; /* la série précédente utilise la même variante */
@@ -486,7 +500,8 @@ function pSet() {
   if (!w.fin && !a.done && !suit) msg = q ? msg + autreProg(id, o.i, z) : repere(id, o.i, z) + msg;
   if (w.retour) msg = `<div class="ann"><p class="msg">${a.done ? L`Déjà faite. Rien ne change sans enregistrer.` : L`Tu fais cette série avant les autres.`}</p><button class="lien" data-a="annulserie">${L`Annuler`}</button></div>` + msg;
   const titre = w.fin ? fs.titre((a.d || []).length + 1) : nomS(o);
-  return `<div class="scr sol">${entete(e.n, [noteDe(z, id), ...consigne(z, id)].filter(Boolean).join('. '))}${w.fin && fs.avec ? visuel(fs.avec, EX[fs.avec].m, unite(e)) : visuel(id, e.m, unite(e), chips, vueCote(z, id))}<p id="dit" class="vh" role="status"></p><div class="rangs">${l.slice(0, p).map(rang).join('')}<div class="rang ici"><div><b>${titre}</b></div><em>${a.done && !w.fin ? L`En correction` : w.retour ? L`En avance` : L`En cours`}</em></div>${l.slice(p + 1).map(rang).join('')}</div>${w.fin ? '' : `${passees(id, z)}<div class="deux bas2"><button class="gris" data-a="plus">${L`Ajouter une série`}</button><button class="gris" data-a="moins" ${nb < 2 ? 'disabled' : ''}>${L`Retirer une série`}</button></div>`}${suite}${fini}<section class="panneau fixe"><div class="pt"><b>${titre}</b><span>${w.fin ? L`Max de reps` : L`Objectif : ${butTxt(z, id, o.i)}`}</span></div>${msg}${w.fin ? `<div class="saisie">${charge(w.buf.kg, id)}${compte('reps', w.buf.reps)}</div>` : saisie(id, uPlace(z, id), z, w.buf, '')}${a.done && !w.fin ? `<button class="gros" data-a="valider">${L`Enregistrer la correction`}</button>` : bouton(w.fin ? fs.valider : `<span id="rec">${etiq()}</span>`)}${w.fin ? `<button class="gris" data-a="stopfin">${L`Finir sans continuer`}</button>` : ''}</section></div>`;
+  const noteEx = (sl.notes && sl.notes[id]) || '', blocNotes = `<div class="notes-w"><label class="note-ligne"><span>${L`Note d’exercice`}</span><input class="note-in" data-note="ex" data-s="${o.s}" data-id="${id}" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="${L`Réglage, sensation, consigne…`}" value="${noteEx}"></label><label class="note-ligne"><span>${L`Note de séance`}</span><input class="note-in" data-note="seance" maxlength="400" autocomplete="off" enterkeyhint="done" placeholder="${L`Énergie, sommeil, contexte…`}" value="${w.note || ''}"></label></div>`;
+  return `<div class="scr sol">${entete(e.n, [noteDe(z, id), ...consigne(z, id)].filter(Boolean).join('. '))}${w.fin && fs.avec ? visuel(fs.avec, EX[fs.avec].m, unite(e)) : visuel(id, e.m, unite(e), chips, vueCote(z, id))}<p id="dit" class="vh" role="status"></p><div class="rangs">${l.slice(0, p).map(rang).join('')}<div class="rang ici"><div><b>${titre}</b></div><em>${a.done && !w.fin ? L`En correction` : w.retour ? L`En avance` : L`En cours`}</em></div>${l.slice(p + 1).map(rang).join('')}</div>${w.fin ? '' : `${blocNotes}${passees(id, z)}<div class="deux bas2"><button class="gris" data-a="plus">${L`Ajouter une série`}</button><button class="gris" data-a="moins" ${nb < 2 ? 'disabled' : ''}>${L`Retirer une série`}</button></div>`}${suite}${fini}<section class="panneau fixe"><div class="pt"><b>${titre}</b><span>${w.fin ? L`Max de reps` : L`Objectif : ${butTxt(z, id, o.i)}`}</span></div>${msg}${w.fin ? `<div class="saisie">${charge(w.buf.kg, id)}${compte('reps', w.buf.reps)}</div>` : saisie(id, uPlace(z, id), z, w.buf, '')}${a.done && !w.fin ? `<button class="gros" data-a="valider">${L`Enregistrer la correction`}</button>` : bouton(w.fin ? fs.valider : `<span id="rec">${etiq()}</span>`)}${w.fin ? `<button class="gris" data-a="stopfin">${L`Finir sans continuer`}</button>` : ''}</section></div>`;
 }
 function msgRepos(r) {
   const z = slotW(r.s), a = serie(r), id = exId(r.s, r.x, r.i), c = EX[id].c, [, hi] = plage(z, r.i), sets = W().slots[r.s].data[r.x].filter((q, i) => q.done && exId(r.s, r.x, i) === id);
@@ -510,7 +525,7 @@ function pRest() {
   if (S.reg.son && !S.averti) { S.averti = 1; r.avert = 1; garder(); }
   return `<div class="scr repos${r.avert && S.reg.son ? ' avec-avis' : ''}"><header><button class="ret" data-a="voirseance" aria-label="${L`Voir la séance`}">${ico.ret}</button><div><h1 id="pt">${L`Pause`}</h1><p>${L`Depuis`} <b id="dps"></b></p></div><button class="tout" data-a="plan">${L`Voir tout`}</button></header>
   <div class="cad"><svg viewBox="0 0 360 360" aria-hidden="true"><circle class="fond" cx="180" cy="180" r="154"/><circle cx="180" cy="180" r="170" class="piste"/><circle id="arc" cx="180" cy="180" r="170" stroke-dasharray="${TOUR}" transform="rotate(-90 180 180)"/></svg><b id="tps" role="timer"></b></div><div class="cadr"><button class="gris" data-a="sec" data-v="-15" aria-label="${L`15 secondes de moins`}">− 15 s</button><button class="gris" data-a="sec" data-v="15" aria-label="${L`15 secondes de plus`}">+ 15 s</button></div>
-  ${lib ? '' : V.corr ? `<section class="corr"><div class="pt"><b>${z.ss ? L`Corriger ${EX[exId(f.s, f.x, f.i)].n.toLowerCase() + ' ' + (f.i + 1)}` : L`Corriger la série ${f.i + 1}`}</b><span>${butTxt(z, exId(f.s, f.x, f.i), f.i)}</span></div>${saisie(exId(f.s, f.x, f.i), uSerie(EX[exId(f.s, f.x, f.i)], serie(f)), z, serie(f), 'c')}<div id="cm">${msgRepos(f)}</div><div class="cactions"><button class="gris" data-a="annulercorr">${L`Annuler`}</button><button class="gris" data-a="corr">${L`Enregistrer la correction`}</button></div></section>` : f.warm ? '' : `<section class="faite">${ico.ok}<div><b>${z.ss ? EX[exId(f.s, f.x, f.i)].n + ' ' + (f.i + 1) : exId(f.s, f.x, f.i) !== exId(w.cur.s, w.cur.x, w.cur.i) ? EX[exId(f.s, f.x, f.i)].n + ', ' + L`Série ${f.i + 1}`.toLowerCase() : L`Série ${f.i + 1}`}${DP}${faitTxt(exId(f.s, f.x, f.i), serie(f))}</b><div id="cm">${msgRepos(f)}</div></div><button class="lien" data-a="corr">${L`Corriger`}</button></section>`}
+  ${lib ? '' : V.corr ? `<section class="corr"><div class="pt"><b>${z.ss ? L`Corriger ${EX[exId(f.s, f.x, f.i)].n.toLowerCase() + ' ' + (f.i + 1)}` : L`Corriger la série ${f.i + 1}`}</b><span>${butTxt(z, exId(f.s, f.x, f.i), f.i)}</span></div>${saisie(exId(f.s, f.x, f.i), uSerie(EX[exId(f.s, f.x, f.i)], serie(f)), z, serie(f), 'c')}<div id="cm">${msgRepos(f)}</div><div class="cactions"><button class="gris" data-a="annulercorr">${L`Annuler`}</button><button class="gris" data-a="corr">${L`Enregistrer la correction`}</button></div></section>` : f.warm ? '' : `<section class="faite">${ico.ok}<div><b>${z.ss ? EX[exId(f.s, f.x, f.i)].n + ' ' + (f.i + 1) : exId(f.s, f.x, f.i) !== exId(w.cur.s, w.cur.x, w.cur.i) ? EX[exId(f.s, f.x, f.i)].n + ', ' + L`Série ${f.i + 1}`.toLowerCase() : L`Série ${f.i + 1}`}${DP}${faitTxt(exId(f.s, f.x, f.i), serie(f)) + rpeTxt(exId(f.s, f.x, f.i), serie(f))}</b><div id="cm">${msgRepos(f)}</div></div><button class="lien" data-a="corr">${L`Corriger`}</button></section>`}
   <section class="panneau suite"><div class="pt"><span>${!lib && f.s !== w.cur.s ? `<b class="neuf">${L`Nouvel exercice`}</b>` : L`Ensuite, ${t.toLowerCase()}`}</span>${reps ? `<b>${reps}</b>` : ''}</div><h2>${n}</h2><div class="sv"><strong id="sk"${taille(kg || d)}>${enGrand(kg || d)}</strong>${anim(exId(w.cur.s, w.cur.x, w.cur.i), '', vueCote(slotW(w.cur.s), exId(w.cur.s, w.cur.x, w.cur.i)))}</div></section>
   <div class="bas colle">${r.avert && S.reg.son ? `<p class="avert">${L`Garde l’écran allumé : téléphone verrouillé, l’alarme ne sonne pas.`}</p>` : ''}<button class="gros" data-a="finpause">${L`Fin de pause, je commence`}</button></div></div>`;
 }
@@ -520,7 +535,7 @@ function pPlan() {
     return `<button class="pb" data-a="slot" data-v="${s}"><div class="pn"><b>${EX[id].n}</b><span>${q.ss ? L`superset, repos ${texteRepos(q.r)}` : L`repos ${texteRepos(q.r)}`}</span></div><div class="pc">${d.map((y, i) => { const o = { s, x, i }, on = !h && w.cur.s === s && w.cur.x === x && w.cur.i === i && !y.done, k = y.done ? y.kg : proposition(o), g = !y.done && conseilDe(o), l = plage(q, i);
       return `<i class="${y.done ? 'f' : on ? 'on' : ''}"><b>${y.done ? setTxt(exId(s, x, i), y) : k == null ? L`À choisir` : (g && g.up && g.kg === k ? '↑ ' : '') + (c === 'aide' && k ? L`Aide ${fmtKg(k)}` : !c ? valTxt(id, EX[id], uPlace(q, id), l[0]) : sansKg(c) ? kgCourt(c, k) : kgCourt(c, k) + ' kg')}</b><small>${y.done ? ico.ok + (y.d ? '+ ' + y.d.map((m) => m.reps).join(' + ') + ' ' + L`reps` : y.v && y.v !== sl.alt ? nomV(y.v).split(' ')[0].toLowerCase() : c === 'aide' && y.kg ? L`d’aide, fait` : L`fait`) : !c && l[0] === l[1] && !q.al ? '' : butTxt(q, id, i)}</small></i>`; }).join('')}</div></button>`; }).join('') + '</div>';
   return `<div class="scr"><header class="bande"><div class="hl"><button class="ret" data-a="quitplan" aria-label="${L`Retour`}">${ico.ret}</button>${w.rest ? `<button class="pill" data-a="versrepos" id="pill">${pilule()}</button>` : `<span id="chr">${mmss(Math.floor(ecoule(w) / 1000))}</span>`}</div><h1>${z.n}</h1><p>${L`${plur(tot - reste(), 'série')} sur ${tot}`}${h && h.list ? ', ' + L`échauffement en cours` : ''}</p></header>
-  <div class="plan">${w.slots.map(bloc).join('')}</div><p class="note">${L`Touche un exercice pour y aller.`}</p><button class="lien fin" data-a="finir">${L`Terminer la séance`}</button><div class="bas colle"><button class="gros" data-a="quitplan">${w.rest ? L`Retour à la pause` : L`Retour à ma série`}</button></div></div>`;
+  <div class="plan">${w.slots.map(bloc).join('')}</div><p class="note">${L`Touche un exercice pour y aller.`}</p><div class="notes-w notes-p"><label class="note-ligne"><span>${L`Note de séance`}</span><input class="note-in" data-note="seance" maxlength="400" autocomplete="off" enterkeyhint="done" placeholder="${L`Énergie, sommeil, contexte…`}" value="${w.note || ''}"></label></div><button class="lien fin" data-a="finir">${L`Terminer la séance`}</button><div class="bas colle"><button class="gros" data-a="quitplan">${w.rest ? L`Retour à la pause` : L`Retour à ma série`}</button></div></div>`;
 }
 const MOTS = ['Aucune', 'Une', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six'];
 /* 6 séances sans export : on le propose dans le bilan */
@@ -538,29 +553,30 @@ function corps2(h) {
 function pBilan() {
   const h = S.hist[V.i];
   const LI = () => h.ex.map((e, ie) => { const k = slotDe(e.k) || LIBRE, c = EX[e.id].c, pl = places(e), autre = e.o && slotDe(e.k) && !comparable(e, k), sur = monte(EX[e.id], uSerie(EX[e.id], premiere(pl))), u = Array.from(pl, (q, i) => q && !autre ? conseil(k, c, pl, i, S.reg, !sur) : { up: false }), up = u.map((q, i) => q.up && i < k.s.length ? i : -1).filter((i) => i >= 0);
-    return { up: up.length, h: `<div class="bl"><button class="lien corrh" data-a="hcorr" data-v="${ie}" aria-label="${L`Corriger`}, ${EX[e.id].n}">${L`Corriger`}</button><b>${EX[e.id].n}</b><span>${maj(liste(c, e.s.map((q) => vueSerie(EX[e.id], q)), (q) => setTxt(e.id, q) + (q.d ? ' + ' + q.d.map((m) => m.reps).join(' + ') : ''), ',  '))}</span>${e.s.some((q) => q.int != null) ? `<span class="mo">${L`Intensité ressentie : ${e.s.map((q) => q.int == null ? '–' : q.int).join(', ')} sur 10`}</span>` : ''}${moy(e)}${up.length ? `<strong>${ico.up(20)}${k.mode === 'class' ? L`Toutes les séries : ${kgTxt(c, u[0].kg)}` : up.map((i) => L`Série ${i + 1}` + DP + kgTxt(c, u[i].kg)).join(', ')}</strong>` : autre || !sur ? '' : `<em>${EX[e.id].d ? L`Même charge, tiens plus longtemps` : L`Mêmes charges, vise plus de reps`}</em>`}</div>` }; });
+    return { up: up.length, h: `<div class="bl"><button class="lien corrh" data-a="hcorr" data-v="${ie}" aria-label="${L`Corriger`}, ${EX[e.id].n}">${L`Corriger`}</button><b>${EX[e.id].n}</b><span>${maj(liste(c, e.s.map((q) => vueSerie(EX[e.id], q)), (q) => setTxt(e.id, q) + (q.d ? ' + ' + q.d.map((m) => m.reps).join(' + ') : '') + rpeTxt(e.id, q), ',  '))}</span>${EX[e.id].ms === 'cardio' && e.s.some((q) => q.int != null) ? `<span class="mo">${L`Intensité ressentie : ${e.s.map((q) => q.int == null ? '–' : q.int).join(', ')} sur 10`}</span>` : ''}${moy(e)}${up.length ? `<strong>${ico.up(20)}${k.mode === 'class' ? L`Toutes les séries : ${kgTxt(c, u[0].kg)}` : up.map((i) => L`Série ${i + 1}` + DP + kgTxt(c, u[i].kg)).join(', ')}</strong>` : autre || !sur ? '' : `<em>${EX[e.id].d ? L`Même charge, tiens plus longtemps` : L`Mêmes charges, vise plus de reps`}</em>`}<input class="note-in note-bl" data-note="hex" data-ie="${ie}" maxlength="200" autocomplete="off" enterkeyhint="done" aria-label="${L`Note d’exercice`}, ${EX[e.id].n}" placeholder="${L`Ajouter une note d’exercice…`}" value="${e.note || ''}"></div>` }; });
   let li, n; const ns = h.ex.reduce((a, e) => a + e.s.length, 0), mes = h.tw > 0 || h.tp > 0, aut = Math.max(0, h.dur - h.tw - h.tp);
   const tps = mes ? `<section class="temps"><div class="barre"><i class="t" style="flex:${h.tw}"></i><i class="p" style="flex:${h.tp}"></i><i style="flex:${aut}"></i></div><div class="tl"><div><span><i class="t"></i>${L`Travail`}</span><b>${mmss(h.tw)}</b></div><div><span><i class="p"></i>${L`Pauses`}</span><b>${mmss(h.tp)}</b></div><div><span><i></i>${L`Autre`}</span><b>${mmss(aut)}</b></div></div></section>` : '';
   const moy = (e) => { const w = e.s.filter((q) => q.w != null), p = e.s.filter((q) => q.p != null), m = (l, k) => mmss(l.reduce((a, q) => a + q[k], 0) / l.length); return w.length ? `<span class="mo">${p.length ? L`Série ${m(w, 'w')}, pause ${m(p, 'p')} en moyenne` : L`Série ${m(w, 'w')} en moyenne`}</span>` : ''; };
   li = LI(); n = li.filter((q) => q.up).length;
-  return `<div class="scr"><header class="bande haut"><p>${nomH(h)}, ${jourL(h.t)}</p><h1>${n ? LANGUE === 'fr' ? `${MOTS[n] || n} charge${n > 1 ? 's' : ''} à monter la prochaine fois` : plur(n, 'charge à monter la prochaine fois') : h.ex.some((e) => monte(EX[e.id], uSerie(EX[e.id], e.s[0]))) ? L`Mêmes charges la prochaine fois` : L`Séance enregistrée`}</h1><p>${duree(h.dur)}, ${plur(ns, 'série')}</p></header>${tps}${corps2(h)}<h2 class="tb">${L`Exercices`}</h2><div class="bls">${li.map((q) => q.h).join('')}</div>${V.neuf && rappel() ? `<section class="sauv"><b>${L`Pense à sauvegarder`}</b><p>${etatSauv()} ${L`Garde une copie dans iCloud ou ailleurs.`}</p><button class="gris" data-a="exporter">${L`Sauvegarder`}</button></section>` : ''}<div class="bas"><button class="gros" data-a="nav" data-v="${V.neuf ? 'acc' : 'hist'}">${V.neuf ? L`Retour à l’accueil` : L`Retour à l’historique`}</button><button class="lien fin" data-a="suppr" data-v="${V.i}">${L`Supprimer cette séance`}</button></div></div>`;
+  return `<div class="scr"><header class="bande haut"><p>${nomH(h)}, ${jourL(h.t)}</p><h1>${n ? LANGUE === 'fr' ? `${MOTS[n] || n} charge${n > 1 ? 's' : ''} à monter la prochaine fois` : plur(n, 'charge à monter la prochaine fois') : h.ex.some((e) => monte(EX[e.id], uSerie(EX[e.id], e.s[0]))) ? L`Mêmes charges la prochaine fois` : L`Séance enregistrée`}</h1><p>${duree(h.dur)}, ${plur(ns, 'série')}</p></header>${tps}${corps2(h)}<section class="note-sec"><label class="txt note-lab">${L`Note de séance`}<textarea class="note-ta" data-note="hseance" maxlength="400" rows="2" placeholder="${L`Ajouter une note de séance…`}">${h.note || ''}</textarea></label></section><h2 class="tb">${L`Exercices`}</h2><div class="bls">${li.map((q) => q.h).join('')}</div>${V.neuf && rappel() ? `<section class="sauv"><b>${L`Pense à sauvegarder`}</b><p>${etatSauv()} ${L`Garde une copie dans iCloud ou ailleurs.`}</p><button class="gris" data-a="exporter">${L`Sauvegarder`}</button></section>` : ''}<div class="bas"><button class="gros" data-a="nav" data-v="${V.neuf ? 'acc' : 'hist'}">${V.neuf ? L`Retour à l’accueil` : L`Retour à l’historique`}</button><button class="lien fin" data-a="suppr" data-v="${V.i}">${L`Supprimer cette séance`}</button></div></div>`;
 }
 /* correction d'une séance terminée, comme dans la version perso : les séries et leurs baisses en liste, rien n'est écrit avant « Enregistrer ».
    Les charges proposées se calculent depuis l'historique, donc la séance suivante suit la valeur corrigée. */
 let CH = null;
 function ouvrirCorrection(i, ie) {
+  RPE_OUV.h = false;
   const h = S.hist[i], e = h.ex[ie], x = EX[e.id], l = [];
-  e.s.forEach((q, n) => { const t = (q.i == null ? n : q.i) + 1; [q, ...(q.d || [])].forEach((m, k) => { const v = vueSerie(x, m); l.push({ ref: m, t: k ? L`Série ${t}` + ', ' + L`Dégressive, baisse ${k}`.toLowerCase() : L`Série ${t}`, kg: v.kg, reps: m.reps, ...(k ? {} : { u: m.u, sec: m.sec, m: m.m, int: m.int }) }); }); });
+  e.s.forEach((q, n) => { const t = (q.i == null ? n : q.i) + 1; [q, ...(q.d || [])].forEach((m, k) => { const v = vueSerie(x, m); l.push({ ref: m, t: k ? L`Série ${t}` + ', ' + L`Dégressive, baisse ${k}`.toLowerCase() : L`Série ${t}`, kg: v.kg, reps: m.reps, ...(k ? { drop: 1 } : { u: m.u, sec: m.sec, m: m.m, int: m.int }) }); }); });
   CH = { id: e.id, l, j: 0, z: slotDe(e.k) };
   ouvrir({ html: `<h2>${L`Corriger ${x.n}`}</h2><p>${L`Touche la série à corriger.`}</p><div id="hsaisie">${saisieCorrection()}</div><div class="hbas"><button class="gros" data-a="henr">${L`Enregistrer la correction`}</button><button class="gris" data-a="mno">${L`Annuler`}</button></div>` });
 }
-const ligneCorrection = (q) => `<span>${q.t}</span><b>${setTxt(CH.id, { ...q, kg: q.kg || 0 })}</b>`;
+const ligneCorrection = (q) => `<span>${q.t}</span><b>${setTxt(CH.id, { ...q, kg: q.kg || 0 }) + (q.drop ? '' : rpeTxt(CH.id, q))}</b>`;
 function saisieCorrection() {
   const q = CH.l[CH.j], id = CH.id;
   return `<div class="hliste">${CH.l.map((x, j) => `<button data-a="hserie" data-v="${j}" aria-pressed="${j === CH.j}">${ligneCorrection(x)}</button>`).join('')}</div>${saisie(id, uSerie(EX[id], q), CH.z, q, 'h')}`;
 }
 const majLigne = () => { const b = $('.hliste [aria-pressed=true]'); if (b) b.innerHTML = ligneCorrection(CH.l[CH.j]); };
-const montrerSerie = (j) => { CH.j = j; $('#hsaisie').innerHTML = saisieCorrection(); $('.hliste [aria-pressed=true]').focus(); };
+const montrerSerie = (j) => { RPE_OUV.h = false; CH.j = j; $('#hsaisie').innerHTML = saisieCorrection(); $('.hliste [aria-pressed=true]').focus(); };
 /* la case en cours doit contenir une charge et une valeur possibles avant de changer de série ou d'enregistrer */
 function chargeLisible() {
   const q = CH.l[CH.j], c = EX[CH.id].c;
@@ -594,13 +610,13 @@ function pHist() {
   const nl = V.nl || 12, nm = V.nm || 40, vues = pts.slice().reverse().slice(0, nl), ns = Math.max(3, sl.s.length, ...vues.map((q) => q.s.length)), col = Array.from({ length: ns }, (_, i) => i), d0 = sl.k ? dernierIci(FX, sl) : dernier(FX); /* null : l'objectif a changé, aucune charge à reprendre */
   /* trois séries par ligne ; les suivantes passent dessous, alignées */
   const cs = col.map((i) => d0 && i < Math.max(3, sl.s.length) ? conseil(sl, c, d0.s, i, S.reg, !dur) : null), cases = (g) => col.map((i) => (i && i % 3 === 0 ? '<span></span>' : '') + g(i)).join('');
-  const cel = (q) => q ? (c ? setTxt(FX, q) : valTxt(FX, x, uSerie(x, q), q.reps)) : '';
+  const cel = (q) => q ? (c ? setTxt(FX, q) : valTxt(FX, x, uSerie(x, q), q.reps)) + (x.ms !== 'cardio' && q.int != null ? `<small class="rpe-t">${L`RPE ${q.int}`}</small>` : '') : '';
   const ecart = c === 'elastique' ? String(Math.abs(dif)) : c === 'hauteur' ? Math.abs(dif) + ' cm' : c ? fmtKg(Math.abs(dif)) + ' kg' : valTxt(FX, x, u, Math.abs(dif));
   return `<div class="scr"><div class="page"><h1>${L`Historique`}</h1><div class="sel"><select id="fx" aria-label="${L`Exercice`}">${vus.map((id) => `<option value="${id}" ${id === FX ? 'selected' : ''}>${EX[id].n}</option>`).join('')}</select><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--texte)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9l8 8 8-8"/></svg></div>
   <div class="grand"><div><span>${!un.length ? (c ? L`Dernière charge` : L`Dernière séance`) : c === 'aide' ? L`Aide en série 1` : L`Série ${1}`}</span><b>${c === 'aide' ? fmtKg(fin) + ' kg' : enGrand(tot(fin))}</b></div>${cb.length > 1 ? `<div class="dr"><strong>${dif > 0 ? '+' : dif < 0 ? '−' : ''}${ecart}</strong><span>${L`depuis le ${jourC(cb[0].t)}`}</span></div>` : ''}</div>
   <svg class="graph" viewBox="0 0 370 214" role="img" aria-label="${c ? L`Charge de la série 1 au fil des séances` : L`Résultat de la série 1 au fil des séances`}">${v.map(pile).join('')}<path d="M0 184H370" stroke="var(--texte)" stroke-width="3"/>${tick.map((i) => `<text x="${X(i) + larg / 2}" y="206" text-anchor="middle">${jourC(l[i].t)}</text>`).join('')}</svg>
   ${c && c !== 'aide' && l.length > 1 ? `<p class="aide sous">${L`En rouge, ce que tu as gagné depuis la séance d’avant.`}</p>` : ''}<div class="tab"><div class="th"><span>${L`Séance`}</span>${cases((i) => `<span>${L`Série ${i + 1}`}</span>`)}</div>${!c ? '' : `<div class="tp"><span>${L`Prochaine`}</span>${d0 ? cases((i) => cs[i] ? `<span class="${cs[i].up ? 'u' : ''}">${cs[i].up ? '↑ ' : ''}${kgCourt(c, cs[i].kg)}${sansKg(c) ? '' : ' kg'}</span>` : '<span></span>') : `<span style="grid-column:2/-1">${L`À choisir`}</span>`}</div>`}${vues.map((q) => `<button class="tr" data-a="bilan" data-v="${q.i}"><span>${jourC(q.t)}</span>${cases((i) => `<span>${cel(q.s[i])}</span>`)}</button>`).join('')}</div>${pts.length > nl ? `<button class="gris suite2" data-a="suiteH" data-v="nl" data-i="12">${L`Voir la suite`}</button>` : ''}
-  <h2>${L`Séances`}</h2>${S.hist.map((h, i) => [h, i]).reverse().slice(0, nm).map(([h, i]) => `<button class="se" data-a="bilan" data-v="${i}"><b>${nomH(h)}</b><span>${jourC(h.t)}, ${duree(h.dur)}</span>${ico.sui}</button>`).join('')}${S.hist.length > nm ? `<button class="gris suite2" data-a="suiteH" data-v="nm" data-i="40">${L`Voir la suite`}</button>` : ''}</div>${nav('hist')}</div>`;
+  <h2>${L`Séances`}</h2>${S.hist.map((h, i) => [h, i]).reverse().slice(0, nm).map(([h, i]) => `<button class="se" data-a="bilan" data-v="${i}"><b>${nomH(h)}</b>${h.note || h.ex.some((e) => e.note) ? `<i class="note-ind" title="${L`Contient une note`}" aria-label="${L`Contient une note`}">${ico.note}</i>` : ''}<span>${jourC(h.t)}, ${duree(h.dur)}</span>${ico.sui}</button>`).join('')}${S.hist.length > nm ? `<button class="gris suite2" data-a="suiteH" data-v="nm" data-i="40">${L`Voir la suite`}</button>` : ''}</div>${nav('hist')}</div>`;
 }
 function pReg() {
   const g = S.reg, st = (k, n) => `<div class="opt"><span>${n}</span><button class="pm" data-a="pas" data-k="${k}" data-v="-1" aria-label="${L`Diminuer, ${n}`}">−</button><b>${k === 'aide' ? '−' : '+'}${fmtKg(g[k])} kg</b><button class="pm" data-a="pas" data-k="${k}" data-v="1" aria-label="${L`Augmenter, ${n}`}">+</button></div>`;
@@ -680,7 +696,7 @@ const A = Object.assign({}, ACTIONS_E, {
   reprendre() { V = { p: W().rest ? 'rest' : 'set' }; dessiner(); oubliee(); },
   reprise() { fermer(); repartir(); },
   oubfin() { fermer(); terminer(); },
-  corr() { V.corr = !V.corr; if (V.corr) { const a = serie(W().rest.ref); V.avant = { kg: a.kg, reps: a.reps }; for (const k of ['sec', 'm', 'int']) if (a[k] != null) V.avant[k] = a[k]; } dessiner(false); if (V.corr) { const c = $('.corr'); if (c) c.scrollIntoView({ block: 'center' }); } },
+  corr() { RPE_OUV.c = false; V.corr = !V.corr; if (V.corr) { const a = serie(W().rest.ref); V.avant = { kg: a.kg, reps: a.reps }; for (const k of ['sec', 'm', 'int']) if (a[k] != null) V.avant[k] = a[k]; } dessiner(false); if (V.corr) { const c = $('.corr'); if (c) c.scrollIntoView({ block: 'center' }); } },
   annulercorr() { const a = serie(W().rest.ref); for (const k of ['sec', 'm', 'int', 'plus']) delete a[k]; Object.assign(a, V.avant); corrige(); V.corr = false; dessiner(false); },
   ckilos(v) { secouer(); const f = W().rest.ref, a = serie(f), c = EX[exId(f.s, f.x, f.i)].c, n = Math.min(999, Math.max(0, r2(a.kg + v * pas(c, S.reg)))); if (n === a.kg || n <= 0 && !zero(c)) return; a.kg = n; accepter($('#ckg')); $('#ckg').value = fmtKg(n); corrige(); },
   versrepos() { V = { p: 'rest' }; dessiner(); },
@@ -712,6 +728,9 @@ const A = Object.assign({}, ACTIONS_E, {
   creps(v) { secouer(); const f = W().rest.ref, a = serie(f); a.reps = Math.min(MAXR('c'), Math.max(1, a.reps + +v)); $('#crepsv').textContent = a.reps; $('#crepsv').classList.toggle('cent', a.reps > 99); corrige(); },
   valider() { avecCoche(); },
   val(v, b) { valPas('', b); }, cval(v, b) { valPas('c', b); }, hval(v, b) { valPas('h', b); },
+  rpe() { rpeToggle(''); }, crpe() { rpeToggle('c'); }, hrpe() { rpeToggle('h'); },
+  rpeval(v) { rpeChoisir('', v); }, crpeval(v) { rpeChoisir('c', v); }, hrpeval(v) { rpeChoisir('h', v); },
+  rpeclr() { rpeEffacer(''); }, crpeclr() { rpeEffacer('c'); }, hrpeclr() { rpeEffacer('h'); },
   noter() { noterAussi(''); }, cnoter() { noterAussi('c'); }, hnoter() { noterAussi('h'); },
   stopfin() { apres(); },
   passerech() { const w = W(), sl = w.slots[w.cur.s]; sl.warm = Object.assign(sl.warm || {}, { fini: true }); remplir(); if (w.rest) alarme(); garder(); dessiner(); },
@@ -760,12 +779,23 @@ document.addEventListener('click', (e) => { if (FIGE) return; if (e.target.id ==
 /* « Oui, … kg » tombe là où était « Valider » : le second appui d'un double appui ne doit pas confirmer */
 const tropTot = (a) => a === 'mok' && !!M && !!M.inverse && performance.now() - M.t0 < 600;
 /* + et − laissent le clavier ouvert : sans cela l'écran descend et l'appui suivant tombe sur une série */
-document.addEventListener('mousedown', (e) => { if (e.target.closest('.compte button,.charge button,.saisie .noter,[data-a="annulercorr"],.rang,.multi .li button')) e.preventDefault(); });
+document.addEventListener('mousedown', (e) => { if (e.target.closest('.compte button,.charge button,.saisie .noter,.rpe-bar button,[data-a="annulercorr"],.rang,.multi .li button')) e.preventDefault(); });
 (window.visualViewport || window).addEventListener('resize', secouer);
 document.addEventListener('focusin', (e) => { if (e.target.matches('.champ input')) { setTimeout(() => e.target.select(), 0); visible(); } });
-document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('.champ input,#nom')) { e.preventDefault(); e.target.blur(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('.champ input,#nom,.note-in')) { e.preventDefault(); e.target.blur(); } });
+function majNote(t, fin) {
+  const k = t.dataset.note; if (!k) return false;
+  const max = k === 'ex' || k === 'hex' ? 200 : 400, v = propre(t.value, max);
+  if (k === 'ex' && W()) { const sl = W().slots[+t.dataset.s]; if (sl) { sl.notes = sl.notes || {}; if (v) sl.notes[t.dataset.id] = v; else delete sl.notes[t.dataset.id]; } }
+  else if (k === 'seance' && W()) { if (v) W().note = v; else delete W().note; }
+  else if (k === 'hseance' && S.hist[V.i]) { if (v) S.hist[V.i].note = v; else delete S.hist[V.i].note; }
+  else if (k === 'hex' && S.hist[V.i]) { const e = S.hist[V.i].ex[+t.dataset.ie]; if (e) { if (v) e.note = v; else delete e.note; } }
+  if (fin) { t.value = v; garder(); } else garderBientot();
+  return true;
+}
 document.addEventListener('input', (e) => {
   const t = e.target; if (t.id === 'nom') { S.reg.nom = propre(t.value, 20); garderBientot(); return; }
+  if (majNote(t, false)) return;
   if (!t.matches('.champ input') || FIGE) return;
   if (t.dataset.k) {
     const p = t.dataset.p, u = t.dataset.u, k = t.dataset.k, v = t.value.replace(u === 's' ? /[^0-9:.,]/g : /[^0-9.,]/g, ''); if (v !== t.value) t.value = v; accepter(t);
@@ -791,7 +821,7 @@ document.addEventListener('focusout', (e) => {
   if (suspect(kg, avantCorr, c)) return ouvrir({ inverse: 1, t: L`${fmtKg(kg)} kg, c’est bien ça ?`, p: L`Tu avais validé ${fmtKg(avantCorr)} kg.`, ok: L`Oui, ${fmtKg(kg)} kg`, no: L`Corriger`, fn: () => { serie(f).kg = kg; mettre(); }, non: () => { const i = $('#ckg'); if (i) i.focus(); } });
   serie(f).kg = kg; mettre();
 });
-document.addEventListener('change', (e) => { const t = e.target; if (t.id === 'poids' && t.value && !S.reg.poids) refuser(t, L`Entre un poids entre 30 et 250 kg. Celui-ci n’est pas enregistré.`); if (e.target.id === 'fx') { FX = e.target.value; dessiner(false); } });
+document.addEventListener('change', (e) => { const t = e.target; if (majNote(t, true)) return; if (t.id === 'poids' && t.value && !S.reg.poids) refuser(t, L`Entre un poids entre 30 et 250 kg. Celui-ci n’est pas enregistré.`); if (e.target.id === 'fx') { FX = e.target.value; dessiner(false); } });
 /* le clavier ne doit pas cacher le bouton de validation */
 function visible() { const f = () => { const i = document.activeElement; if (!i || !i.matches('.champ input')) return; const z = i.closest('section'), b = z && (z.querySelector('.gros') || z.querySelector('#cm')); if (b) { const r = b.getBoundingClientRect(), h = (window.visualViewport ? visualViewport.height : innerHeight); if (r.bottom > h - 10) window.scrollBy(0, r.bottom - h + 14); } }; setTimeout(f, 60); setTimeout(f, 350); }
 window.addEventListener('resize', visible);

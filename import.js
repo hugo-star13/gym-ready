@@ -101,7 +101,7 @@ Règles :
 - "materiel" : "barre", "halteres", "machine" (machine à poids ou poulie), "disques" (machine à charger avec des disques), "poids_du_corps" ou "assistance" (machine qui aide). Le plus proche.
 - "muscle" : le muscle principal, choisi dans cette liste : ${Object.values(MUSCLES).join(' ; ')}.
 - "unite" : ce que compte une série. "reps" ; "secondes" pour un exercice tenu ou une durée (20 min = 1200) ; "metres" pour une distance (5 km = 5000) ; "calories". Une seule par exercice : si mon programme en donne deux, garde celle qui fixe l'objectif et mets l'autre dans "note".
-- "intensite" : pour du cardio seulement, l'intensité visée de 0 à 10, sinon null.
+- "intensite" : intensité visée de 0 à 10 pour le cardio, ou RPE visé de 1 à 10 pour la musculation, sinon null.
 - "hauteur_cm" : la hauteur d'une caisse pour un saut ou une montée, en centimètres, sinon null.
 - "elastique" : la force d'un élastique, "tres_leger", "leger", "moyen", "fort" ou "tres_fort", sinon null.
 - "cote" : pour un exercice à un bras ou une jambe, "un_cote" (toutes les reps d'un côté puis de l'autre) ou "alterne" (en changeant de côté à chaque rep), null si rien n'est dit.
@@ -115,7 +115,7 @@ Règles :
 - "echauffement" : true si des séries d'échauffement sont prévues avant cet exercice.
 - "degressive" : true si la dernière série est dégressive (drop set).
 - "superset" : null, ou { "nom": "...", "texte_origine": "...", "materiel": "...", "muscle": "..." } pour le deuxième exercice enchaîné sans pause. Il suit les mêmes séries et les mêmes reps, et ne figure pas une deuxième fois dans "exercices". À partir de trois exercices enchaînés, ou si leurs reps diffèrent, écris-les séparément et dis-le dans "remarques".
-- "note" : 60 caractères au plus. Mets-y le tempo, le RPE ou la charge prévue s'il y en a.
+- "note" : 200 caractères au plus. Mets-y le tempo ou la charge prévue s'il y en a.
 - Charges : l'application n'importe aucun poids chiffré. Si mon programme en prévoit un, écris-le dans "note" en disant ce qu'il compte. Machine à disques : les disques d'un seul côté (« 40 kg par côté ») ; si mon programme précise que c'est le total des disques, divise par deux. Haltères ou kettlebells : le poids d'un seul. Barre : le total, barre comprise. Si mon programme ne précise pas, recopie le nombre sans le changer.
 - "jour" : un jour en minuscules, ou null.
 - ${LIM.seances} séances et ${LIM.places} exercices par séance au plus. Nom du programme : 30 caractères au plus. Nom d'une séance : 18 au plus. Si le programme change selon les semaines, prépare la première semaine et dis-le dans "remarques".
@@ -179,7 +179,7 @@ function analyser(o) {
       const ch = str(e.charge), mode = Object.prototype.hasOwnProperty.call(CHARGES, ch) ? CHARGES[ch] : 'class', nom = propre(str(e.nom), 60), sup = typeof e.superset === 'string' ? { nom: e.superset } : obj(e.superset), nss = propre(str(sup.nom), 60);
       if (ch && !Object.prototype.hasOwnProperty.call(CHARGES, ch)) av.push(L`Type de charge non reconnu, même charge partout`);
       const cible = (nm, x) => Object.assign({ nom: nm || L`Exercice sans nom`, orig: propre(str(x.texte_origine), 80), c: Object.prototype.hasOwnProperty.call(MATERIELS, str(x.materiel)) ? MATERIELS[str(x.materiel)] : '', mu: Object.keys(MUSCLES).find((k) => Object.values(MUSCLES_TOUS).some((q) => platI(q[k]) === platI(str(x.muscle)))) || '' }, reconnaitre(nm));
-      return Object.assign(cible(nom, e), { s, u, ...(vide ? { vide: 1 } : {}), ...plus, r, mode, note: coupe(e.note, 60, L`Note raccourcie`, av), warm: e.echauffement === true ? 1 : 0, fin: e.degressive === true ? 'drop' : '', ss: nss ? cible(nss, sup) : null, av });
+      return Object.assign(cible(nom, e), { s, u, ...(vide ? { vide: 1 } : {}), ...plus, r, mode, note: coupe(e.note, 200, L`Note raccourcie`, av), warm: e.echauffement === true ? 1 : 0, fin: e.degressive === true ? 'drop' : '', ss: nss ? cible(nss, sup) : null, av });
     }) };
   });
   if (!seances.some((z) => z.ex.length)) return { erreur: L`Ce programme ne contient aucun exercice.` };
@@ -196,7 +196,7 @@ function ecartsI(e) {
   if (e.ss && e.ss.id && !memeUnite(e.id, e.ss.id, e.u)) l.push(L`Deux exercices qui ne comptent pas la même chose ne s’enchaînent pas : exercices séparés, objectif du deuxième à vérifier`);
   if (e.ss && e.ss.id === e.id) l.push(L`Superset avec le même exercice : mis à la suite`);
   if (e.al && !(x.al && u !== 'cal')) l.push(L`Allure non reprise pour cet exercice`);
-  if (e.int != null && x.ms !== 'cardio') l.push(L`Intensité non reprise pour cet exercice`); if (e.haut && x.c !== 'hauteur') l.push(L`Hauteur non reprise pour cet exercice`); if (e.force && x.c !== 'elastique') l.push(L`Élastique non repris pour cet exercice`);
+  if (e.int === 0 && x.ms !== 'cardio') l.push(L`Intensité non reprise pour cet exercice`); if (e.haut && x.c !== 'hauteur') l.push(L`Hauteur non reprise pour cet exercice`); if (e.force && x.c !== 'elastique') l.push(L`Élastique non repris pour cet exercice`);
   if (e.cote && !coteAdmis(x, e.cote, u) && !(x.cote && e.cote === 'un_cote' && u === 'reps')) l.push(L`Côtés non repris pour cet exercice`); if (e.pb && u !== 'reps') l.push(L`Pause en bas non reprise pour cet exercice`);
   if (e.fin && (u !== 'reps' || lieI(e))) l.push(L`Dégressive non reprise pour cet exercice`); if (e.warm && u !== 'reps') l.push(L`Échauffement non repris pour cet exercice`);
   return l;
@@ -208,7 +208,7 @@ const coteAdmis = (x, c, u) => u === 'reps' && (x.ct === 'libre' || x.ct === 'un
 /* les précisions que cet exercice accepte */
 function precisionsI(e, id) {
   const x = EX[id], u = uniteDe(x, e.u), p = {}, kg0 = x.c === 'hauteur' ? e.haut : x.c === 'elastique' ? e.force : null;
-  if (u !== cibles(x)[0]) p.u = u; if (x.ms === 'cardio' && e.int != null) p.int = e.int; if (kg0 != null) p.kg0 = kg0; if (e.cote && coteAdmis(x, e.cote, u)) p.cote = e.cote; if (e.pb && u === 'reps') p.pb = e.pb; if (e.al && x.al && u !== 'cal') p.al = e.al;
+  if (u !== cibles(x)[0]) p.u = u; if (e.int != null && (x.ms === 'cardio' || e.int >= 1)) p.int = e.int; if (kg0 != null) p.kg0 = kg0; if (e.cote && coteAdmis(x, e.cote, u)) p.cote = e.cote; if (e.pb && u === 'reps') p.pb = e.pb; if (e.al && x.al && u !== 'cal') p.al = e.al;
   return p;
 }
 /* le programme prêt à enregistrer, avec des identifiants neufs : ni l'historique ni les autres programmes ne sont touchés */

@@ -3,6 +3,24 @@
 (globalThis.DICO = globalThis.DICO || {}).en = {
 t: {
 "Langue":"Language",
+"RPE visé : {0}":"Target RPE: {0}",
+"RPE {0}":"RPE {0}",
+"RPE (visé {0})":"RPE (target {0})",
+"RPE":"RPE",
+"Effacer le RPE":"Clear RPE",
+"RPE de 1 à 10":"RPE from 1 to 10",
+"Note d’exercice":"Exercise note",
+"Réglage, sensation, consigne…":"Setup, feel, cue…",
+"Note de séance":"Workout note",
+"Énergie, sommeil, contexte…":"Energy, sleep, context…",
+"Ajouter une note d’exercice…":"Add an exercise note…",
+"Ajouter une note de séance…":"Add a workout note…",
+"Contient une note":"Has a note",
+"RPE visé, facultatif":"Target RPE, optional",
+"De 1 à 10":"From 1 to 10",
+"Aucun":"None",
+"RPE : moins":"RPE: less",
+"RPE : plus":"RPE: more",
 "Enregistrement impossible":"Can’t save",
 "Le téléphone refuse d’enregistrer. Ne ferme pas l’app, et exporte ton historique depuis les paramètres.":"Your phone won’t let the app save. Keep the app open and export your history from Settings.",
 "Compris":"Got it",
@@ -3812,7 +3830,7 @@ Rules:
 - "materiel" (equipment): "barre" (barbell), "halteres" (dumbbells), "machine" (weight stack machine or cable), "disques" (plate-loaded machine), "poids_du_corps" (body weight) or "assistance" (assisting machine). The closest one.
 - "muscle": the primary muscle, chosen from this list: ${muscles}.
 - "unite": what a set counts. "reps"; "secondes" for a held exercise or a duration (20 min = 1200); "metres" for a distance (5 km = 5000); "calories". Only one per exercise: if my program gives two, keep the one that is the target and put the other in "note".
-- "intensite": cardio only, the target intensity from 0 to 10, otherwise null.
+- "intensite": target intensity from 0 to 10 for cardio, or target RPE from 1 to 10 for strength, otherwise null.
 - "hauteur_cm": the box height for a jump or a step-up, in centimetres, otherwise null.
 - "elastique": the strength of a resistance band, "tres_leger" (very light), "leger" (light), "moyen" (medium), "fort" (strong) or "tres_fort" (very strong), otherwise null.
 - "cote": for a one-arm or one-leg exercise, "un_cote" (all reps on one side, then the other) or "alterne" (switching sides every rep), null if nothing is said.
@@ -3826,7 +3844,7 @@ Rules:
 - "echauffement": true if warm-up sets are planned before this exercise.
 - "degressive": true if the last set is a drop set.
 - "superset": null, or { "nom": "...", "texte_origine": "...", "materiel": "...", "muscle": "..." } for the second exercise done with no rest in between. It follows the same sets and reps, and doesn't appear a second time in "exercices". From three exercises in a row, or if their reps differ, write them separately and say so in "remarques".
-- "note": 60 characters at most. Put the tempo, RPE or planned weight there if there is one.
+- "note": 200 characters at most. Put the tempo or planned weight there if there is one.
 - Weights: the app doesn't import any weight as a number. If my program plans one, write it in "note" and say what it counts. Plate-loaded machine: the plates on one side only (“40 kg per side”); if my program says it is the total of the plates, halve it. Dumbbells or kettlebells: the weight of one. Barbell: the total, bar included. If my program doesn't say, copy the number unchanged.
 - "jour": a day of the week in lowercase, or null.
 - ${LIM.seances} workouts and ${LIM.places} exercises per workout at most. Program name: 30 characters at most. Workout name: 18 at most. If the program changes from week to week, prepare the first week and say so in "remarques".
