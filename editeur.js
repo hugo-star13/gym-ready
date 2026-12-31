@@ -12,12 +12,12 @@ const tete = (titre, sous, ret) => `<header class="bande seance ed"><div class="
 const ligneE = (a, v, corps, n, nom) => `<div class="li" data-glisse="${a}"><button data-a="${a}" data-v="${v}">${corps}</button>${n > 1 ? `<button class="mt poignee" data-a="deplacer" data-v="${v}" data-g="${a}" aria-label="${L`Déplacer ${nom}`}">${Glisser.ico}</button>` : ''}</div>`;
 /* l'ordre d'une liste (séances d'un programme ou exercices d'une séance) : en glissant la poignée, ou par la feuille « Monter / Descendre » */
 const listeE = (g) => g === 'seanceE' ? prog(V.id).seances : seanceE().places;
-function deplacerE(g, de, vers) { const l = listeE(g); l.splice(vers, 0, l.splice(de, 1)[0]); maj2(); dessiner(false); }
+function deplacerE(g, de, vers, clavier) { const l = listeE(g); l.splice(vers, 0, l.splice(de, 1)[0]); maj2(); dessiner(false); if (clavier) annoncerStatut(L`Place ${vers + 1} sur ${l.length}`); }
 function feuilleDeplacer(g, v) {
   const l = listeE(g), i = l.findIndex((q) => (g === 'seanceE' ? q.id : q.k) === v), nom = g === 'seanceE' ? l[i].n : EX[l[i].id].n, b = (sens, t, classe, non) => `<button class="${classe}" data-a="bouge" data-g="${g}" data-v="${v}" data-s="${sens}" ${non ? 'disabled' : ''}>${t}</button>`;
   ouvrir({ html: `<h2>${L`Déplacer ${nom}`}</h2><p class="aide" role="status">${L`Place ${i + 1} sur ${l.length}`}</p>${b(-1, L`Monter`, 'gris', !i)}${b(1, L`Descendre`, 'gris', i === l.length - 1)}<button class="gros" data-a="mno">${L`Terminé`}</button>` });
 }
-Glisser.brancher((de, vers, g) => deplacerE(g, de, vers));
+Glisser.brancher((de, vers, g, v, clavier) => deplacerE(g, de, vers, clavier));
 
 function pProgs() {
   return `<div class="scr">${tete(L`Programmes`, '', 'accueil')}<div class="edit">${progs().length ? '' : `<p class="aide">${L`Aucun programme pour l’instant. Importe le tien ou crée-le.`}</p>`}${progs().map((p) => `<div class="li"><button data-a="prog" data-v="${p.id}"><div><b>${p.n}</b><span>${plur(p.seances.length, 'séance')}</span></div>${p.id === PROGRAMME.id ? `<em>${L`Utilisé`}</em>` : ''}${ico.sui}</button></div>`).join('')}</div><div class="bas colle"><button class="gros" data-a="importprog">${L`Importer avec un outil d’IA`}</button><button class="gris" data-a="creerprog">${L`Créer un programme`}</button>${S.progs.length ? `<button class="lien fin" data-a="exporter">${L`Sauvegarder tous mes programmes`}</button>` : ''}</div></div>`;
@@ -97,12 +97,14 @@ function trouver(q, garde) {
   if (s !== SIGNE) { SIGNE = s; CHERCHE = chercheur(Object.entries(EX).map(([id, e]) => ({ id, n: e.n, en: e.en, m: [e.m, e.o].filter(Boolean), r: [e.r, e.fr].filter(Boolean) }))); }
   const faits = new Set(S.hist.flatMap((h) => h.ex.map((e) => e.id))); return CHERCHE(q, { garde, plus: (id) => (EX[id].perso ? 4 : 0) + (faits.has(id) ? 3 : 0) });
 }
-function resultats() {
+function resultats(delai) {
   const g = V.g === '' || V.g == null ? null : GR[V.g][1], non = V.but === 'ss' ? placeE().id : V.but === 'imp' && V.v.endsWith('.s') ? cibleI(V.v.slice(0, -2)).id : '';
   const uNon = !non ? '' : V.but === 'imp' ? uniteI(V.v.slice(0, -2)) : placeE().u;
   const garde = (id) => id !== non && !EX[id].retire && (!non || memeCompte(non, id, uNon)) && (!g || EX[id].f.some((m) => g.includes(m)));
   const vide = !plier(V.q), r = vide ? { ids: [] } : trouver(V.q, garde), l = vide ? Object.keys(EX).filter(garde).sort((a, b) => (EX[b].perso || 0) - (EX[a].perso || 0) || EX[a].v1 - EX[b].v1 || EX[a].n.localeCompare(EX[b].n, LANGUE)) : r.ids, n = V.nb || PAGE;
-  return (l.length ? `<p class="aide combien">${r.proche ? L`Est-ce que tu cherchais…` : plur(l.length, 'exercice')}</p>` : '') + l.slice(0, n).map((id) => `<div class="li"><button data-a="prendreE" data-v="${id}" ${V.sel ? `aria-pressed="${V.sel.includes(id)}"` : ''}>${vignette(id)}<div><b>${EX[id].n}</b><span>${EX[id].m}</span></div>${V.sel ? `<i class="coche" aria-hidden="true">${coche}</i>` : ''}</button></div>`).join('') + (l.length > n ? `<button class="gris suite2" data-a="suite">${L`Voir la suite`}</button>` : '') || `<p class="aide" style="padding-top:18px">${L`Aucun exercice trouvé. Tu peux créer le tien.`}</p>`;
+  const msg = l.length ? (r.proche ? L`Est-ce que tu cherchais…` : plur(l.length, 'exercice')) : L`Aucun exercice trouvé. Tu peux créer le tien.`;
+  if (delai != null) annoncerStatut(msg, delai);
+  return l.length ? `<p class="aide combien">${msg}</p>` + l.slice(0, n).map((id) => `<div class="li"><button data-a="prendreE" data-v="${id}" ${V.sel ? `aria-pressed="${V.sel.includes(id)}"` : ''}>${vignette(id)}<div><b>${EX[id].n}</b><span>${EX[id].m}</span></div>${V.sel ? `<i class="coche" aria-hidden="true">${coche}</i>` : ''}</button></div>`).join('') + (l.length > n ? `<button class="gris suite2" data-a="suite">${L`Voir la suite`}</button>` : '') : `<p class="aide" style="padding-top:18px">${msg}</p>`;
 }
 const coche = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>';
 const placesLibres = () => LIM.places - seanceE().places.length - V.sel.length;
@@ -148,6 +150,7 @@ const ACTIONS_E = { ...ACTIONS_I,
   prendreE(v, b) {
     if (V.sel) {
       const i = V.sel.indexOf(v); if (i >= 0) V.sel.splice(i, 1); else if (placesLibres() > 0) V.sel.push(v); else return;
+      if (i < 0 && !placesLibres()) annoncerStatut(L`Maximum atteint : ${LIM.places} exercices par séance.`);
       if (!b) { V.q = ''; return dessiner(false); } /* exercice tout juste créé : la liste est refaite, il est en tête */
       b.setAttribute('aria-pressed', String(i < 0)); $('#bc').innerHTML = barreChoix(); const c = $('#qe'); if (document.activeElement === c) c.select(); return;
     }
@@ -194,7 +197,7 @@ function ouvrirSeance(p, neuf) { const z = { id: neufId('s'), n: nomSeance(p), j
 const titrer = (n) => { const h = $('#app h1'); setTimeout(() => { h.textContent = n; }, 300); };
 /* champs de l'éditeur : l'écran n'est pas redessiné, sinon le bouton touché juste après serait perdu */
 document.addEventListener('change', (e) => {
-  const t = e.target, c = t.dataset.c; if (t.id === 'ge') { V.g = t.value; V.nb = 0; $('#le').innerHTML = resultats(); return; } if (!c || !V.id) return;
+  const t = e.target, c = t.dataset.c; if (t.id === 'ge') { V.g = t.value; V.nb = 0; $('#le').innerHTML = resultats(0); return; } if (!c || !V.id) return;
   if (c === 'prog') { const p = prog(V.id); p.n = propre(t.value, 30) || p.n; t.value = p.n; titrer(p.n); }
   else if (c === 'seance') { const z = seanceE(); z.n = propre(t.value, 18) || z.n; t.value = z.n; titrer(z.n); }
   else if (c === 'jour') seanceE().j = +t.value;
@@ -204,7 +207,7 @@ document.addEventListener('change', (e) => {
     t.closest('.edit').querySelectorAll('.puces button').forEach((b) => b.setAttribute('aria-pressed', String(q.s.every((y) => y.join('-') === b.dataset.v)))); }
   maj2();
 });
-document.addEventListener('input', (e) => { if (e.target.id === 'qe') { V.q = e.target.value; V.nb = 0; $('#le').innerHTML = resultats(); } });
+document.addEventListener('input', (e) => { if (e.target.id === 'qe') { V.q = e.target.value; V.nb = 0; $('#le').innerHTML = resultats(350); } });
 /* clavier ouvert pendant une recherche : en-tête réduit, pour voir plus de résultats ; « Ajouter » reste au-dessus du clavier, qui recouvre la page sur iPhone */
 let pousse = 0; const HAUT0 = Math.max(innerHeight, 1);
 function serrer() {

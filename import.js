@@ -263,7 +263,7 @@ const ACTIONS_I = {
   garderI(v) { const c = cibleI(v); if (gardable(c)) { garderI(v); garder(); return dessiner(false); } V = { p: 'choix', but: 'imp', v, y: window.scrollY, q: '' }; dessiner(); ficheExo(''); },
   gardertousI() { for (const [c, v] of toutI()) if (gardable(c) && !c.sug.length) garderI(v); garder(); dessiner(false); },
   async copiertexte() {
-    const t = texteClaude(); try { await navigator.clipboard.writeText(t); const b = $('#cpt'); if (b) { b.textContent = L`Texte copié`; setTimeout(() => { b.textContent = L`Copier le texte`; }, 2500); } }
+    const t = texteClaude(); try { await navigator.clipboard.writeText(t); annoncerStatut(L`Texte copié`); const b = $('#cpt'); if (b) { b.textContent = L`Texte copié`; setTimeout(() => { b.textContent = L`Copier le texte`; }, 2500); } }
     catch (e) { const m = $('#manuel'); if (!m) return; m.innerHTML = `<label class="txt">${L`Copie impossible ici : sélectionne tout ce texte et copie-le`}<textarea id="tx" rows="5" readonly></textarea></label>`; $('#tx').value = t; $('#tx').select(); }
   },
   verifier() { const t = $('#rep').value; if (!t.trim()) { erreurI = L`Colle d’abord la réponse de l’outil d’IA.`; $('#err').textContent = erreurI; return $('#rep').focus(); } if (IMP && S.imp.lu === t) { V = { p: 'apercu' }; return dessiner(); } recevoirI(t); },

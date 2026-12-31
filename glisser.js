@@ -62,7 +62,7 @@ const Glisser = (() => {
       const p = (e.key === 'ArrowUp' || e.key === 'ArrowDown') && e.target.closest('.poignee'), l = p && p.closest('[data-glisse]'); if (!l) return;
       e.preventDefault();
       const ls = lignes(l), i = ls.indexOf(l), j = i + (e.key === 'ArrowUp' ? -1 : 1), g = l.dataset.glisse, v = p.dataset.v; if (j < 0 || j >= ls.length || !fini) return;
-      fini(i, j, g, v);
+      fini(i, j, g, v, true);
       const q = document.querySelector(`[data-glisse="${CSS.escape(g)}"] .poignee[data-v="${CSS.escape(v)}"]`); if (q) q.focus();
     });
   }

@@ -25,6 +25,14 @@ let V = { p: DEPART }, M = null, FX = null; /* vue, fenêtre, exercice choisi da
 
 /* ---------- Outils ---------- */
 const $ = (q) => document.querySelector(q);
+/* annonce polie pour les lecteurs d'écran : vide puis écrit après 50 ms pour relire un texte identique ; delai > 0 attend la fin d'une saisie */
+let statutT = 0, statutE = 0;
+function annoncerStatut(msg, delai = 0) {
+  clearTimeout(statutT); clearTimeout(statutE);
+  if (!msg) return;
+  const ecrire = () => { const s = $('#statut'); if (!s) return; s.textContent = ''; statutE = setTimeout(() => { s.textContent = msg; }, 50); };
+  if (delai) statutT = setTimeout(ecrire, delai); else ecrire();
+}
 const sea = (id) => S.w && S.w.def && S.w.sid === id ? S.w.def : SEANCES.find((s) => s.id === id) || TOUTES.find((s) => s.id === id);
 /* une séance de l'historique peut venir d'un programme changé ou supprimé depuis */
 const nomH = (h) => (sea(h.sid) || {}).n || h.n || L`Séance importée`, LIBRE = { k: '', alt: [], s: [[8, 12], [8, 12], [8, 12]], r: 90, mode: 'class' };
@@ -259,7 +267,7 @@ const secouer = () => { secousse = Date.now(); desarmer(); };
 function armer(el) {
   desarmer(); const s = el.querySelector('span'), m = el.classList.contains('fait') ? L`Touche encore pour corriger` : L`Touche encore pour l’ouvrir`;
   arme = { el, s, avant: s.textContent, le: Date.now(), fin: setTimeout(desarmer, 4000) }; s.textContent = m; el.classList.add('arme');
-  $('#dit').textContent = ''; setTimeout(() => { const d = $('#dit'); if (d) d.textContent = m; }, 50);
+  annoncerStatut(m);
 }
 /* Le temps se mesure en deux morceaux : pause (de la validation au geste de fin) et travail (de ce geste à la validation). */
 function repos(sec, ref) { const w = W(), t = Date.now(); w.deb = null; w.rest = { deb: t, end: t + sec * 1000, total: sec, ref }; V = { p: 'rest' }; alarme(); }
@@ -486,7 +494,7 @@ function pSet() {
   if (!w.fin && !a.done && !suit) msg = q ? msg + autreProg(id, o.i, z) : repere(id, o.i, z) + msg;
   if (w.retour) msg = `<div class="ann"><p class="msg">${a.done ? L`Déjà faite. Rien ne change sans enregistrer.` : L`Tu fais cette série avant les autres.`}</p><button class="lien" data-a="annulserie">${L`Annuler`}</button></div>` + msg;
   const titre = w.fin ? fs.titre((a.d || []).length + 1) : nomS(o);
-  return `<div class="scr sol">${entete(e.n, [noteDe(z, id), ...consigne(z, id)].filter(Boolean).join('. '))}${w.fin && fs.avec ? visuel(fs.avec, EX[fs.avec].m, unite(e)) : visuel(id, e.m, unite(e), chips, vueCote(z, id))}<p id="dit" class="vh" role="status"></p><div class="rangs">${l.slice(0, p).map(rang).join('')}<div class="rang ici"><div><b>${titre}</b></div><em>${a.done && !w.fin ? L`En correction` : w.retour ? L`En avance` : L`En cours`}</em></div>${l.slice(p + 1).map(rang).join('')}</div>${w.fin ? '' : `${passees(id, z)}<div class="deux bas2"><button class="gris" data-a="plus">${L`Ajouter une série`}</button><button class="gris" data-a="moins" ${nb < 2 ? 'disabled' : ''}>${L`Retirer une série`}</button></div>`}${suite}${fini}<section class="panneau fixe"><div class="pt"><b>${titre}</b><span>${w.fin ? L`Max de reps` : L`Objectif : ${butTxt(z, id, o.i)}`}</span></div>${msg}${w.fin ? `<div class="saisie">${charge(w.buf.kg, id)}${compte('reps', w.buf.reps)}</div>` : saisie(id, uPlace(z, id), z, w.buf, '')}${a.done && !w.fin ? `<button class="gros" data-a="valider">${L`Enregistrer la correction`}</button>` : bouton(w.fin ? fs.valider : `<span id="rec">${etiq()}</span>`)}${w.fin ? `<button class="gris" data-a="stopfin">${L`Finir sans continuer`}</button>` : ''}</section></div>`;
+  return `<div class="scr sol">${entete(e.n, [noteDe(z, id), ...consigne(z, id)].filter(Boolean).join('. '))}${w.fin && fs.avec ? visuel(fs.avec, EX[fs.avec].m, unite(e)) : visuel(id, e.m, unite(e), chips, vueCote(z, id))}<div class="rangs">${l.slice(0, p).map(rang).join('')}<div class="rang ici"><div><b>${titre}</b></div><em>${a.done && !w.fin ? L`En correction` : w.retour ? L`En avance` : L`En cours`}</em></div>${l.slice(p + 1).map(rang).join('')}</div>${w.fin ? '' : `${passees(id, z)}<div class="deux bas2"><button class="gris" data-a="plus">${L`Ajouter une série`}</button><button class="gris" data-a="moins" ${nb < 2 ? 'disabled' : ''}>${L`Retirer une série`}</button></div>`}${suite}${fini}<section class="panneau fixe"><div class="pt"><b>${titre}</b><span>${w.fin ? L`Max de reps` : L`Objectif : ${butTxt(z, id, o.i)}`}</span></div>${msg}${w.fin ? `<div class="saisie">${charge(w.buf.kg, id)}${compte('reps', w.buf.reps)}</div>` : saisie(id, uPlace(z, id), z, w.buf, '')}${a.done && !w.fin ? `<button class="gros" data-a="valider">${L`Enregistrer la correction`}</button>` : bouton(w.fin ? fs.valider : `<span id="rec">${etiq()}</span>`)}${w.fin ? `<button class="gris" data-a="stopfin">${L`Finir sans continuer`}</button>` : ''}</section></div>`;
 }
 function msgRepos(r) {
   const z = slotW(r.s), a = serie(r), id = exId(r.s, r.x, r.i), c = EX[id].c, [, hi] = plage(z, r.i), sets = W().slots[r.s].data[r.x].filter((q, i) => q.done && exId(r.s, r.x, i) === id);
@@ -659,6 +667,8 @@ function battre() {
   if (tic && tic !== TIC && t && S.reg.son && !document.hidden) try { navigator.vibrate && navigator.vibrate(40); } catch (e) {}
   TIC = tic;
   if (h) h.textContent = fini ? L`Pause finie` : L`Pause`;
+  if (!fini) w.rest.dit = false;
+  else if (!w.rest.dit) { w.rest.dit = true; annoncerStatut(L`Pause finie`); }
   if (d) d.textContent = mmss(Math.floor((Date.now() - w.rest.deb) / 1000));
   if (p) p.textContent = pilule();
   if (a) a.style.strokeDashoffset = fini ? 0 : -TOUR * (1 - Math.min(1, s / w.rest.total));
