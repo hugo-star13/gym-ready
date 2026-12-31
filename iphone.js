@@ -2,7 +2,7 @@
 /* ---------- Ce que le téléphone fait pour l'app, version page web ----------
    Alarme de fin de pause, écran allumé, fichiers, copie hors ligne. app.js l'appelle par window.Pont.
    Écran verrouillé, une page web est mise en sommeil : l'alarme ne peut pas sonner. */
-const LOT = '13149f7a'; /* le même que dans sw.js */
+const LOT = 'fde57ff4'; /* le même que dans sw.js */
 const Pont = window.Pont = (() => {
   const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
   const installee = () => !!navigator.standalone || matchMedia('(display-mode:standalone)').matches;
@@ -43,7 +43,7 @@ const Pont = window.Pont = (() => {
       try { const nom = 'gym-ready-images-' + LOT, c = await caches.open(nom); let tout = true; const prog = [...new Set(SEANCES.flatMap((z) => z.slots.flatMap((q) => [...q.alt, ...(q.ss ? [q.ss] : [])])))];
         const liste = []; for (let p = 1; p < 8; p++) for (let n = 0; n <= p; n++) liste.push(`barres/cycle-${n}-${p}.webp`);
         for (const [d, l] of [['img', Object.keys(EX)], ['anim', new Set(['squat', 'couche', 'deadlift', ...prog, ...Object.keys(EX)])]]) for (const id of l) if (EX[id].a || d === 'img' && EX[id].fixe) liste.push(`${d}/${id}_${sexe}.webp`);
-        liste.push(`gestes3d/corps_${sexe}.js`, 'gestes3d/formes.js', ...Array.from({ length: 16 }, (_, i) => `gestes3d/${sexe}${i}.js`));
+        liste.push(`gestes3d/corps_${sexe}.js`, ...Array.from({ length: 30 }, (_, i) => `gestes3d/forme_${i}.js`), ...Array.from({ length: 128 }, (_, i) => `gestes3d/${sexe}${i}.js`));
         /* six à la fois : le personnage 3D de l'accueil ralentit un téléchargement fait fichier par fichier */
         await Promise.all(Array.from({ length: 6 }, async () => { for (let u; (u = liste.shift());) if (!await c.match(u)) { let r = await fetch(u); if (!r.ok) { await new Promise((ok) => setTimeout(ok, 2000)); r = await fetch(u); } if (!r.ok) tout = false; else if (!await c.match(u)) await c.put(u, r); } }));
         if (tout) for (const n of await caches.keys()) if (/^gym-ready-images-/.test(n) && n !== nom) await caches.delete(n); } catch (e) {}
