@@ -4,7 +4,7 @@
 const progs = () => S.progs, prog = (id) => progs().find((p) => p.id === id);
 const seanceE = () => prog(V.id).seances.find((z) => z.id === V.s), placeE = () => seanceE().places.find((q) => q.k === V.k);
 const plages = (s) => { const l = s.map((x) => x[0] === x[1] ? x[0] : x[0] + '-' + x[1]); return s.length + ' × ' + (l.every((x) => x === l[0]) ? l[0] : l.join(', ')); };
-function maj2() { const p = installerProgrammes(S.progs, S.prog); if (p) S.prog = p.id; S.mod = Date.now(); garder(); }
+function maj2() { const p = installerProgrammes(S.progs, S.prog); if (p) S.prog = p.id; S.mod = Date.now(); progSale = true; garderBientot(); }
 /* un exercice ajouté par la personne : pas d'image, mais des muscles comptés dans le bilan */
 function installerExos() { for (const [k, x] of Object.entries(S.exos)) { EX[k] = { n: x.n, c: x.c, m: MUSCLES[x.mu], mu: x.mu, alt: [], f: [x.mu], perso: 1, ...(x.d ? { d: 1 } : {}), ...(x.ms ? { ms: x.ms } : {}) }; TRAVAIL[k] = { p: [x.mu], s: [] }; } }
 
