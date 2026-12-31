@@ -16,7 +16,6 @@ nav [aria-current]{color:var(--ca)}.opt>b{width:100px;font-size:18px}
 .tuile img{flex:1;min-height:0;width:100%;object-fit:contain;padding:8px 6px}.tuile.pro img{padding-top:2px}.tuile i{align-self:flex-start;margin:8px 0 0 8px;font-style:normal;font-size:14px;font-weight:700;padding:4px 9px;background:var(--c);color:#fff;border-radius:4px}
 /* aperçu */
 .scr:not(.sol)>.bande.seance h1{font-size:40px;line-height:1}.lg .ligne{gap:12px;min-height:88px}.lg .ligne img{width:76px;height:76px}
-.tp{height:auto;min-height:50px;padding-block:8px}.tr{padding-block:8px}
 /* série */
 .sol .bande h1{font-size:26px;line-height:1.05}
 .vis{grid-template-columns:158px minmax(0,1fr);gap:10px;min-height:0;padding:10px 20px 10px 10px}.vis .an{width:158px;height:158px}.vis b{font-size:16px;font-weight:750}.vis span{font-size:15px}

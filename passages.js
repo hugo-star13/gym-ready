@@ -73,7 +73,7 @@ function passage(a, b) {
 let finBlocs = null;
 function blocs() {
   const s = document.querySelector('#app .scr'); if (!s || !s.animate) return null;
-  const L = [], T = [], deb = performance.now() + 320, l = [...s.querySelectorAll(':scope>.temps,:scope>.musc,:scope>.tb,:scope>.bls,:scope>.sauv')];
+  const L = [], T = [], deb = performance.now() + 320, m = s.querySelector('main') || s, l = [...m.querySelectorAll(':scope>.temps,:scope>.musc,:scope>.tb,:scope>.bls,:scope>.sauv')];
   l.forEach((e, i) => L.push(e.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 250, delay: 320 + i * 80, easing: COURBE, fill: 'backwards' })));
   for (const e of s.querySelectorAll('.tl b,.musc li b')) { const t = e.textContent, m = /^(\d+):(\d\d)$/.exec(t), n = m ? +m[1] * 60 + +m[2] : parseInt(t, 10); if (n > 0) T.push({ e, t, n, dit: (v) => m ? mmss(v) : t.replace(/^\d+/, v) }); }
   let vit = true; const ev = ['pointerdown', 'wheel', 'keydown', 'touchmove'];

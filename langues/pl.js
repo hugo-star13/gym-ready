@@ -58,6 +58,7 @@ t: {
 "Séances":"Treningi",
 "Historique":"Historia",
 "Paramètres":"Ustawienia",
+"Navigation principale":"Nawigacja główna",
 "aujourd’hui":"dzisiaj",
 "demain":"jutro",
 "{0} en cours":"{0} w toku",

@@ -58,6 +58,7 @@ t: {
 "Séances":"Workouts",
 "Historique":"History",
 "Paramètres":"Settings",
+"Navigation principale":"Main navigation",
 "aujourd’hui":"today",
 "demain":"tomorrow",
 "{0} en cours":"{0} in progress",
