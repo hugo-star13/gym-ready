@@ -1,0 +1,100 @@
+name: Test and Deploy GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Run test suite
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Run Node tests
+        run: node --test tests/*.test.js
+
+  stage:
+    name: Stage runtime PWA assets
+    needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      artifact_digest: ${{ steps.digest.outputs.artifact_digest }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Stage and verify runtime assets
+        run: |
+          node .github/scripts/stage-pages.js \
+            "${RUNNER_TEMP}/pages-site" \
+            --checksums "${RUNNER_TEMP}/pages-sha256sums.txt"
+
+      - name: Verify staged checksums
+        working-directory: ${{ runner.temp }}/pages-site
+        run: sha256sum -c "${RUNNER_TEMP}/pages-sha256sums.txt" > /dev/null
+
+      - name: Upload Pages artifact
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: ${{ runner.temp }}/pages-site
+          include-hidden-files: true
+
+      - name: Compute Pages artifact digest
+        id: digest
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+        run: |
+          test -f "${RUNNER_TEMP}/artifact.tar"
+          digest="sha256:$(sha256sum "${RUNNER_TEMP}/artifact.tar" | awk '{print $1}')"
+          echo "artifact_digest=${digest}" >> "${GITHUB_OUTPUT}"
+          echo "Pages artifact digest: ${digest}"
+
+  deploy:
+    name: Attest and deploy to GitHub Pages
+    needs: stage
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      - name: Attest Pages artifact provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: github-pages
+          subject-digest: ${{ needs.stage.outputs.artifact_digest }}
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

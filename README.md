@@ -5,11 +5,11 @@ Web app de suivi de musculation pour iPhone : séances, charges, pauses avec ala
 - Installation : ouvrir la page dans Safari, Partager, puis « Sur l'écran d'accueil ». L'app fonctionne ensuite sans réseau, avec toutes les images du personnage choisi.
 - Aucun compte, aucun serveur : les séances et les programmes restent sur le téléphone. Paramètres > Sauvegarder écrit un seul fichier (programmes, charges, progression, réglages) à restaurer sur un autre appareil. Un rappel s'affiche sur l'accueil quand la dernière sauvegarde a plus d'une semaine et qu'il y a du nouveau.
 - iPhone verrouillé, l'alarme de fin de pause ne peut pas sonner (limite des pages web). L'app garde donc l'écran allumé pendant la séance (iOS 18.4 ou plus récent une fois installée).
-- HTML, CSS et JavaScript simples, sans compilation. Hébergement : GitHub Pages, branche `main`, dossier racine.
+- HTML, CSS et JavaScript simples, sans compilation. Hébergement : GitHub Pages déployé depuis `main` via GitHub Actions (`.github/workflows/pages.yml`, source Pages réglée sur **GitHub Actions**), uniquement après réussite de `node --test tests/*.test.js` et en ne publiant que les fichiers d'exécution.
 
 ## Langues
 
-Français, anglais et polonais. L'app prend la langue de l'iPhone, ou l'anglais s'il est réglé dans une autre ; on la change dans Paramètres. Le texte à coller dans l'outil d'IA suit la langue choisie, et un programme préparé dans l'une des trois se lit dans les autres. Le français est écrit dans le code sous la forme L`texte` ; `langues/en.js` et `langues/pl.js` contiennent les traductions. `node --test` signale tout texte sans traduction.
+Français, anglais et polonais. L'app prend la langue de l'iPhone, ou l'anglais s'il est réglé dans une autre ; on la change dans Paramètres. Le texte à coller dans l'outil d'IA suit la langue choisie, et un programme préparé dans l'une des trois se lit dans les autres. Le français est écrit dans le code sous la forme L`texte` ; `langues/en.js` et `langues/pl.js` contiennent les traductions. `node --test tests/*.test.js` signale tout texte sans traduction.
 
 ## Fichiers
 
