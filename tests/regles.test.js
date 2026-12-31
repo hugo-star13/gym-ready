@@ -165,3 +165,24 @@ test('durée tapée : un chiffre après la virgule est une fraction de minute, d
 });
 
 test('« Tapis incliné » propose la marche inclinée sur tapis en premier', () => { for (const n of ['Tapis incliné', 'Marche inclinée', 'Incline treadmill']) { const q = I.reconnaitre(n); ok.equal(q.id || q.sug[0], 'tapis_incl', n); } });
+
+test('muscles importés : clés canoniques, noms traduits et synonymes FR/EN/PL reconnus', () => {
+  const cas = [
+    ['Lombaires', 'lombaires'],
+    ['lombaires', 'lombaires'],
+    ['Bas du dos', 'lombaires'],
+    ['Lower back', 'lombaires'],
+    ['Low back', 'lombaires'],
+    ['Érecteurs du rachis', 'lombaires'],
+    ['Prostowniki grzbietu', 'lombaires'],
+    ['Poitrine', 'pec'],
+    ['Chest', 'pec'],
+    ['Klatka', 'pec'],
+    ['Glutes', 'fessiers'],
+    ['Ischio-jambiers', 'ischios'],
+    ['delt_post', 'delt_post'],
+    ['Inconnu total', '']
+  ];
+  const r = I.analyser(progI(cas.map(([muscle], i) => ex('Zercher Jefferson Curl ' + i, { materiel: 'barre', muscle }))));
+  cas.forEach(([muscle, attendu], i) => ok.equal(r.seances[0].ex[i].mu, attendu, muscle));
+});

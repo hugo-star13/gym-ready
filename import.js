@@ -20,6 +20,36 @@ function allureLue(v) {
 }
 const FORCES_I = ['tres_leger', 'leger', 'moyen', 'fort', 'tres_fort'];
 const platI = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').replace(/ł/g, 'l').replace(/[^a-z0-9]+/g, ' ').trim();
+/* synonymes courants de muscles (FR, EN, PL) ramenés aux clés de MUSCLES */
+const SYN_MUSCLES = {
+  pecs: 'pec', pectoral: 'pec', pectorals: 'pec', poitrine: 'pec', klatka: 'pec', klata: 'pec', piersiowe: 'pec', 'miesnie piersiowe': 'pec',
+  epaules: 'delt_ant', epaule: 'delt_ant', 'deltoide anterieur': 'delt_ant', 'deltoides anterieurs': 'delt_ant', 'deltoide avant': 'delt_ant', 'avant epaule': 'delt_ant', 'avant d epaule': 'delt_ant', 'avant des epaules': 'delt_ant', shoulders: 'delt_ant', shoulder: 'delt_ant', delts: 'delt_ant', deltoids: 'delt_ant', 'anterior deltoid': 'delt_ant', 'anterior delts': 'delt_ant', 'front deltoid': 'delt_ant', 'front deltoids': 'delt_ant', barki: 'delt_ant', bark: 'delt_ant', naramienne: 'delt_ant', 'przod barkow': 'delt_ant', 'przedni akton barkow': 'delt_ant',
+  'deltoide lateral': 'delt_lat', 'deltoides lateraux': 'delt_lat', 'deltoide moyen': 'delt_lat', 'epaule laterale': 'delt_lat', 'epaules laterales': 'delt_lat', 'lateral delts': 'delt_lat', 'lateral deltoid': 'delt_lat', 'lateral deltoids': 'delt_lat', 'side deltoid': 'delt_lat', 'side deltoids': 'delt_lat', 'bok barkow': 'delt_lat', 'srodkowy akton barkow': 'delt_lat',
+  'deltoide posterieur': 'delt_post', 'deltoides posterieurs': 'delt_post', 'arriere epaule': 'delt_post', 'arriere d epaule': 'delt_post', 'arriere des epaules': 'delt_post', 'posterior deltoid': 'delt_post', 'posterior delts': 'delt_post', 'rear deltoid': 'delt_post', 'rear deltoids': 'delt_post', 'tyl barkow': 'delt_post', 'tylny akton barkow': 'delt_post',
+  trapeze: 'trap', trapezius: 'trap', 'upper back': 'trap', 'haut du dos': 'trap', trapezy: 'trap', kaptury: 'trap', czworoboczny: 'trap', 'gorna czesc plecow': 'trap',
+  'grand dorsal': 'dos', dorsal: 'dos', back: 'dos', 'latissimus dorsi': 'dos', latissimus: 'dos', plecy: 'dos', grzbiet: 'dos', najszerszy: 'dos',
+  lombaire: 'lombaires', 'erecteurs du rachis': 'lombaires', 'erecteurs rachidiens': 'lombaires', rachis: 'lombaires', 'low back': 'lombaires', 'erector spinae': 'lombaires', 'spinal erectors': 'lombaires', lumbar: 'lombaires', ledzwie: 'lombaires', ledzwiowy: 'lombaires', 'prostowniki grzbietu': 'lombaires', 'prostownik grzbietu': 'lombaires', 'dol plecow': 'lombaires',
+  abdominaux: 'abdos', abdominal: 'abdos', 'grand droit': 'abdos', 'sangle abdominale': 'abdos', gainage: 'abdos', core: 'abdos', abdominals: 'abdos', 'rectus abdominis': 'abdos', brzucha: 'abdos', 'miesnie brzucha': 'abdos', 'prosty brzucha': 'abdos',
+  'biceps brachial': 'biceps', bras: 'biceps', arms: 'biceps', ramiona: 'biceps',
+  'triceps brachial': 'triceps',
+  forearm: 'avant_bras', grip: 'avant_bras', poignets: 'avant_bras', przedramie: 'avant_bras',
+  fessier: 'fessiers', 'grand fessier': 'fessiers', fesses: 'fessiers', glute: 'fessiers', gluteus: 'fessiers', 'gluteus maximus': 'fessiers', posladek: 'fessiers', 'posladkowy wielki': 'fessiers',
+  quadricep: 'quadris', quad: 'quadris', cuisses: 'quadris', cuisse: 'quadris', thighs: 'quadris', legs: 'quadris', jambes: 'quadris', nogi: 'quadris', uda: 'quadris', czworoglowe: 'quadris', 'czworoglowy uda': 'quadris',
+  ischio: 'ischios', 'ischio jambiers': 'ischios', 'ischios jambiers': 'ischios', 'arriere cuisse': 'ischios', 'arriere des cuisses': 'ischios', hamstring: 'ischios', dwuglowe: 'ischios', 'dwuglowy uda': 'ischios', 'tyl uda': 'ischios',
+  mollet: 'mollets', calf: 'mollets', gastrocnemius: 'mollets', soleus: 'mollets', lydka: 'mollets',
+  oblique: 'obliques', skosne: 'obliques',
+  adducteur: 'adducteurs', adductor: 'adducteurs', 'inner thigh': 'adducteurs', 'inner thighs': 'adducteurs', przywodziciel: 'adducteurs',
+  abducteurs: 'moyen_fessier', abducteur: 'moyen_fessier', abductors: 'moyen_fessier', abductor: 'moyen_fessier', 'gluteus medius': 'moyen_fessier', 'outer hip': 'moyen_fessier', odwodziciele: 'moyen_fessier',
+  rotateurs: 'coiffe', rotators: 'coiffe',
+  tibia: 'tibial', tibialis: 'tibial', shin: 'tibial', shins: 'tibial', piszczelowy: 'tibial',
+  cervicales: 'cou', kark: 'cou',
+  psoas: 'flechisseurs_hanche', 'ilio psoas': 'flechisseurs_hanche', 'hip flexor': 'flechisseurs_hanche', 'zginacze biodra': 'flechisseurs_hanche', 'biodrowo ledzwiowy': 'flechisseurs_hanche',
+  serratus: 'dentele', zebaty: 'dentele'
+};
+function muscleLu(v) {
+  const t = platI(str(v)); if (!t) return '';
+  return Object.keys(MUSCLES).find((k) => platI(k) === t || Object.values(MUSCLES_TOUS).some((q) => platI(q[k]) === t)) || SYN_MUSCLES[t] || '';
+}
 const VIDES = new Set('a au aux la le les l de du des d un une avec en sur et the with on to of z ze na w do i o za przy'.split(' '));
 /* un même exercice a plusieurs noms : on ramène le nom lu et ceux de l'app à la même écriture */
 const SYN = [['presses? a jambes', 'presse cuisse'], ['developpes? nuque|behind the neck press|btn press', 'developpe nuque'], ['shrugs?|haussements? d epaules?', 'haussement'], ['front raises?|elevations? avant', 'elevation frontale'], ['(?:side )?lateral raises?', 'elevation laterale'], ['front squats?', 'squat avant'], ['box squats?', 'squat caisse'], ['caissons?|box', 'caisse'], ['(?:au )?poids du corps|bodyweight|pdc', 'sans charge'], ['air squats?', 'squat sans charge'], ['cables?', 'poulie'], ['hyper ?extensions?|bancs? a lombaires', 'extension banc 45'], ['poussees? de hanches?|glute thrust', 'hip thrust'], ['(?:mains? rapprochees?|close grip|prise etroite)', 'prise serree'], ['(?:au dessus de|derriere) la tete|overhead triceps? extensions?', 'nuque'], ['triceps nuque', 'extension nuque'], ['extensions? triceps nuque', 'extension nuque'], ['(?:triceps? )?pushdowns?', 'extension triceps poulie haute'], ['crunches', 'crunch'], ['wrist curls?|curls? (?:des )?poignets?', 'flexion poignet'], ['skull ?crushers?', 'barre front'], ['reverse lunges?', 'fente arriere'], ['lunges?', 'fente'], ['walking', 'marchee'], ['chin ups?', 'traction supination'], ['rack pulls?', 'tirage butee'], ['drag curls?', 'curl glisse long buste'], ['floor press', 'developpe sol'], ['close stance', 'pied serre'], ['lat pull down', 'tirage vertical'], ['lat pulldown', 'tirage vertical'], ['romanian deadlift', 'rdl'], ['souleves? de terre roumain', 'rdl'], ['souleves? de terre', 'deadlift'], ['sdt', 'deadlift'], ['overhead press', 'ohp'], ['shoulder press', 'ohp'], ['developpes? (?:militaire|epaules?)', 'ohp'], ['dm', 'ohp'], ['dc', 'developpe couche'], ['di', 'developpe incline'], ['bench press', 'developpe couche'], ['squats? bulgares?', 'fente bulgare'], ['split squats? bulgares?', 'fente bulgare'], ['pec deck', 'butterfly'], ['reverse butterfly', 'butterfly inverse'], ['face pull', 'tirage visage'], ['mollets? debout', 'mollet genou tendu'], ['mollets? assis', 'mollet genou flechi'], ['curls? marteaux?', 'curl marteau'], ['pull ?ups?', 'traction'], ['push ?ups?', 'pompe'], ['chinups?', 'traction supination'], ['fl(?:yes?|ies)', 'fly'], ['pec?k ?deck|pec fly', 'butterfly'], ['skull ?crushers?', 'barre front'], ['roulettes?', 'roue'], ['leg press', 'presse cuisse'], ['presse a (?:disques|poids reglables)', 'presse cuisse'], ['allonge', 'couche'], ['dumbbells?|db|halt', 'haltere'], ['barbell|bb', 'barre'], ['kb', 'kettlebell'], ['row', 'rowing']].map(([x, y]) => [new RegExp('\\b(?:' + x + ')\\b', 'g'), y]);
@@ -178,7 +208,7 @@ function analyser(o) {
       for (const [brut, lu1, dit] of [[e.intensite, plus.int, L`Intensité illisible, non reprise`], [e.hauteur_cm, plus.haut, L`Hauteur illisible, non reprise`], [e.elastique, plus.force, L`Élastique illisible, non repris`], [e.cote, plus.cote, L`Côtés illisibles, non repris`], [e.pause_bas, plus.pb, L`Pause en bas illisible, non reprise`]]) if (brut != null && str(String(brut)).trim() && lu1 == null && brut !== 0) av.push(dit);
       const ch = str(e.charge), mode = Object.prototype.hasOwnProperty.call(CHARGES, ch) ? CHARGES[ch] : 'class', nom = propre(str(e.nom), 60), sup = typeof e.superset === 'string' ? { nom: e.superset } : obj(e.superset), nss = propre(str(sup.nom), 60);
       if (ch && !Object.prototype.hasOwnProperty.call(CHARGES, ch)) av.push(L`Type de charge non reconnu, même charge partout`);
-      const cible = (nm, x) => Object.assign({ nom: nm || L`Exercice sans nom`, orig: propre(str(x.texte_origine), 80), c: Object.prototype.hasOwnProperty.call(MATERIELS, str(x.materiel)) ? MATERIELS[str(x.materiel)] : '', mu: Object.keys(MUSCLES).find((k) => Object.values(MUSCLES_TOUS).some((q) => platI(q[k]) === platI(str(x.muscle)))) || '' }, reconnaitre(nm));
+      const cible = (nm, x) => Object.assign({ nom: nm || L`Exercice sans nom`, orig: propre(str(x.texte_origine), 80), c: Object.prototype.hasOwnProperty.call(MATERIELS, str(x.materiel)) ? MATERIELS[str(x.materiel)] : '', mu: muscleLu(x.muscle) }, reconnaitre(nm));
       return Object.assign(cible(nom, e), { s, u, ...(vide ? { vide: 1 } : {}), ...plus, r, mode, note: coupe(e.note, 60, L`Note raccourcie`, av), warm: e.echauffement === true ? 1 : 0, fin: e.degressive === true ? 'drop' : '', ss: nss ? cible(nss, sup) : null, av });
     }) };
   });
@@ -249,30 +279,35 @@ function pApercu() {
   const mot = n ? L`${plur(n, 'exercice')} à choisir` : trop ? L`${trop.n} : ${LIM.places} exercices au plus` : vide ? L`Aucun exercice à ajouter` : L`Ajouter ce programme`;
   return `<div class="scr">${tete(L`Vérifie le programme`, L`Rien n’est encore enregistré`)}<div class="edit"><label class="txt">${L`Nom du programme`}<input id="impn" maxlength="30" autocomplete="off" enterkeyhint="done" value="${p.n}"></label>${info.length ? `<h2>${L`À savoir`}</h2><ul class="info">${info.map((t) => `<li>${t}</li>`).join('')}</ul>` : ''}
   ${nus > 1 ? `<p class="aide" style="margin-top:20px">${L`${nus} exercices sont absents de l’app. Gardés tels quels, ils auront un historique et des muscles comptés, sans image.`}</p><button class="gris" data-a="gardertousI">${L`Garder ces ${nus} exercices tels quels`}</button>` : ''}
-  ${p.seances.map((z, i) => `<h2>${z.n}${z.j ? ', ' + JOURS[z.j - 1].toLowerCase() : ''}</h2>${z.ex.map((e, j) => `<div class="bi${e.ss && !e.non ? ' grp' : ''}${aChoisir({ seances: [{ ex: [e] }] }) ? ' faire' : ''}">` + ligneI(e, i + '.' + j, e) + (e.non ? '' : (e.ss ? ligneI(e.ss, i + '.' + j + '.s', e, 1) : '') + [...ecartsI(e), ...(e.note ? [L`Note : ${e.note}`] : []), ...(e.mode !== 'class' ? [MODES[e.mode][0]] : [])].map((t) => `<p class="ec">${t}</p>`).join('')) + '</div>').join('') || `<p class="aide">${L`Aucun exercice dans cette séance.`}</p>`}`).join('')}<p class="aide fin2">${L`Touche un exercice pour le changer. Séries, reps et pauses se modifient ensuite dans le programme.`}</p></div><div class="bas colle"><button class="gros" data-a="${n ? 'suivantI' : 'ajouterI'}" ${!n && (trop || vide) ? 'disabled' : ''}>${mot}</button></div></div>`;
+  ${p.seances.map((z, i) => `<label class="txt imps">${L`Séance ${i + 1}`}${z.j ? ', ' + JOURS[z.j - 1].toLowerCase() : ''}<input data-imps="${i}" maxlength="18" autocomplete="off" enterkeyhint="done" value="${z.n}"></label>${z.ex.map((e, j) => `<div class="bi${e.ss && !e.non ? ' grp' : ''}${aChoisir({ seances: [{ ex: [e] }] }) ? ' faire' : ''}">` + ligneI(e, i + '.' + j, e) + (e.non ? '' : (e.ss ? ligneI(e.ss, i + '.' + j + '.s', e, 1) : '') + [...ecartsI(e), ...(e.note ? [L`Note : ${e.note}`] : []), ...(e.mode !== 'class' ? [MODES[e.mode][0]] : [])].map((t) => `<p class="ec">${t}</p>`).join('')) + '</div>').join('') || `<p class="aide">${L`Aucun exercice dans cette séance.`}</p>`}`).join('')}<p class="aide fin2">${L`Touche un exercice pour le changer. Séries, reps et pauses se modifient ensuite dans le programme.`}</p></div><div class="bas colle"><button class="gros" data-a="${n ? 'suivantI' : 'ajouterI'}" ${!n && (trop || vide) ? 'disabled' : ''}>${mot}</button></div></div>`;
 }
 /* t : texte collé ou contenu d'un fichier */
 function recevoirI(t) {
-  const r = analyser(lireReponse(t)); if (r.erreur) { erreurI = r.erreur; if (V.p !== 'import') { V = { p: 'import' }; dessiner(); } else $('#err').textContent = erreurI; const e = $('#err'); if (e) e.scrollIntoView({ block: 'center' }); return; }
-  IMP = S.imp.p = r; S.imp.lu = t.slice(0, 300000); garder(); erreurI = ''; V = { p: 'apercu' }; dessiner();
+  const de = V.de ? { de: V.de } : {};
+  const r = analyser(lireReponse(t)); if (r.erreur) { erreurI = r.erreur; if (V.p !== 'import') { V = { p: 'import', ...de }; dessiner(); } else $('#err').textContent = erreurI; const e = $('#err'); if (e) e.scrollIntoView({ block: 'center' }); return; }
+  IMP = S.imp.p = r; S.imp.lu = t.slice(0, 300000); garder(); erreurI = ''; V = { p: 'apercu', ...de }; dessiner();
 }
 const placerI = (v, id) => { for (const c of memesI(cibleI(v))) { c.id = id; c.non = 0; } };
-const retourI = () => { const y = V.y || 0; V = { p: 'apercu' }; dessiner(); window.scrollTo(0, y); };
+const retourI = () => { const y = V.y || 0, de = V.de; V = { p: 'apercu', ...(de ? { de } : {}) }; dessiner(); window.scrollTo(0, y); };
 const ACTIONS_I = {
-  importprog() { erreurI = ''; V = { p: 'import' }; dessiner(); },
-  garderI(v) { const c = cibleI(v); if (gardable(c)) { garderI(v); garder(); return dessiner(false); } V = { p: 'choix', but: 'imp', v, y: window.scrollY, q: '' }; dessiner(); ficheExo(''); },
+  importprog() { erreurI = ''; V = { p: 'import', de: V.p }; dessiner(); },
+  garderI(v) { const c = cibleI(v); if (gardable(c)) { garderI(v); garder(); return dessiner(false); } ficheExo('', v); },
   gardertousI() { for (const [c, v] of toutI()) if (gardable(c) && !c.sug.length) garderI(v); garder(); dessiner(false); },
   async copiertexte() {
     const t = texteClaude(); try { await navigator.clipboard.writeText(t); const b = $('#cpt'); if (b) { b.textContent = L`Texte copié`; setTimeout(() => { b.textContent = L`Copier le texte`; }, 2500); } }
     catch (e) { const m = $('#manuel'); if (!m) return; m.innerHTML = `<label class="txt">${L`Copie impossible ici : sélectionne tout ce texte et copie-le`}<textarea id="tx" rows="5" readonly></textarea></label>`; $('#tx').value = t; $('#tx').select(); }
   },
-  verifier() { const t = $('#rep').value; if (!t.trim()) { erreurI = L`Colle d’abord la réponse de l’outil d’IA.`; $('#err').textContent = erreurI; return $('#rep').focus(); } if (IMP && S.imp.lu === t) { V = { p: 'apercu' }; return dessiner(); } recevoirI(t); },
+  verifier() { const t = $('#rep').value; if (!t.trim()) { erreurI = L`Colle d’abord la réponse de l’outil d’IA.`; $('#err').textContent = erreurI; return $('#rep').focus(); } if (IMP && S.imp.lu === t) { V = { p: 'apercu', ...(V.de ? { de: V.de } : {}) }; return dessiner(); } recevoirI(t); },
   suivantI() { const l = [...document.querySelectorAll('.bi.faire')], e = l.find((x) => x.getBoundingClientRect().top > 90) || l[0]; if (e) e.scrollIntoView({ block: 'start' }); },
-  prendreI(v, b) { placerI(v, b.dataset.id); garder(); dessiner(false); }, retirerI(v) { cibleI(v).non = 1; garder(); dessiner(false); }, remettreI(v) { cibleI(v).non = 0; garder(); dessiner(false); }, reprendreI() { V = { p: 'apercu' }; dessiner(); },
-  choisirI(v) { V = { p: 'choix', but: 'imp', v, y: window.scrollY, q: '' }; dessiner(); },
+  prendreI(v, b) { placerI(v, b.dataset.id); garder(); dessiner(false); }, retirerI(v) { cibleI(v).non = 1; garder(); dessiner(false); }, remettreI(v) { cibleI(v).non = 0; garder(); dessiner(false); }, reprendreI() { V = { p: 'apercu', ...(V.de ? { de: V.de } : {}) }; dessiner(); },
+  choisirI(v) { V = { p: 'choix', but: 'imp', v, y: window.scrollY, q: '', ...(V.de ? { de: V.de } : {}) }; dessiner(); },
   ajouterI() { const p = construire(IMP); if (aChoisir(IMP) || tropI(IMP)) return; S.progs.push(p); IMP = null; S.imp = {}; maj2(); V = { p: 'prog', id: p.id }; dessiner(); }
 };
-if (typeof document !== 'undefined') document.addEventListener('change', (e) => { if (e.target.id === 'impn' && IMP) { IMP.n = propre(e.target.value, 30) || IMP.n; e.target.value = IMP.n; garder(); } });
+if (typeof document !== 'undefined') document.addEventListener('change', (e) => {
+  if (!IMP) return;
+  if (e.target.id === 'impn') { IMP.n = propre(e.target.value, 30) || IMP.n; e.target.value = IMP.n; garder(); }
+  else if (e.target.dataset.imps != null) { const z = IMP.seances[+e.target.dataset.imps]; if (!z) return; z.n = propre(e.target.value, 18) || z.n; e.target.value = z.n; garder(); }
+});
 /* la réponse collée et les choix restent si l'iPhone recharge l'app pendant un passage dans l'outil d'IA */
 if (typeof document !== 'undefined') document.addEventListener('input', (e) => { if (e.target.id === 'rep') { S.imp.rep = e.target.value.slice(0, 300000); garderBientot(); } });
 if (typeof module !== 'undefined') module.exports = { ALIAS, COURANTS, FORMAT, FORMAT_V, texteClaude, lireReponse, reconnaitre, analyser, ecartsI, aChoisir, construire, tropI };
