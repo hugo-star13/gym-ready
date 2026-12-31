@@ -741,17 +741,40 @@ const A = Object.assign({}, ACTIONS_E, {
   nouveautes() { montrerNouveautes(NOUVEAUTES, L`Nouveautés`); },
   mok() { const f = M.fn; fermer(); f && f(); }, malt() { const f = M.falt; fermer(); f && f(); }, mno() { const f = M && M.non; fermer(); f && f(); }
 });
+window.fichierTropGros = () => ouvrir({ t: L`Fichier trop volumineux`, p: L`Ce fichier dépasse la taille maximale autorisée.` + ' ' + L`Rien n’a changé.`, ok: L`Compris`, no: L`Fermer` });
 window.recuFichier = (t) => {
-  const c = lireReponse(t); if (c ? c.format === FORMAT || V.p === 'import' && !Array.isArray(c.hist) && !Array.isArray(c.progs) : V.p === 'import') return recevoirI(t);
-  let brut = null; try { brut = JSON.parse(t); } catch (e) {} const o = lireSauvegarde(t); if (!o) return ouvrir({ t: L`Fichier non reconnu`, p: L`Choisis un fichier exporté depuis cette app.`, ok: L`Compris`, no: L`Fermer` });
-  const q = lireProgrammes(brut), perdus = brut && Array.isArray(brut.progs) ? brut.progs.length - q.progs.length : 0, np = q.progs.length, nh = o.hist.length, ec = [...direEcarts(o.ecarte), ...(perdus ? [plur(perdus, 'programme illisible', 'programmes illisibles')] : [])], av = ec.length ? L`Ne sera pas repris : ${ec.join(' ; ')}.` : '';
+  if (typeof t !== 'string' || t.length > SAUVE.fichier) return fichierTropGros();
+  let brut = null; try { brut = JSON.parse(t); } catch (e) {}
+  const obj = brut && typeof brut === 'object' && !Array.isArray(brut) ? brut : null, c = obj || lireReponse(t);
+  if (c ? c.format === FORMAT || V.p === 'import' && !Array.isArray(c.hist) && !Array.isArray(c.progs) : V.p === 'import') return recevoirI(t);
+  const o = lireSauvegarde(obj); if (!o) return ouvrir({ t: L`Fichier non reconnu`, p: L`Choisis un fichier exporté depuis cette app.`, ok: L`Compris`, no: L`Fermer` });
+  const q = lireProgrammes(obj), perdus = Array.isArray(obj.progs) ? obj.progs.length - q.progs.length : 0, np = q.progs.length, nh = o.hist.length, ec = [...direEcarts(o.ecarte), ...(perdus ? [plur(perdus, 'programme illisible', 'programmes illisibles')] : [])], av = ec.length ? L`Ne sera pas repris : ${ec.join(' ; ')}.` : '';
   if (!nh && !np) return ouvrir({ t: L`Rien à importer`, p: (av || L`Ce fichier ne contient ni séance ni programme.`) + ' ' + L`Rien n’a changé.`, ok: L`Compris`, no: L`Fermer` });
   const quoi = [nh ? plur(nh, 'séance') : '', np ? plur(np, 'programme') : ''].filter(Boolean).join(' ' + L`et` + ' ');
   ouvrir({ t: L`Restaurer ${quoi} ?`, p: [nh && S.hist.length ? L`L’historique du fichier remplace le tien (${plur(S.hist.length, 'séance')}).` : '', np && S.progs.length ? L`Tes autres programmes restent.` : '', av].filter(Boolean).join(' ') || L`Le contenu du fichier sera ajouté à l’app.`, ok: L`Restaurer`, fn: () => {
     const neuf = !S.hist.length && !S.progs.length;
-    if (nh || neuf) { const nom = o.reg.nom || S.reg.nom; S.hist = o.hist; S.reg = S.reg.langue ? { ...o.reg, langue: S.reg.langue } : o.reg; S.reg.nom = nom; } Object.assign(S.exos, q.exos); installerExos(); for (const p of q.progs) { const i = S.progs.findIndex((x) => x.id === p.id); if (i < 0) S.progs.push(p); else S.progs[i] = p; }
-    if (brut.prog && prog(brut.prog)) S.prog = brut.prog; for (const [k, v] of Object.entries(brut.alts && typeof brut.alts === 'object' ? brut.alts : {})) if (/^\w{1,20}$/.test(k) && Object.prototype.hasOwnProperty.call(EX, v)) S.alts[k] = v;
-    maj2(); if (neuf) S.exp = Date.now(); garder(); V = { p: nh ? 'hist' : 'progs' }; dessiner(); } });
+    let hist = S.hist, reg = S.reg;
+    if (nh || neuf) { const nom = o.reg.nom || S.reg.nom; hist = o.hist; reg = S.reg.langue ? { ...o.reg, langue: S.reg.langue } : { ...o.reg }; reg.nom = nom; }
+    const exos = { ...S.exos }; for (const [k, v] of Object.entries(q.exos)) if (Object.prototype.hasOwnProperty.call(exos, k) || Object.keys(exos).length < LIM.exos) exos[k] = v;
+    const progs = S.progs.slice(); for (const p of q.progs) { const i = progs.findIndex((x) => x.id === p.id); if (i >= 0) progs[i] = p; else if (progs.length < LIM.progs) progs.push(p); }
+    const actif = obj.prog && progs.some((p) => p.id === obj.prog) ? obj.prog : S.prog;
+    const alts = { ...S.alts };
+    if (obj.alts && typeof obj.alts === 'object' && !Array.isArray(obj.alts)) {
+      let nbAlts = Object.keys(alts).length;
+      for (const k in obj.alts) {
+        if (!Object.prototype.hasOwnProperty.call(obj.alts, k)) continue;
+        const v = obj.alts[k];
+        if (!/^\w{1,20}$/.test(k) || !(Object.prototype.hasOwnProperty.call(EX, v) || Object.prototype.hasOwnProperty.call(exos, v))) continue;
+        if (Object.prototype.hasOwnProperty.call(alts, k)) alts[k] = v;
+        else if (nbAlts < SAUVE.alts) { alts[k] = v; nbAlts++; }
+      }
+    }
+    const essai = { ...S, hist, reg, exos, progs, prog: actif, alts, mod: Date.now(), ...(neuf ? { exp: Date.now() } : {}) };
+    const brutS = JSON.stringify(essai);
+    if (brutS.length > SAUVE.stockage) return fichierTropGros();
+    try { localStorage.setItem(CLE, brutS); plein = false; } catch (e) { return fichierTropGros(); }
+    S.hist = hist; S.reg = reg; S.exos = exos; S.progs = progs; S.prog = actif; S.alts = alts;
+    installerExos(); maj2(); if (neuf) S.exp = Date.now(); garder(); V = { p: nh ? 'hist' : 'progs' }; dessiner(); } });
 };
 window.exportFini = (ok) => { if (ok) { S.exp = Date.now(); S.plus = 0; garder(); dessiner(false); } ouvrir({ t: ok ? L`Sauvegarde enregistrée` : L`Export non terminé`, p: ok ? L`Garde ce fichier ailleurs que sur ce téléphone, par exemple dans iCloud Drive.` : L`Le fichier n’a pas pu être enregistré. Réessaie.`, ok: L`Compris`, no: L`Fermer` }); };
 

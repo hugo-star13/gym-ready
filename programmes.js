@@ -7,7 +7,7 @@
    L'app est livrée sans programme : ceux que la personne importe ou crée restent dans le téléphone. */
 const JOURS = JOURS_TOUS[LANGUE];
 const MODES = { class: [L`Même charge à chaque série`, L`Garde la même charge sur toutes les séries`], top: [L`Lourd d’abord, puis plus léger`, L`Série lourde, puis environ 10 % de moins`], pyr: [L`De plus en plus lourd`, L`Monte la charge à chaque série`] };
-const LIM = { seances: 7, places: 15, series: 20 };
+const LIM = { seances: 7, places: 15, series: 20, progs: 50, exos: 200 };
 
 /* ---------- Ce que compte un exercice ----------
    reps, secondes ('s'), mètres ('m') ou calories ('cal'). e.ms est la mesure du catalogue ; sans elle, reps ou secondes (e.d). La première unité est celle par défaut */
@@ -49,11 +49,11 @@ const copierProgramme = (p, n) => ({ id: neufId('p'), n, seances: p.seances.map(
 /* programmes et exercices lus dans un fichier : tout ce qui n'est pas conforme est laissé de côté */
 function lireProgrammes(o) {
   const ent = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, id = (v) => typeof v === 'string' && /^[a-z0-9]{2,20}$/.test(v), cle = (l, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(l, k), exos = {}, progs = [];
-  if (o && o.exos && typeof o.exos === 'object') for (const [k, x] of Object.entries(o.exos)) if (/^x[a-z0-9]{5,15}$/.test(k) && x && propre(x.n, 40) && ['', 'barre', 'haltere', 'lest', 'machine', 'disques', 'aide'].includes(x.c) && cle(MUSCLES, x.mu) && (x.c || cle(CIBLES, x.ms))) exos[k] = { n: propre(x.n, 40), c: x.c, mu: x.mu, ...(x.d === 1 ? { d: 1 } : {}), ...(cle(CIBLES, x.ms) ? { ms: x.ms } : {}) };
+  if (o && o.exos && typeof o.exos === 'object' && !Array.isArray(o.exos)) { let n = 0; for (const k in o.exos) { if (!cle(o.exos, k)) continue; if (n >= LIM.exos) break; const x = o.exos[k]; if (/^x[a-z0-9]{5,15}$/.test(k) && x && propre(x.n, 40) && ['', 'barre', 'haltere', 'lest', 'machine', 'disques', 'aide'].includes(x.c) && cle(MUSCLES, x.mu) && (x.c || cle(CIBLES, x.ms))) { exos[k] = { n: propre(x.n, 40), c: x.c, mu: x.mu, ...(x.d === 1 ? { d: 1 } : {}), ...(cle(CIBLES, x.ms) ? { ms: x.ms } : {}) }; n++; } } }
   const connu = (k) => cle(EX, k) || cle(exos, k), ficheDe = (k) => cle(EX, k) ? EX[k] : exos[k];
   const bornes = (q) => { const max = BORNES[uniteDe(ficheDe(q.id), q.u)]; return q.s.every((x) => Array.isArray(x) && ent(x[0], 1, max) && ent(x[1], x[0], max)); };
   const facultatifs = (q) => { const e = ficheDe(q.id), p = {}; if (cibles(e).includes(q.u) && q.u !== cibles(e)[0]) p.u = q.u; if (e.ms === 'cardio' && ent(q.int, 0, 10)) p.int = q.int; if (KG0[e.c] && ent(q.kg0, 1, KG0[e.c])) p.kg0 = q.kg0; if (q.cote === 'un_cote' || q.cote === 'alterne') p.cote = q.cote; if (ent(q.pb, 1, 10)) p.pb = q.pb; if (e.al && uniteDe(e, q.u) !== 'cal' && ent(q.al, ...ALLURE)) p.al = q.al; return p; };
-  if (o && Array.isArray(o.progs)) for (const p of o.progs.slice(0, 1000)) {
+  if (o && Array.isArray(o.progs)) for (const p of o.progs.slice(0, LIM.progs)) {
     if (!p || !id(p.id) || !propre(p.n, 30) || !Array.isArray(p.seances)) continue;
     const seances = p.seances.slice(0, LIM.seances).filter((z) => z && id(z.id) && Array.isArray(z.places)).map((z) => ({ id: z.id, n: propre(z.n, 18) || L`Séance`, j: ent(z.j, 1, 7) ? z.j : 0, places: z.places.slice(0, LIM.places).filter((q) => q && id(q.k) && connu(q.id) && Array.isArray(q.s) && q.s.length && q.s.length <= LIM.series && bornes(q))
       .map((q) => ({ k: q.k, id: q.id, s: q.s.map((x) => [x[0], x[1]]), r: ent(q.r, 0, 600) ? q.r : 90, mode: cle(MODES, q.mode) ? q.mode : 'class', note: propre(q.note, 60), warm: q.warm ? 1 : 0, fin: q.fin === 'drop' ? 'drop' : '', ss: connu(q.ss) ? q.ss : '', ...facultatifs(q) })) }));

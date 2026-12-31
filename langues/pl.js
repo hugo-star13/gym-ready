@@ -228,6 +228,8 @@ t: {
 "Supprimer cette séance ?":"Usunąć ten trening?",
 "Ses charges ne compteront plus dans ton historique ni dans les suggestions. C’est définitif.":"Jego ciężary nie będą już liczone w historii ani w podpowiedziach. Tego nie można cofnąć.",
 "Supprimer":"Usuń",
+"Fichier trop volumineux":"Plik jest za duży",
+"Ce fichier dépasse la taille maximale autorisée.":"Ten plik przekracza maksymalny dozwolony rozmiar.",
 "Fichier non reconnu":"Nierozpoznany plik",
 "Choisis un fichier exporté depuis cette app.":"Wybierz plik wyeksportowany z tej aplikacji.",
 "Ne sera pas repris : {0}.":"Nie zostanie przeniesione: {0}.",
