@@ -24,7 +24,7 @@ const Glisser = (() => {
   /* près d'un bord, la liste défile */
   function defiler() {
     if (!G || !G.parti) return;
-    const haut = 90, bas = innerHeight - 110, fait = G.z.scrollTop - G.s0, { r } = G, f = r[r.length - 1];
+    const b = G.z === document.scrollingElement ? { top: 0, bottom: innerHeight } : G.z.getBoundingClientRect(), haut = b.top + 60, bas = b.bottom - 60, fait = G.z.scrollTop - G.s0, { r } = G, f = r[r.length - 1];
     /* jamais au-delà de la liste */
     const v = G.y < haut && r[0].m - r[0].h / 2 - fait < haut ? (G.y - haut) / 6 : G.y > bas && f.m + f.h / 2 - fait > bas ? (G.y - bas) / 6 : 0;
     if (v) { G.z.scrollTop += v; placer(); }

@@ -25,10 +25,10 @@ function titre(e) { const r = e.getBoundingClientRect(), g = document.createRang
 function passage(a, b) {
   if (arreter) arreter();
   if (document.hidden || !document.body.animate) return null;
-  const app = document.getElementById('app'), g = genre(a, b), y = scrollY, tuile = (id) => app.querySelector(`.tuile[data-v="${id}"]`);
+  const app = document.getElementById('app'), g = genre(a, b), z = typeof zoneScroll === 'function' ? zoneScroll(app) : null, y = z ? z.scrollTop : scrollY, tuile = (id) => app.querySelector(`.tuile[data-v="${id}"]`);
   const p0 = g === 'carte' && app.querySelectorAll('.pb')[b.carte], t0 = p0 || g === 'ouvre' && tuile(b.sid), r0 = t0 && t0.getBoundingClientRect(), n0 = p0 ? titre(p0.querySelector('.pn b')) : t0 ? titre(t0.querySelector('.tt b')) : g === 'ferme' && a.p === 'voir' ? titre(app.querySelector('h1')) : null, b0 = p0 ? p0.querySelector('.pn').offsetHeight + 11 : t0 ? t0.querySelector('.tt').offsetHeight : 0, d0 = p0 ? null : t0 ? dessin(t0.querySelector('img')) : g === 'ferme' ? dessin(app.querySelector('.lg img')) : null;
   const f = document.createElement('div'); f.className = 'fantome'; f.inert = true; f.setAttribute('aria-hidden', 'true');
-  f.append(...app.childNodes); document.body.append(f); f.scrollTop = y;
+  f.append(...app.childNodes); document.body.append(f); if (z) z.scrollTop = y; else f.scrollTop = y;
   return () => {
     const L = [], H = innerHeight, bouge = (e, k, d, o) => { const n = e.animate(k, Object.assign({ duration: d, easing: COURBE, fill: 'both' }, o)); L.push(n); return n; };
     let vol = null, but = null, nom = null, caches = [], duree = 280;
@@ -73,7 +73,7 @@ function passage(a, b) {
 let finBlocs = null;
 function blocs() {
   const s = document.querySelector('#app .scr'); if (!s || !s.animate) return null;
-  const L = [], T = [], deb = performance.now() + 320, l = [...s.querySelectorAll(':scope>.temps,:scope>.musc,:scope>.tb,:scope>.bls,:scope>.sauv')];
+  const L = [], T = [], deb = performance.now() + 320, l = [...(s.querySelector('.corps') || s).querySelectorAll(':scope>.temps,:scope>.musc,:scope>.tb,:scope>.bls,:scope>.sauv')];
   l.forEach((e, i) => L.push(e.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 250, delay: 320 + i * 80, easing: COURBE, fill: 'backwards' })));
   for (const e of s.querySelectorAll('.tl b,.musc li b')) { const t = e.textContent, m = /^(\d+):(\d\d)$/.exec(t), n = m ? +m[1] * 60 + +m[2] : parseInt(t, 10); if (n > 0) T.push({ e, t, n, dit: (v) => m ? mmss(v) : t.replace(/^\d+/, v) }); }
   let vit = true; const ev = ['pointerdown', 'wheel', 'keydown', 'touchmove'];
