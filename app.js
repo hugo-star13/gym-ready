@@ -47,7 +47,22 @@ function anim(id, cl = '', vue = '') {
   return `<div class="an ${fond ? '' : 'vide '}${cl}" role="img" aria-label="${e.n}" data-x="${id}"${vue ? ` data-g="${vue}"` : ''} style="${fond}"><canvas class="d3" width="110" height="110"></canvas>${fond ? '' : rien}</div>`;
 }
 /* nombre d'images de la planche : 14, ou 28 pour les gestes les plus vifs */
-const nbIm = (id) => EX[id].i || 14, calme = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches;
+const nbIm = (id) => EX[id].i || 14;
+const mqCalme = window.matchMedia ? matchMedia('(prefers-reduced-motion:reduce)') : null;
+let osCalme = !!(mqCalme && mqCalme.matches);
+const estCalme = () => !!(S.reg.calme || osCalme);
+function majCalme(e) {
+  if (e && typeof e.matches === 'boolean') osCalme = e.matches;
+  document.documentElement.classList.toggle('calme', estCalme());
+  PS.forEach(bouger);
+  defiler();
+  if (typeof Defile !== 'undefined' && Defile.poser) Defile.poser();
+}
+document.documentElement.classList.toggle('calme', estCalme());
+if (mqCalme) {
+  if (mqCalme.addEventListener) mqCalme.addEventListener('change', majCalme);
+  else if (mqCalme.addListener) mqCalme.addListener(majCalme);
+}
 /* image à montrer au temps t : effort vif, retour contrôlé, courte tenue aux deux bouts */
 function cadre(id, t) {
   const tour = (EX[id].b || 0) * 1000; if (tour) return Math.floor(t % tour / tour * nbIm(id)); /* marche, corde : toujours vers l'avant */
@@ -66,9 +81,9 @@ let PS = []; const FEUILLES = {};
 function bouger(c) {
   const k = `anim/${c.dataset.mv}_${S.reg.sexe}.webp`; let i = FEUILLES[k]; if (!i) { i = FEUILLES[k] = new Image(); i.onload = () => PS.forEach(bouger); i.src = k; }
   const direct = (x) => Direct.dessiner(c, c.dataset.mv, S.reg.sexe, x, 14); /* 3D si possible, sinon la planche d'images */
-  if (i.complete && i.naturalWidth) dessinerStreak(c, i, c.dataset.mv, +c.dataset.n, calme ? 0 : performance.now() / 1000, direct);
+  if (i.complete && i.naturalWidth) dessinerStreak(c, i, c.dataset.mv, +c.dataset.n, estCalme() ? 0 : performance.now() / 1000, direct);
 }
-const animer = () => { AN = [...document.querySelectorAll('.an[data-x]')]; PS = [...document.querySelectorAll('.perso-s')]; if (calme) PS.forEach(bouger); caler(); defiler(); };
+const animer = () => { AN = [...document.querySelectorAll('.an[data-x]')]; PS = [...document.querySelectorAll('.perso-s')]; if (estCalme()) PS.forEach(bouger); caler(); defiler(); };
 /* images en pixels de 110 × 110 : agrandies d'un nombre entier de points de l'écran, sinon les pixels sont inégaux. La marge intérieure absorbe le reste */
 const COTE = 110, entierPx = (n, arr = (x) => Math.floor(x + .01)) => Math.max(1, arr(n * devicePixelRatio / COTE)) * COTE / devicePixelRatio;
 /* écran trop court pour la liste : seul le nom montré reste, pour que « Commencer » reste visible */
@@ -86,12 +101,12 @@ function caler() {
 }
 window.addEventListener('resize', caler);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(caler); /* la police change la hauteur des textes, donc la place du personnage */
-function defiler() { if (!calme) PS.forEach(bouger); AN.forEach((e) => { if (en3D(e)) return; const x = e.dataset.x, n = nbIm(x), i = !calme ? cadre(x, performance.now()) : EX[x].b ? n >> 1 : n - 1; if (e._i === i) return; e._i = i; e.style.backgroundPosition = (i % 5) * 25 + '% ' + Math.floor(i / 5) * 100 / (Math.ceil(n / 5) - 1) + '%'; }); }
-function en3D(e) {
+function defiler() { const calme = estCalme(); if (!calme) PS.forEach(bouger); AN.forEach((e) => { if (en3D(e, calme)) return; const x = e.dataset.x, n = nbIm(x), i = !calme ? cadre(x, performance.now()) : EX[x].b ? n >> 1 : n - 1; if (e._i === i) return; e._i = i; e.style.backgroundPosition = (i % 5) * 25 + '% ' + Math.floor(i / 5) * 100 / (Math.ceil(n / 5) - 1) + '%'; }); }
+function en3D(e, calme = estCalme()) {
   const x = e.dataset.x, c = e.firstElementChild, n = nbIm(x), i = !calme ? place3D(x, performance.now()) : EX[x].b ? n >> 1 : n - 1; if (!c) return false;
   if (e._j === i && !Direct.tourne(c)) return true; const ok = Direct.dessiner(c, e.dataset.g || x, S.reg.sexe, i, n); if (ok) e._j = i; if (ok !== e.classList.contains('en3d')) { e.classList.toggle('en3d', ok); if (!ok) c.getContext('2d').clearRect(0, 0, 110, 110); e._i = null; } return ok;
 }
-setInterval(() => { if (!document.hidden) defiler(); }, 31);
+setInterval(() => { if (!document.hidden && (!estCalme() || AN.some((e) => e.firstElementChild && Direct.tourne(e.firstElementChild)))) defiler(); }, 31);
 const ico = {
   ok: '<svg class="i26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="13" fill="var(--texte)"/><path d="M7.5 13.500l4 4 7.500-8.500" fill="none" stroke="var(--fond)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   up: (n) => `<svg style="width:${n}px;height:${n}px;flex:none" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="11" fill="var(--ca)"/><path d="M11 16V6.500M6.500 10.500L11 6l4.500 4.500" fill="none" stroke="var(--fond)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
@@ -277,7 +292,7 @@ function prochain() {
 /* validation : tout est noté à l'instant de l'appui ; seul l'écran suivant attend 0,3 s, le temps d'une coche dans le bouton */
 let FIGE = null;
 function avecCoche() {
-  const b = $('.fixe [data-a=valider]'); if (FIGE || calme || !b || document.hidden) return valider();
+  const b = $('.fixe [data-a=valider]'); if (FIGE || estCalme() || !b || document.hidden) return valider();
   FIGE = {}; valider(); const f = FIGE; if (!f.ok || !f.suite) return poser();
   b.style.height = b.offsetHeight + 'px'; b.classList.add('valide'); b.setAttribute('aria-label', L`Série validée`); b.innerHTML = '<svg viewBox="0 0 26 26" aria-hidden="true"><path d="M5.5 13.5l5 5 10-11"/></svg>'; f.fin = setTimeout(poser, 300);
 }
@@ -607,6 +622,7 @@ function pReg() {
   const sw = (k, n) => `<button class="opt" role="switch" aria-checked="${g[k]}" data-a="bascule" data-v="${k}"><span>${n}</span><i class="sw"><i></i></i></button>`;
   return `<div class="scr"><div class="page"><h1>${L`Paramètres`}</h1><label class="txt">${L`Ton prénom`}<input id="nom" type="text" maxlength="20" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" value="${g.nom}"></label><p class="aide">${L`Il s’affiche sur l’accueil.`}</p><h2>${L`Langue`}</h2><div role="radiogroup" aria-label="${L`Langue`}">${Object.entries(LANGUES).map(([k, t]) => `<button class="rad" role="radio" lang="${k}" aria-checked="${LANGUE === k}" data-a="langue" data-v="${k}"><i></i><span>${t}</span></button>`).join('')}</div><h2>${L`Personnage des images`}</h2><div class="deux">${[['h', L`Homme`], ['f', L`Femme`]].map((q) => `<button class="perso" data-a="sexe" data-v="${q[0]}" aria-pressed="${g.sexe === q[0]}"><img src="img/squat_${q[0]}.webp" alt=""><span>${q[1]}</span></button>`).join('')}</div>
   <h2>${L`Quand l’objectif est atteint`}</h2>${st('barre', L`Barre, disques ou lest`)}${st('haltere', L`Par haltère`)}${st('machine', L`Machine à poids`)}${st('aide', L`Aide aux tractions`)}<h2>${L`Ton poids`}</h2><p class="aide">${L`Il sert à calculer les tractions lestées et assistées.`}</p>${champ('poids', g.poids ? fmtKg(g.poids) : '')}<h2>${L`Pendant la séance`}</h2>${sw('ech', L`Séries d’échauffement`)}${sw('son', L`Alarme en fin de pause`)}${g.son ? sw('fort', L`Sonner même en mode silencieux`) : ''}${sw('eveil', L`Garder l’écran allumé`)}<p class="aide sous">${L`Téléphone verrouillé, l’alarme ne peut pas sonner : garde l’écran allumé. Il s’éteint quand même après 10 minutes sans toucher.`}${g.fort ? ' ' + L`En mode silencieux, l’alarme peut couper ta musique un instant.` : ''}</p>${g.son ? `<button class="gris" data-a="essai">${L`Tester l’alarme`}</button>` : ''}
+  <h2>${L`Animations`}</h2>${sw('calme', L`Réduire les animations`)}
   <h2>${L`Sauvegarde`}</h2><p class="aide">${L`Un seul fichier garde tous tes programmes, tes charges, ta progression et tes réglages. Restaure-le ici si tu changes d’appareil ou si tu réinstalles l’app.`}</p><p class="aide">${etatSauv()}</p><div class="deux"><button class="gris" data-a="exporter">${L`Sauvegarder`}</button><button class="gris" data-a="importer">${L`Restaurer`}</button></div><button class="lien fin" data-a="nouveautes">${L`Version ${VERSION}`}, ${min1(L`Nouveautés`)}</button></div>${nav('reg')}</div>`;
 }
 /* ce qui distingue un écran d'un autre : s'il change, on anime le passage */
@@ -620,9 +636,9 @@ function dessiner(...haut0) {
   if (V.fete) { const f = V.fete; delete V.fete; return EncartFin.montrer(f).then(() => dessiner()); }
   const p = { acc: pAccueil, home: pHome, voir: pVoir, set: pSet, rest: pRest, plan: pPlan, bilan: pBilan, hist: pHist, reg: pReg, ...ECRANS_E }[V.p];
   const avant = AFF, ici = ecran(); AFF = ici; const f = document.activeElement, choix = f && f.closest('#app') && f.dataset.a ? { ...f.dataset, gros: f.matches('.gros') } : null;
-  const bouger = avant && avant.k !== ici.k && haut !== false && !calme ? passage(avant, ici) : null;
+  const bouger = avant && avant.k !== ici.k && haut !== false && !estCalme() ? passage(avant, ici) : null;
   $('#app').innerHTML = p(); animer(); viser(avant && avant.k !== ici.k, choix); if (haut !== false) window.scrollTo(0, 0);
-  Aide3D.proposer(premiereSerie() ? $('.vis .an') : null, W() && W().t, L`Astuce : fais glisser un doigt sur le personnage pour le voir sous un autre angle.`, calme);
+  Aide3D.proposer(premiereSerie() ? $('.vis .an') : null, W() && W().t, L`Astuce : fais glisser un doigt sur le personnage pour le voir sous un autre angle.`, estCalme());
   Defile.poser(); teinter();
   battre(); if (bouger) bouger();
   if (finBlocs) finBlocs(); if (bouger && ici.neuf) finBlocs = blocs();
@@ -734,7 +750,7 @@ const A = Object.assign({}, ACTIONS_E, {
   langue(v) { if (v === LANGUE) return; S.reg.langue = v; if (S.w) S.w.langue = 1; garder(); location.reload(); },
   sexe(v) { S.reg.sexe = v; garder(); dessiner(false); Pont.horsLigne(v); },
   pas(v, b) { const k = b.dataset.k; S.reg[k] = Math.min(20, Math.max(.5, r2(S.reg[k] + v * .5))); garder(); dessiner(false); },
-  bascule(v) { S.reg[v] = !S.reg[v]; garder(); dessiner(false); },
+  bascule(v) { S.reg[v] = !S.reg[v]; if (v === 'calme') majCalme(); garder(); dessiner(false); },
   plustard() { S.plus = Date.now(); garder(); dessiner(false); },
   exporter() { const t = JSON.stringify({ app: 'gym-ready', version: 2, hist: S.hist, reg: S.reg, exos: S.exos, progs: S.progs, prog: S.prog, alts: S.alts }), n = 'gym-ready-' + new Date().toLocaleDateString('sv') + '.json'; Pont.exporter(n, t); },
   importer() { Pont.importer(); },
@@ -751,7 +767,7 @@ window.recuFichier = (t) => {
     const neuf = !S.hist.length && !S.progs.length;
     if (nh || neuf) { const nom = o.reg.nom || S.reg.nom; S.hist = o.hist; S.reg = S.reg.langue ? { ...o.reg, langue: S.reg.langue } : o.reg; S.reg.nom = nom; } Object.assign(S.exos, q.exos); installerExos(); for (const p of q.progs) { const i = S.progs.findIndex((x) => x.id === p.id); if (i < 0) S.progs.push(p); else S.progs[i] = p; }
     if (brut.prog && prog(brut.prog)) S.prog = brut.prog; for (const [k, v] of Object.entries(brut.alts && typeof brut.alts === 'object' ? brut.alts : {})) if (/^\w{1,20}$/.test(k) && Object.prototype.hasOwnProperty.call(EX, v)) S.alts[k] = v;
-    maj2(); if (neuf) S.exp = Date.now(); garder(); V = { p: nh ? 'hist' : 'progs' }; dessiner(); } });
+    maj2(); majCalme(); if (neuf) S.exp = Date.now(); garder(); V = { p: nh ? 'hist' : 'progs' }; dessiner(); } });
 };
 window.exportFini = (ok) => { if (ok) { S.exp = Date.now(); S.plus = 0; garder(); dessiner(false); } ouvrir({ t: ok ? L`Sauvegarde enregistrée` : L`Export non terminé`, p: ok ? L`Garde ce fichier ailleurs que sur ce téléphone, par exemple dans iCloud Drive.` : L`Le fichier n’a pas pu être enregistré. Réessaie.`, ok: L`Compris`, no: L`Fermer` }); };
 
@@ -805,7 +821,7 @@ if (W()) { if (W().rest && !W().rest.deb) W().rest.deb = W().rest.end - W().rest
 /* app rechargée pendant un import : retour au même endroit */
 if (S.imp.p && toutS(S.imp.p).every((c) => !c.id || EX[c.id])) IMP = S.imp.p; else delete S.imp.p;
 if (!W() && Date.now() - S.ou < 36e5) V = { p: IMP ? 'apercu' : 'import' };
-Defile.regler({ bloque: () => !!M || !!document.querySelector('.fantome') });
+Defile.regler({ bloque: () => !!M || !!document.querySelector('.fantome'), calme: estCalme });
 noterProg(); dessiner(); annoncer(); oubliee();
 if (abime) ouvrir({ t: L`Données illisibles`, p: L`L’app n’a pas pu relire tes données et repart de zéro. Enregistre la copie d’origine avant de continuer.`, ok: L`Enregistrer la copie`, no: L`Fermer`, fn: () => Pont.exporter('gym-ready-copie.txt', abime) });
 alarme(); veiller(); setTimeout(() => Pont.horsLigne(S.reg.sexe), 3000); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});

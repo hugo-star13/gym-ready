@@ -207,6 +207,8 @@ t: {
 "Téléphone verrouillé, l’alarme ne peut pas sonner : garde l’écran allumé. Il s’éteint quand même après 10 minutes sans toucher.":"Przy zablokowanym telefonie alarm nie zadzwoni: nie wygaszaj ekranu. I tak wyłączy się po 10 minutach bez dotyku.",
 "En mode silencieux, l’alarme peut couper ta musique un instant.":"W trybie cichym alarm może na chwilę przerwać muzykę.",
 "Tester l’alarme":"Sprawdź alarm",
+"Animations":"Animacje",
+"Réduire les animations":"Ogranicz animacje",
 "Version {0}":"Wersja {0}",
 "Pause finie":"Koniec przerwy",
 "{0} est en cours":"{0} jest w toku",

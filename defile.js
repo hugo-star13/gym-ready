@@ -9,9 +9,10 @@
    Rien n'avance seul non plus si l'appareil réduit les animations, si la page est cachée ou l'encart hors de l'écran. */
 const Defile = (() => {
   const COURBE_D = 'cubic-bezier(.2,.8,.2,1)', ARRET = 2200, DUREE = 700, LACHE = 320, SEUIL = 8, BORD = 30;
-  const reduit = matchMedia('(prefers-reduced-motion:reduce)');
+  const reduit = window.matchMedia ? matchMedia('(prefers-reduced-motion:reduce)') : null;
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-  let minuterie = 0, bloque = () => false, memo = { rangs: {}, lieu: '', main: false, tour: -1 }, doigt = null, avaler = 0;
+  let minuterie = 0, bloque = () => false, calme = () => false, externe = false, memo = { rangs: {}, lieu: '', main: false, tour: -1 }, doigt = null, avaler = 0;
+  const estCalme = () => externe ? !!calme() : !!(reduit && reduit.matches);
   /* le dessin est posé en bas de son image quand la pose est basse : remonté d'après centre.js (fabriqué par centrer.py), sur l'image, pas sur .df-f qui glisse */
   const dy = {}; if (typeof CENTRE !== 'undefined') for (const [n, l] of Object.entries(CENTRE)) for (const k of l.split(' ')) dy[k] = -n / 110;
   const haut = (u) => { const n = dy[u.split('/').pop().replace(/\.\w+([?#].*)?$/, '')]; return n ? ` style="transform:translateY(calc(var(--df,110px)*${n.toFixed(4)}))"` : ''; };
@@ -25,11 +26,11 @@ const Defile = (() => {
   /* exercice montré, retenu par séance d'un dessin à l'autre */
   const rang = (e) => memo.rangs[e.dataset.ex] || 0;
   const vu = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight; };
-  const actif = () => !memo.main && !reduit.matches && !document.hidden;
+  const actif = () => !memo.main && !estCalme() && !document.hidden;
   function marquer(e) {
     const l = e.closest('.df-enc').querySelector('.df-l'); if (!l) return;
     const r = Math.min(liste(e)[rang(e)].rang, l.children.length - 1); /* au-delà : « et n autres » */
-    l.classList.toggle('suit', !reduit.matches || memo.main); [...l.children].forEach((x, k) => x.classList.toggle('ici', k === r));
+    l.classList.toggle('suit', !estCalme() || memo.main); [...l.children].forEach((x, k) => x.classList.toggle('ici', k === r));
   }
   /* un mouvement en cours se termine tout de suite : il ne reste qu'une image */
   function finir(e) { if (e._fin) e._fin(); }
@@ -41,7 +42,7 @@ const Defile = (() => {
   const placer = (v, x) => { v.vieux.style.transform = `translateX(${x}px)`; v.neuf.style.transform = `translateX(calc(${v.s * 100}% + ${x}px))`; };
   /* termine le mouvement depuis la position x : jusqu'au voisin (va), ou retour */
   function terminer(e, v, x, va, duree) {
-    const l = liste(e), o = { duration: reduit.matches ? 0 : duree, easing: COURBE_D, fill: 'both' }, t = (n) => ({ transform: n }), px = `translateX(${x}px)`, pv = `translateX(calc(${v.s * 100}% + ${x}px))`;
+    const l = liste(e), o = { duration: estCalme() ? 0 : duree, easing: COURBE_D, fill: 'both' }, t = (n) => ({ transform: n }), px = `translateX(${x}px)`, pv = `translateX(calc(${v.s * 100}% + ${x}px))`;
     if (va) { memo.rangs[e.dataset.ex] = (rang(e) + v.s + l.length) % l.length; marquer(e); }
     const a = v.vieux.animate([t(px), t(va ? `translateX(${-v.s * 100}%)` : 'translateX(0)')], o), n = v.neuf.animate([t(pv), t(va ? 'translateX(0)' : `translateX(${v.s * 100}%)`)], o);
     e._fin = () => { e._fin = null; a.onfinish = null; a.cancel(); n.cancel(); (va ? v.vieux : v.neuf).remove(); (va ? v.neuf : v.vieux).style.transform = ''; };
@@ -105,13 +106,18 @@ const Defile = (() => {
     doigt = null; caler(); clearTimeout(minuterie); const l = encarts(), lieu = l.map((e) => e.dataset.t).join();
     if (memo.lieu !== lieu) { memo.lieu = lieu; memo.main = false; memo.tour = -1; } /* écran quitté, ou autre écran */
     for (const e of l) {
-      e.innerHTML = face(liste(e)[rang(e)]); e._fin = null; marquer(e);
+      finir(e); e.innerHTML = face(liste(e)[rang(e)]); e._fin = null; marquer(e);
       const b = e.closest('button'); if (b) b.setAttribute('aria-keyshortcuts', 'ArrowLeft ArrowRight');
       for (const x of liste(e)) new Image().src = x.img;
     }
     if (l.length) relancer();
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) memo.main = false; relancer(); }); /* app remise au premier plan */
-  reduit.addEventListener('change', poser); addEventListener('resize', caler);
-  return { html, poser, regler: (o) => { if (o.bloque) bloque = o.bloque; } };
+  const surReduit = () => { if (!externe) poser(); };
+  if (reduit) {
+    if (reduit.addEventListener) reduit.addEventListener('change', surReduit);
+    else if (reduit.addListener) reduit.addListener(surReduit);
+  }
+  addEventListener('resize', caler);
+  return { html, poser, regler: (o) => { if (o.bloque) bloque = o.bloque; if (o.calme) { calme = o.calme; externe = true; } } };
 })();

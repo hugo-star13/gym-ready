@@ -207,6 +207,8 @@ t: {
 "Téléphone verrouillé, l’alarme ne peut pas sonner : garde l’écran allumé. Il s’éteint quand même après 10 minutes sans toucher.":"The alarm can’t ring while the phone is locked: keep the screen on. It still turns off after 10 minutes without a touch.",
 "En mode silencieux, l’alarme peut couper ta musique un instant.":"In silent mode, the alarm may briefly interrupt your music.",
 "Tester l’alarme":"Test the alarm",
+"Animations":"Animations",
+"Réduire les animations":"Reduce animations",
 "Version {0}":"Version {0}",
 "Pause finie":"Rest over",
 "{0} est en cours":"{0} is in progress",
