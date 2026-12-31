@@ -5,8 +5,13 @@ const progs = () => S.progs, prog = (id) => progs().find((p) => p.id === id);
 const seanceE = () => prog(V.id).seances.find((z) => z.id === V.s), placeE = () => seanceE().places.find((q) => q.k === V.k);
 const plages = (s) => { const l = s.map((x) => x[0] === x[1] ? x[0] : x[0] + '-' + x[1]); return s.length + ' × ' + (l.every((x) => x === l[0]) ? l[0] : l.join(', ')); };
 function maj2() { const p = installerProgrammes(S.progs, S.prog); if (p) S.prog = p.id; S.mod = Date.now(); garder(); }
+let CHERCHE = null, CHERCHE_LANG = '', ORDRE = null, ORDRE_LANG = '';
+let FAITS = null, FAITS_HIST = null, FAITS_LEN = -1, FAITS_LAST = null;
+let RECH_T = 0, PRECHAUFFE = 0;
+function annulerRech() { if (RECH_T) { clearTimeout(RECH_T); RECH_T = 0; } }
+function majRech() { annulerRech(); const le = $('#le'); if (le && V.p === 'choix') le.innerHTML = resultats(); }
 /* un exercice ajouté par la personne : pas d'image, mais des muscles comptés dans le bilan */
-function installerExos() { for (const [k, x] of Object.entries(S.exos)) { EX[k] = { n: x.n, c: x.c, m: MUSCLES[x.mu], mu: x.mu, alt: [], f: [x.mu], perso: 1, ...(x.d ? { d: 1 } : {}), ...(x.ms ? { ms: x.ms } : {}) }; TRAVAIL[k] = { p: [x.mu], s: [] }; } }
+function installerExos() { for (const [k, x] of Object.entries(S.exos)) { EX[k] = { n: x.n, c: x.c, m: MUSCLES[x.mu], mu: x.mu, alt: [], f: [x.mu], perso: 1, ...(x.d ? { d: 1 } : {}), ...(x.ms ? { ms: x.ms } : {}) }; TRAVAIL[k] = { p: [x.mu], s: [] }; } CHERCHE = null; ORDRE = null; }
 
 const tete = (titre, sous, ret) => `<header class="bande seance ed"><div class="hl"><button class="ret" data-a="${ret || 'remonter'}" aria-label="${L`Retour`}">${ico.ret}</button></div><h1>${titre}</h1>${sous ? `<p>${sous}</p>` : ''}</header>`;
 const ligneE = (a, v, corps, n, nom) => `<div class="li" data-glisse="${a}"><button data-a="${a}" data-v="${v}">${corps}</button>${n > 1 ? `<button class="mt poignee" data-a="deplacer" data-v="${v}" data-g="${a}" aria-label="${L`Déplacer ${nom}`}">${Glisser.ico}</button>` : ''}</div>`;
@@ -91,17 +96,32 @@ const plat = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,
 const GR = [[L`Pectoraux`, ['pec', 'dentele']], [L`Dos`, ['dos', 'trap', 'lombaires']], [L`Épaules`, ['delt_ant', 'delt_lat', 'delt_post', 'coiffe']], [L`Bras`, ['biceps', 'triceps', 'avant_bras']], [L`Cuisses`, ['quadris', 'ischios', 'adducteurs', 'flechisseurs_hanche']], [L`Fessiers`, ['fessiers', 'moyen_fessier']], [L`Mollets et tibias`, ['mollets', 'tibial']], [L`Abdos`, ['abdos', 'obliques']], [L`Cou`, ['cou']]];
 const PAGE = 60; /* les exercices courants d'abord, puis la suite à la demande */
 /* index refait quand un exercice personnel change ; ceux déjà pratiqués montent un peu */
-let CHERCHE = null, SIGNE = '';
+function getCherche() {
+  if (!CHERCHE || CHERCHE_LANG !== LANGUE) { CHERCHE_LANG = LANGUE; CHERCHE = chercheur(Object.entries(EX).map(([id, e]) => ({ id, n: e.n, en: e.en, m: [e.m, e.o].filter(Boolean), r: [e.r, e.fr].filter(Boolean) }))); }
+  return CHERCHE;
+}
+function getOrdre() {
+  if (!ORDRE || ORDRE_LANG !== LANGUE) { ORDRE_LANG = LANGUE; ORDRE = Object.keys(EX).sort((a, b) => (EX[b].perso || 0) - (EX[a].perso || 0) || EX[a].v1 - EX[b].v1 || EX[a].n.localeCompare(EX[b].n, LANGUE)); }
+  return ORDRE;
+}
+function getFaits() {
+  const h = S.hist, len = h.length, last = len ? h[len - 1] : null;
+  if (!FAITS || FAITS_HIST !== h || FAITS_LEN !== len || FAITS_LAST !== last) { FAITS_HIST = h; FAITS_LEN = len; FAITS_LAST = last; FAITS = new Set(h.flatMap((x) => x.ex.map((e) => e.id))); }
+  return FAITS;
+}
+function prechauffer() {
+  if ((CHERCHE && CHERCHE_LANG === LANGUE) || PRECHAUFFE) return;
+  const go = () => { PRECHAUFFE = 0; getCherche(); };
+  PRECHAUFFE = typeof requestIdleCallback === 'function' ? requestIdleCallback(go, { timeout: 300 }) : setTimeout(go, 0);
+}
 function trouver(q, garde) {
-  const s = Object.entries(EX).map(([id, e]) => id + (e.perso ? e.n : '')).join();
-  if (s !== SIGNE) { SIGNE = s; CHERCHE = chercheur(Object.entries(EX).map(([id, e]) => ({ id, n: e.n, en: e.en, m: [e.m, e.o].filter(Boolean), r: [e.r, e.fr].filter(Boolean) }))); }
-  const faits = new Set(S.hist.flatMap((h) => h.ex.map((e) => e.id))); return CHERCHE(q, { garde, plus: (id) => (EX[id].perso ? 4 : 0) + (faits.has(id) ? 3 : 0) });
+  const faits = getFaits(); return getCherche()(q, { garde, plus: (id) => (EX[id].perso ? 4 : 0) + (faits.has(id) ? 3 : 0) });
 }
 function resultats() {
   const g = V.g === '' || V.g == null ? null : GR[V.g][1], non = V.but === 'ss' ? placeE().id : V.but === 'imp' && V.v.endsWith('.s') ? cibleI(V.v.slice(0, -2)).id : '';
   const uNon = !non ? '' : V.but === 'imp' ? uniteI(V.v.slice(0, -2)) : placeE().u;
   const garde = (id) => id !== non && !EX[id].retire && (!non || memeCompte(non, id, uNon)) && (!g || EX[id].f.some((m) => g.includes(m)));
-  const vide = !plier(V.q), r = vide ? { ids: [] } : trouver(V.q, garde), l = vide ? Object.keys(EX).filter(garde).sort((a, b) => (EX[b].perso || 0) - (EX[a].perso || 0) || EX[a].v1 - EX[b].v1 || EX[a].n.localeCompare(EX[b].n, LANGUE)) : r.ids, n = V.nb || PAGE;
+  const vide = !plier(V.q), r = vide ? { ids: [] } : trouver(V.q, garde), l = vide ? getOrdre().filter(garde) : r.ids, n = V.nb || PAGE;
   return (l.length ? `<p class="aide combien">${r.proche ? L`Est-ce que tu cherchais…` : plur(l.length, 'exercice')}</p>` : '') + l.slice(0, n).map((id) => `<div class="li"><button data-a="prendreE" data-v="${id}" ${V.sel ? `aria-pressed="${V.sel.includes(id)}"` : ''}>${vignette(id)}<div><b>${EX[id].n}</b><span>${EX[id].m}</span></div>${V.sel ? `<i class="coche" aria-hidden="true">${coche}</i>` : ''}</button></div>`).join('') + (l.length > n ? `<button class="gris suite2" data-a="suite">${L`Voir la suite`}</button>` : '') || `<p class="aide" style="padding-top:18px">${L`Aucun exercice trouvé. Tu peux créer le tien.`}</p>`;
 }
 const coche = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>';
@@ -112,6 +132,7 @@ function barreChoix() {
   return `${placesLibres() ? '' : `<p class="aide">${L`Maximum atteint : ${LIM.places} exercices par séance.`}</p>`}<button class="gros" data-a="ajsel">${L`Ajouter ${plur(V.sel.length, 'exercice')}`}</button>${creer('lien fin')}`;
 }
 function pChoix() {
+  annulerRech(); prechauffer();
   return `<div class="scr">${tete(V.but === 'ss' ? L`Exercice à enchaîner` : V.sel ? L`Choisis tes exercices` : L`Choisis un exercice`, V.but === 'imp' ? L`Pour : ${cibleI(V.v).nom}` : seanceE().n)}<div class="cherche"><label class="txt"><input id="qe" type="search" placeholder="${L`Rechercher`}" autocomplete="off" enterkeyhint="search" aria-label="${L`Rechercher un exercice`}" value="${propre(V.q, 40)}"></label><label class="txt"><select id="ge" aria-label="${L`Muscle`}"><option value="">${L`Tous les muscles`}</option>${GR.map((q, i) => `<option value="${i}" ${String(i) === V.g ? 'selected' : ''}>${q[0]}</option>`).join('')}</select></label></div><div class="choix${V.sel ? ' multi' : ''}" id="le">${resultats()}</div><div class="bas colle" id="bc">${barreChoix()}</div></div>`;
 }
 const compte2 = (x) => x.ms === 'cardio' ? 'c' : x.ms ? 'm' : x.d ? '1' : '';
@@ -125,9 +146,10 @@ const reglerProfondeur = () => Object.assign(PROF, { progs: 1, prog: 2, import: 
 const dessus = () => V.but === 'imp' ? { p: 'apercu' } : ({ import: { p: 'progs' }, apercu: { p: 'import' }, progs: { p: 'home' }, prog: { p: 'progs' }, seanceE: { p: 'prog', id: V.id }, placeE: { p: 'seanceE', id: V.id, s: V.s }, choix: V.k ? { p: 'placeE', id: V.id, s: V.s, k: V.k } : { p: 'seanceE', id: V.id, s: V.s } })[V.p];
 
 const ACTIONS_E = { ...ACTIONS_I,
-  suite() { V.nb = (V.nb || PAGE) + PAGE; $('#le').innerHTML = resultats(); },
-  accueil() { V = { p: 'home' }; dessiner(); },
+  suite() { annulerRech(); V.nb = (V.nb || PAGE) + PAGE; $('#le').innerHTML = resultats(); },
+  accueil() { annulerRech(); V = { p: 'home' }; dessiner(); },
   remonter() {
+    annulerRech();
     if (V.but === 'imp') return retourI();
     /* séance ouverte pour y choisir des exercices, puis quittée sans rien prendre : on n'en garde pas de coquille vide */
     if (V.p === 'choix' && V.sel && V.sel.length && !V.but) return ouvrir({ t: L`Ajouter ${plur(V.sel.length, 'exercice')} ?`, p: L`Tu les as cochés sans les ajouter.`, ok: L`Ajouter`, fn: () => ACTIONS_E.ajsel(), no: L`Continuer à choisir`, alt: L`Ne rien ajouter`, falt: () => { V.sel = []; ACTIONS_E.remonter(); } });
@@ -146,6 +168,7 @@ const ACTIONS_E = { ...ACTIONS_I,
   deplacer(v, b) { feuilleDeplacer(b.dataset.g, v); }, bouge(v, b) { const g = b.dataset.g, i = listeE(g).findIndex((q) => (g === 'seanceE' ? q.id : q.k) === v); deplacerE(g, i, i + +b.dataset.s); feuilleDeplacer(g, v); },
   ajplace() { V = { p: 'choix', id: V.id, s: V.s, sel: [] }; dessiner(); }, changerE() { V = { p: 'choix', id: V.id, s: V.s, k: V.k }; dessiner(); }, sson() { V = { p: 'choix', id: V.id, s: V.s, k: V.k, but: 'ss' }; dessiner(); }, ssoff() { placeE().ss = ''; maj2(); dessiner(false); },
   prendreE(v, b) {
+    annulerRech();
     if (V.sel) {
       const i = V.sel.indexOf(v); if (i >= 0) V.sel.splice(i, 1); else if (placesLibres() > 0) V.sel.push(v); else return;
       if (!b) { V.q = ''; return dessiner(false); } /* exercice tout juste créé : la liste est refaite, il est en tête */
@@ -157,7 +180,7 @@ const ACTIONS_E = { ...ACTIONS_I,
     else if (V.k) { const q = placeE(); if (q.id !== v) { const avant = uniteDe(EX[q.id], q.u), u = uniteDe(EX[v], avant); if (u !== avant) { q.s = q.s.map(() => plageDe(v, u)); Object.assign(q, { ss: '', fin: '', warm: 0, mode: 'class' }); } for (const c of PLUS) delete q[c]; if (u !== cibles(EX[v])[0]) q.u = u; q.id = v; q.k = neufId('k'); if (q.ss === v) q.ss = ''; V.k = q.k; } }
     maj2(); V = { p: 'placeE', id: V.id, s: V.s, k: V.k }; dessiner();
   },
-  ajsel() { const z = seanceE(); /* un cardio se fait en général d'une traite : une seule série */
+  ajsel() { annulerRech(); const z = seanceE(); /* un cardio se fait en général d'une traite : une seule série */
     for (const id of V.sel) { const e = EX[id]; z.places.push({ k: neufId('k'), id, s: (e.ms === 'cardio' ? [0] : [0, 0, 0]).map(() => plageDe(id)), r: 90, mode: 'class', note: '', warm: !z.places.length && uniteDe(e) === 'reps' && e.c && e.c !== 'lest' && !sansKg(e.c) ? 1 : 0, fin: '', ss: '' }); } maj2(); V = { p: 'seanceE', id: V.id, s: V.s }; dessiner(); },
   plageE(v) { const q = placeE(), x = v.split('-').map(Number); q.s = q.s.map(() => x.slice()); maj2(); dessiner(false); }, detailE() { V.det = 1; dessiner(false); },
   serieE(v) { const s = placeE().s; if (+v > 0) s.push(s[s.length - 1].slice()); else s.pop(); maj2(); dessiner(false); },
@@ -194,7 +217,7 @@ function ouvrirSeance(p, neuf) { const z = { id: neufId('s'), n: nomSeance(p), j
 const titrer = (n) => { const h = $('#app h1'); setTimeout(() => { h.textContent = n; }, 300); };
 /* champs de l'éditeur : l'écran n'est pas redessiné, sinon le bouton touché juste après serait perdu */
 document.addEventListener('change', (e) => {
-  const t = e.target, c = t.dataset.c; if (t.id === 'ge') { V.g = t.value; V.nb = 0; $('#le').innerHTML = resultats(); return; } if (!c || !V.id) return;
+  const t = e.target, c = t.dataset.c; if (t.id === 'ge') { V.g = t.value; V.nb = 0; majRech(); return; } if (!c || !V.id) return;
   if (c === 'prog') { const p = prog(V.id); p.n = propre(t.value, 30) || p.n; t.value = p.n; titrer(p.n); }
   else if (c === 'seance') { const z = seanceE(); z.n = propre(t.value, 18) || z.n; t.value = z.n; titrer(z.n); }
   else if (c === 'jour') seanceE().j = +t.value;
@@ -204,7 +227,7 @@ document.addEventListener('change', (e) => {
     t.closest('.edit').querySelectorAll('.puces button').forEach((b) => b.setAttribute('aria-pressed', String(q.s.every((y) => y.join('-') === b.dataset.v)))); }
   maj2();
 });
-document.addEventListener('input', (e) => { if (e.target.id === 'qe') { V.q = e.target.value; V.nb = 0; $('#le').innerHTML = resultats(); } });
+document.addEventListener('input', (e) => { if (e.target.id === 'qe') { V.q = e.target.value; V.nb = 0; if (!plier(V.q)) majRech(); else { annulerRech(); RECH_T = setTimeout(majRech, 100); } } });
 /* clavier ouvert pendant une recherche : en-tête réduit, pour voir plus de résultats ; « Ajouter » reste au-dessus du clavier, qui recouvre la page sur iPhone */
 let pousse = 0; const HAUT0 = Math.max(innerHeight, 1);
 function serrer() {
@@ -216,4 +239,4 @@ function serrer() {
 for (const n of ['focusin', 'focusout']) document.addEventListener(n, serrer);
 window.addEventListener('resize', serrer); if (window.visualViewport) { visualViewport.addEventListener('resize', serrer); visualViewport.addEventListener('scroll', serrer); }
 document.addEventListener('focusin', (e) => { if (e.target.matches('.sr input,.opt input,#qe') && e.target.value) setTimeout(() => e.target.select(), 0); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('.txt input,.sr input,.opt input')) { e.preventDefault(); e.target.blur(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('.txt input,.sr input,.opt input')) { if (e.target.id === 'qe' && RECH_T) majRech(); e.preventDefault(); e.target.blur(); } });
