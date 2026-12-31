@@ -603,9 +603,9 @@ function pHist() {
   <h2>${L`Séances`}</h2>${S.hist.map((h, i) => [h, i]).reverse().slice(0, nm).map(([h, i]) => `<button class="se" data-a="bilan" data-v="${i}"><b>${nomH(h)}</b><span>${jourC(h.t)}, ${duree(h.dur)}</span>${ico.sui}</button>`).join('')}${S.hist.length > nm ? `<button class="gris suite2" data-a="suiteH" data-v="nm" data-i="40">${L`Voir la suite`}</button>` : ''}</div>${nav('hist')}</div>`;
 }
 function pReg() {
-  const g = S.reg, st = (k, n) => `<div class="opt"><span>${n}</span><button class="pm" data-a="pas" data-k="${k}" data-v="-1" aria-label="${L`Diminuer, ${n}`}">−</button><b>${k === 'aide' ? '−' : '+'}${fmtKg(g[k])} kg</b><button class="pm" data-a="pas" data-k="${k}" data-v="1" aria-label="${L`Augmenter, ${n}`}">+</button></div>`;
+  const g = S.reg, lg = V.langue || LANGUE, st = (k, n) => `<div class="opt"><span>${n}</span><button class="pm" data-a="pas" data-k="${k}" data-v="-1" aria-label="${L`Diminuer, ${n}`}">−</button><b>${k === 'aide' ? '−' : '+'}${fmtKg(g[k])} kg</b><button class="pm" data-a="pas" data-k="${k}" data-v="1" aria-label="${L`Augmenter, ${n}`}">+</button></div>`;
   const sw = (k, n) => `<button class="opt" role="switch" aria-checked="${g[k]}" data-a="bascule" data-v="${k}"><span>${n}</span><i class="sw"><i></i></i></button>`;
-  return `<div class="scr"><div class="page"><h1>${L`Paramètres`}</h1><label class="txt">${L`Ton prénom`}<input id="nom" type="text" maxlength="20" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" value="${g.nom}"></label><p class="aide">${L`Il s’affiche sur l’accueil.`}</p><h2>${L`Langue`}</h2><div role="radiogroup" aria-label="${L`Langue`}">${Object.entries(LANGUES).map(([k, t]) => `<button class="rad" role="radio" lang="${k}" aria-checked="${LANGUE === k}" data-a="langue" data-v="${k}"><i></i><span>${t}</span></button>`).join('')}</div><h2>${L`Personnage des images`}</h2><div class="deux">${[['h', L`Homme`], ['f', L`Femme`]].map((q) => `<button class="perso" data-a="sexe" data-v="${q[0]}" aria-pressed="${g.sexe === q[0]}"><img src="img/squat_${q[0]}.webp" alt=""><span>${q[1]}</span></button>`).join('')}</div>
+  return `<div class="scr"><div class="page"><h1>${L`Paramètres`}</h1><label class="txt">${L`Ton prénom`}<input id="nom" type="text" maxlength="20" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" value="${g.nom}"></label><p class="aide">${L`Il s’affiche sur l’accueil.`}</p>${radios(L`Langue`, 'langue', Object.entries(LANGUES).map(([k, t]) => [k, t, k]), lg)}${lg !== LANGUE ? `<button class="gros" data-a="appliquerLangue">${L`Enregistrer`}</button>` : ''}<h2>${L`Personnage des images`}</h2><div class="deux">${[['h', L`Homme`], ['f', L`Femme`]].map((q) => `<button class="perso" data-a="sexe" data-v="${q[0]}" aria-pressed="${g.sexe === q[0]}"><img src="img/squat_${q[0]}.webp" alt=""><span>${q[1]}</span></button>`).join('')}</div>
   <h2>${L`Quand l’objectif est atteint`}</h2>${st('barre', L`Barre, disques ou lest`)}${st('haltere', L`Par haltère`)}${st('machine', L`Machine à poids`)}${st('aide', L`Aide aux tractions`)}<h2>${L`Ton poids`}</h2><p class="aide">${L`Il sert à calculer les tractions lestées et assistées.`}</p>${champ('poids', g.poids ? fmtKg(g.poids) : '')}<h2>${L`Pendant la séance`}</h2>${sw('ech', L`Séries d’échauffement`)}${sw('son', L`Alarme en fin de pause`)}${g.son ? sw('fort', L`Sonner même en mode silencieux`) : ''}${sw('eveil', L`Garder l’écran allumé`)}<p class="aide sous">${L`Téléphone verrouillé, l’alarme ne peut pas sonner : garde l’écran allumé. Il s’éteint quand même après 10 minutes sans toucher.`}${g.fort ? ' ' + L`En mode silencieux, l’alarme peut couper ta musique un instant.` : ''}</p>${g.son ? `<button class="gris" data-a="essai">${L`Tester l’alarme`}</button>` : ''}
   <h2>${L`Sauvegarde`}</h2><p class="aide">${L`Un seul fichier garde tous tes programmes, tes charges, ta progression et tes réglages. Restaure-le ici si tu changes d’appareil ou si tu réinstalles l’app.`}</p><p class="aide">${etatSauv()}</p><div class="deux"><button class="gris" data-a="exporter">${L`Sauvegarder`}</button><button class="gris" data-a="importer">${L`Restaurer`}</button></div><button class="lien fin" data-a="nouveautes">${L`Version ${VERSION}`}, ${min1(L`Nouveautés`)}</button></div>${nav('reg')}</div>`;
 }
@@ -619,7 +619,7 @@ function dessiner(...haut0) {
   /* fin de séance : l'encart s'ouvre sur le dernier écran, le résumé vient après */
   if (V.fete) { const f = V.fete; delete V.fete; return EncartFin.montrer(f).then(() => dessiner()); }
   const p = { acc: pAccueil, home: pHome, voir: pVoir, set: pSet, rest: pRest, plan: pPlan, bilan: pBilan, hist: pHist, reg: pReg, ...ECRANS_E }[V.p];
-  const avant = AFF, ici = ecran(); AFF = ici; const f = document.activeElement, choix = f && f.closest('#app') && f.dataset.a ? { ...f.dataset, gros: f.matches('.gros') } : null;
+  const avant = AFF, ici = ecran(); AFF = ici; const f = document.activeElement, choix = f && f.closest('#app') && f.dataset.a ? { ...f.dataset, gros: f.matches('.gros'), radio: f.type === 'radio' ? [f.name, f.value] : null } : null;
   const bouger = avant && avant.k !== ici.k && haut !== false && !calme ? passage(avant, ici) : null;
   $('#app').innerHTML = p(); animer(); viser(avant && avant.k !== ici.k, choix); if (haut !== false) window.scrollTo(0, 0);
   Aide3D.proposer(premiereSerie() ? $('.vis .an') : null, W() && W().t, L`Astuce : fais glisser un doigt sur le personnage pour le voir sous un autre angle.`, calme);
@@ -631,7 +631,7 @@ function dessiner(...haut0) {
 const premiereSerie = () => { const w = W(); return V.p === 'set' && !w.fin && !w.retour && w.cur.i === 0 && !echauffe(w.cur.s) && !w.slots.some((s) => s.data.some((d) => d.some((q) => q.done))); };
 /* l'écran est refait à chaque affichage : la sélection (VoiceOver, clavier) reste sur le même bouton, ou va au titre d'un nouvel écran */
 function viser(neuf, c) {
-  if (!neuf && !c) return; const l = neuf ? [] : [...document.querySelectorAll('#app [data-a]:not(:disabled)')], e = l.find((b) => ['a', 'v', 'k', 'x', 'i'].every((q) => b.dataset[q] === c[q])) || (!neuf && c.gros && l.filter((b) => b.matches('.gros')).pop()) || $('#app h1');
+  if (!neuf && !c) return; const l = neuf ? [] : [...document.querySelectorAll('#app [data-a]:not(:disabled)')], e = (!neuf && c.radio && l.find((b) => b.type === 'radio' && b.name === c.radio[0] && b.value === c.radio[1])) || l.find((b) => ['a', 'v', 'k', 'x', 'i'].every((q) => b.dataset[q] === c[q])) || (!neuf && c.gros && l.filter((b) => b.matches('.gros')).pop()) || $('#app h1');
   if (e) { if (e.matches('h1')) e.tabIndex = -1; e.focus({ preventScroll: true }); }
 }
 const teinter = () => Pont.teinte(document.documentElement.classList.contains('nuit') ? '#000000' : '#161616');
@@ -731,7 +731,8 @@ const A = Object.assign({}, ACTIONS_E, {
   henr() { enregistrerCorrection(); },
   suppr(v) { ouvrir({ t: L`Supprimer cette séance ?`, p: L`Ses charges ne compteront plus dans ton historique ni dans les suggestions. C’est définitif.`, ok: L`Supprimer`, fn: () => { S.hist.splice(+v, 1); garder(); V = { p: 'hist' }; dessiner(); } }); },
   /* les textes sont choisis au chargement de la page ; ceux que la personne a tapés ne changent pas */
-  langue(v) { if (v === LANGUE) return; S.reg.langue = v; if (S.w) S.w.langue = 1; garder(); location.reload(); },
+  langue(v) { V.langue = v; dessiner(false); },
+  appliquerLangue() { const v = V.langue; if (!v || v === LANGUE) return; S.reg.langue = v; if (S.w) S.w.langue = 1; garder(); location.reload(); },
   sexe(v) { S.reg.sexe = v; garder(); dessiner(false); Pont.horsLigne(v); },
   pas(v, b) { const k = b.dataset.k; S.reg[k] = Math.min(20, Math.max(.5, r2(S.reg[k] + v * .5))); garder(); dessiner(false); },
   bascule(v) { S.reg[v] = !S.reg[v]; garder(); dessiner(false); },
@@ -756,7 +757,7 @@ window.recuFichier = (t) => {
 window.exportFini = (ok) => { if (ok) { S.exp = Date.now(); S.plus = 0; garder(); dessiner(false); } ouvrir({ t: ok ? L`Sauvegarde enregistrée` : L`Export non terminé`, p: ok ? L`Garde ce fichier ailleurs que sur ce téléphone, par exemple dans iCloud Drive.` : L`Le fichier n’a pas pu être enregistré. Réessaie.`, ok: L`Compris`, no: L`Fermer` }); };
 
 $('#modale').addEventListener('cancel', (e) => { e.preventDefault(); A.mno(); }); /* touche Échap */
-document.addEventListener('click', (e) => { if (FIGE) return; if (e.target.id === 'modale') return A.mno(); const b = e.target.closest('[data-a]'); if (b && !b.disabled && !tropTot(b.dataset.a) && !oubliee()) A[b.dataset.a](b.dataset.v, b); });
+document.addEventListener('click', (e) => { if (FIGE) return; if (e.target.id === 'modale') return A.mno(); const b = e.target.closest('[data-a]'); if (b && b.type !== 'radio' && !b.disabled && !tropTot(b.dataset.a) && !oubliee()) A[b.dataset.a](b.dataset.v, b); });
 /* « Oui, … kg » tombe là où était « Valider » : le second appui d'un double appui ne doit pas confirmer */
 const tropTot = (a) => a === 'mok' && !!M && !!M.inverse && performance.now() - M.t0 < 600;
 /* + et − laissent le clavier ouvert : sans cela l'écran descend et l'appui suivant tombe sur une série */
@@ -791,7 +792,7 @@ document.addEventListener('focusout', (e) => {
   if (suspect(kg, avantCorr, c)) return ouvrir({ inverse: 1, t: L`${fmtKg(kg)} kg, c’est bien ça ?`, p: L`Tu avais validé ${fmtKg(avantCorr)} kg.`, ok: L`Oui, ${fmtKg(kg)} kg`, no: L`Corriger`, fn: () => { serie(f).kg = kg; mettre(); }, non: () => { const i = $('#ckg'); if (i) i.focus(); } });
   serie(f).kg = kg; mettre();
 });
-document.addEventListener('change', (e) => { const t = e.target; if (t.id === 'poids' && t.value && !S.reg.poids) refuser(t, L`Entre un poids entre 30 et 250 kg. Celui-ci n’est pas enregistré.`); if (e.target.id === 'fx') { FX = e.target.value; dessiner(false); } });
+document.addEventListener('change', (e) => { const t = e.target; if (t.matches('input[type=radio][data-a]') && !FIGE && !t.disabled && !oubliee()) return A[t.dataset.a](t.value, t); if (t.id === 'poids' && t.value && !S.reg.poids) refuser(t, L`Entre un poids entre 30 et 250 kg. Celui-ci n’est pas enregistré.`); if (e.target.id === 'fx') { FX = e.target.value; dessiner(false); } });
 /* le clavier ne doit pas cacher le bouton de validation */
 function visible() { const f = () => { const i = document.activeElement; if (!i || !i.matches('.champ input')) return; const z = i.closest('section'), b = z && (z.querySelector('.gros') || z.querySelector('#cm')); if (b) { const r = b.getBoundingClientRect(), h = (window.visualViewport ? visualViewport.height : innerHeight); if (r.bottom > h - 10) window.scrollBy(0, r.bottom - h + 14); } }; setTimeout(f, 60); setTimeout(f, 350); }
 window.addEventListener('resize', visible);
