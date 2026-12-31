@@ -63,7 +63,7 @@ function reglageSeries(q) {
   ${det ? q.s.map((x, i) => ligne(i, x, L`Série ${i + 1}`)).join('') : ligne('tout', q.s[0], nom) + (n > 1 ? `<button class="lien fin" data-a="detailE">${L`Régler série par série`}</button>` : '')}`;
 }
 const titreSeries = (k) => ({ reps: L`Séries et reps`, sec: L`Séries et secondes`, min: L`Séries et minutes`, m: L`Séries et mètres`, km: L`Séries et kilomètres`, kcal: L`Séries et calories` })[k];
-const radios = (titre, action, choix, actuel) => `<h2>${titre}</h2><div role="radiogroup" aria-label="${titre}">${choix.map(([v, t]) => `<button class="rad" role="radio" aria-checked="${actuel === v}" data-a="${action}" data-v="${v}"><i></i><span>${t}</span></button>`).join('')}</div>`;
+const radios = (titre, action, choix, actuel) => `<fieldset class="radg"><legend>${titre}</legend>${choix.map(([v, t, lg]) => `<label class="rad"${lg ? ` lang="${lg}"` : ''}><input class="vh" type="radio" name="${action}" value="${v}" data-a="${action}" data-v="${v}"${actuel === v ? ' checked' : ''}><i></i><span>${t}</span></label>`).join('')}</fieldset>`;
 /* une valeur entre − et +, comme la pause */
 const rang = (nom, action, pas, valeur, moins, plus) => `<div class="opt"><span>${nom}</span><button class="pm" data-a="${action}" data-v="-${pas}" aria-label="${moins}">−</button><b>${valeur}</b><button class="pm" data-a="${action}" data-v="${pas}" aria-label="${plus}">+</button></div>`;
 /* « Mêmes réglages pour toute la séance » : nombre de séries, reps et pause sont copiés sur les autres exercices en reps, rien d'autre.
