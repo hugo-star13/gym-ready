@@ -52,4 +52,6 @@ html{touch-action:manipulation}
 .li img,.prop img,.vars img,.lg .ligne img,.ligne img{width:var(--v);height:var(--v)}
 .feuille h3{font-size:17px;font-weight:750;margin-top:4px}.feuille ul{line-height:1.45;margin:0 0 8px;padding-left:20px}.feuille ul li{list-style:disc}
 .puces{display:flex;flex-wrap:wrap;gap:6px;padding:10px 0 4px}.puces button{flex:1;min-width:48px;min-height:44px;border:2px solid var(--texte);border-radius:4px;font-weight:700}.puces button[aria-pressed=true]{background:var(--texte);color:var(--fond)}
+.puces.filtres{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:0 -20px;padding:0 20px}.puces.filtres::-webkit-scrollbar{display:none}.puces.filtres button{flex:none;white-space:nowrap;padding:0 12px}
+.nom-neuf input{border-color:var(--c);background:var(--cl)}.nom-aide{margin:6px 0 0}
 .coche{display:grid;place-items:center;width:28px;height:28px;margin-left:auto;border:2px solid var(--texte);border-radius:4px;color:transparent;flex:none}[aria-pressed=true] .coche{background:var(--c);border-color:var(--c);color:var(--ct)}.bas .aide{margin:0 0 8px}

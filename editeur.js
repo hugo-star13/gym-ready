@@ -23,11 +23,12 @@ function pProgs() {
   return `<div class="scr">${tete(L`Programmes`, '', 'accueil')}<div class="edit">${progs().length ? '' : `<p class="aide">${L`Aucun programme pour l’instant. Importe le tien ou crée-le.`}</p>`}${progs().map((p) => `<div class="li"><button data-a="prog" data-v="${p.id}"><div><b>${p.n}</b><span>${plur(p.seances.length, 'séance')}</span></div>${p.id === PROGRAMME.id ? `<em>${L`Utilisé`}</em>` : ''}${ico.sui}</button></div>`).join('')}</div><div class="bas colle"><button class="gros" data-a="importprog">${L`Importer avec un outil d’IA`}</button><button class="gris" data-a="creerprog">${L`Créer un programme`}</button>${S.progs.length ? `<button class="lien fin" data-a="exporter">${L`Sauvegarder tous mes programmes`}</button>` : ''}</div></div>`;
 }
 function pProg() {
-  const p = prog(V.id), pret = compiler(p).length, actif = PROGRAMME.id === p.id;
+  const p = prog(V.id), pret = compiler(p).length, actif = PROGRAMME.id === p.id, neuf = CREE === p.id;
   const det = (z) => z.places.length ? z.places.map((q) => EX[q.id].n).join(', ') : L`Aucun exercice`;
-  return `<div class="scr">${tete(p.n, actif ? L`Programme utilisé` : '')}<div class="edit"><label class="txt">${L`Nom du programme`}<input data-c="prog" maxlength="30" autocomplete="off" enterkeyhint="done" value="${p.n}"></label>
+  const bas = !actif ? `<div class="bas colle"><button class="gros" data-a="utiliser" ${pret ? '' : 'disabled'}>${pret ? L`Utiliser ce programme` : L`Ajoute un exercice pour l’utiliser`}</button></div>` : neuf && pret ? `<div class="bas colle"><button class="gros" data-a="finiP">${L`Terminer le programme`}</button></div>` : '';
+  return `<div class="scr">${tete(p.n, actif ? L`Programme utilisé` : '')}<div class="edit"><label class="txt${neuf ? ' nom-neuf' : ''}">${L`Nom du programme`}<input data-c="prog" maxlength="30" autocomplete="off" enterkeyhint="done" placeholder="${L`Ex. : Push Pull Legs`}" value="${p.n}"></label>${neuf ? `<p class="aide nom-aide">${L`Donne un nom à ton programme ou ajoute d’autres séances.`}</p>` : ''}
   <h2>${L`Séances`}</h2>${p.seances.map((z, i) => ligneE('seanceE', z.id, `<div><b>${z.n}${z.j ? ', ' + JOURS[z.j - 1].toLowerCase() : ''}</b><span>${det(z)}</span></div>`, p.seances.length, z.n)).join('') || `<p class="aide">${L`Ajoute une première séance, puis ses exercices.`}</p>`}
-  <button class="gris" data-a="ajseance" ${p.seances.length >= LIM.seances ? 'disabled' : ''}>${L`Ajouter une séance`}</button><button class="lien fin" data-a="copierprog">${L`Copier ce programme`}</button><button class="lien fin" data-a="supprog">${L`Supprimer ce programme`}</button></div>${actif ? '' : `<div class="bas colle"><button class="gros" data-a="utiliser" ${pret ? '' : 'disabled'}>${pret ? L`Utiliser ce programme` : L`Ajoute un exercice pour l’utiliser`}</button></div>`}</div>`;
+  <button class="gris" data-a="ajseance" ${p.seances.length >= LIM.seances ? 'disabled' : ''}>${L`Ajouter une séance`}</button><button class="lien fin" data-a="copierprog">${L`Copier ce programme`}</button><button class="lien fin" data-a="supprog">${L`Supprimer ce programme`}</button></div>${bas}</div>`;
 }
 const vignette = (id) => `<img src="${img(id)}" alt="" loading="lazy">`;
 /* écran d'une séance : la liste d'abord, puis « Terminé » ou la séance suivante */
@@ -36,7 +37,7 @@ function pSeanceE() {
   const p = prog(V.id), z = seanceE(), n = z.places.length, plein = n >= LIM.places;
   const corps = (q) => `${vignette(q.id)}<div><b>${EX[q.id].n}</b><span>${resume(q.id, q.s, uniteDe(EX[q.id], q.u), q.al)}, ${L`repos ${texteRepos(q.r)}`}</span>${precisTxt(q, q.id).length ? `<span>${precisTxt(q, q.id).join(', ')}</span>` : ''}${q.ss ? `<span>${L`En superset`}${DP}${EX[q.ss].n}</span>` : ''}</div>`;
   return `<div class="scr">${tete(z.n, p.n)}<div class="edit">${COPIE && COPIE.z === z ? noteCopie() : ''}${n ? `<p class="aide">${L`Touche un exercice pour régler séries, reps et pause.`}</p>` : ''}${z.places.map((q, i) => ligneE('placeE', q.k, corps(q), n, EX[q.id].n)).join('') || `<p class="aide">${L`Aucun exercice pour l’instant.`}</p>`}${n ? `<button class="gris" data-a="ajplace" ${plein ? 'disabled' : ''}>${L`Ajouter des exercices`}</button>` : ''}
-  <label class="txt" style="margin-top:24px">${L`Nom de la séance`}<input data-c="seance" maxlength="18" autocomplete="off" enterkeyhint="done" value="${z.n}"></label><label class="txt">${L`Jour`}<select data-c="jour"><option value="0">${L`Pas de jour fixe`}</option>${JOURS.map((j, i) => `<option value="${i + 1}" ${z.j === i + 1 ? 'selected' : ''}>${j}</option>`).join('')}</select></label><button class="lien fin" data-a="supseance">${L`Supprimer cette séance`}</button></div><div class="bas colle">${n ? `<button class="gros" data-a="finiS">${L`Terminé`}</button>${p.seances.length < LIM.seances ? `<button class="lien fin" data-a="ajseance">${L`Ajouter : ${nomSeance(p)}`}</button>` : ''}` : `<button class="gros" data-a="ajplace">${L`Ajouter des exercices`}</button>`}</div></div>`;
+  <label class="txt" style="margin-top:24px">${L`Nom de la séance`}<input data-c="seance" maxlength="18" autocomplete="off" enterkeyhint="done" value="${z.n}"></label><label class="txt">${L`Jour`}<select data-c="jour"><option value="0">${L`Pas de jour fixe`}</option>${JOURS.map((j, i) => `<option value="${i + 1}" ${z.j === i + 1 ? 'selected' : ''}>${j}</option>`).join('')}</select></label><button class="lien fin" data-a="supseance">${L`Supprimer cette séance`}</button></div><div class="bas colle">${n ? `<button class="gros" data-a="finiS">${L`Terminé`}</button>${p.seances.length < LIM.seances ? `<button class="gris" data-a="ajseance">${L`Ajouter : ${nomSeance(p)}`}</button>` : ''}` : `<button class="gros" data-a="ajplace">${L`Ajouter des exercices`}</button>`}</div></div>`;
 }
 /* ce que la case d'une série attend : reps, secondes, minutes, mètres, kilomètres ou calories */
 const sorte = (u, e, id) => u === 'reps' ? 'reps' : u === 's' ? e.ms === 'cardio' ? 'min' : 'sec' : u === 'm' ? enKm(e, id) ? 'km' : 'm' : 'kcal';
@@ -89,6 +90,8 @@ function pPlaceE() {
 /* choix d'un exercice : recherche sans accents, filtre par muscle */
 const plat = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').replace(/ł/g, 'l').replace(/[^a-z0-9]+/g, ' ');
 const GR = [[L`Pectoraux`, ['pec', 'dentele']], [L`Dos`, ['dos', 'trap', 'lombaires']], [L`Épaules`, ['delt_ant', 'delt_lat', 'delt_post', 'coiffe']], [L`Bras`, ['biceps', 'triceps', 'avant_bras']], [L`Cuisses`, ['quadris', 'ischios', 'adducteurs', 'flechisseurs_hanche']], [L`Fessiers`, ['fessiers', 'moyen_fessier']], [L`Mollets et tibias`, ['mollets', 'tibial']], [L`Abdos`, ['abdos', 'obliques']], [L`Cou`, ['cou']]];
+const ESSENTIELS = ['couche', 'squat', 'deadlift', 'ohp', 'tractions', 'row', 'incline_h', 'rdlbarre', 'presse', 'tract_lat', 'tirage_h', 'hip_thrust', 'laterales', 'curl', 'pompe', 'bulgares', 'legext', 'legcurl', 'couche_h', 'ohp_h'];
+const RANG_ESS = Object.fromEntries(ESSENTIELS.map((id, i) => [id, i]));
 const PAGE = 60; /* les exercices courants d'abord, puis la suite à la demande */
 /* index refait quand un exercice personnel change ; ceux déjà pratiqués montent un peu */
 let CHERCHE = null, SIGNE = '';
@@ -101,7 +104,10 @@ function resultats() {
   const g = V.g === '' || V.g == null ? null : GR[V.g][1], non = V.but === 'ss' ? placeE().id : V.but === 'imp' && V.v.endsWith('.s') ? cibleI(V.v.slice(0, -2)).id : '';
   const uNon = !non ? '' : V.but === 'imp' ? uniteI(V.v.slice(0, -2)) : placeE().u;
   const garde = (id) => id !== non && !EX[id].retire && (!non || memeCompte(non, id, uNon)) && (!g || EX[id].f.some((m) => g.includes(m)));
-  const vide = !plier(V.q), r = vide ? { ids: [] } : trouver(V.q, garde), l = vide ? Object.keys(EX).filter(garde).sort((a, b) => (EX[b].perso || 0) - (EX[a].perso || 0) || EX[a].v1 - EX[b].v1 || EX[a].n.localeCompare(EX[b].n, LANGUE)) : r.ids, n = V.nb || PAGE;
+  const vide = !plier(V.q), r = vide ? { ids: [] } : trouver(V.q, garde);
+  const faits = vide ? new Set(S.hist.flatMap((h) => h.ex.map((e) => e.id))) : null;
+  const rang = (id) => EX[id].perso ? 0 : faits.has(id) ? 1 : id in RANG_ESS ? 2 : BASE.has(id) ? 3 : 4;
+  const l = vide ? Object.keys(EX).filter(garde).sort((a, b) => rang(a) - rang(b) || (rang(a) === 2 ? RANG_ESS[a] - RANG_ESS[b] : 0) || EX[a].v1 - EX[b].v1 || EX[a].n.localeCompare(EX[b].n, LANGUE)) : r.ids, n = V.nb || PAGE;
   return (l.length ? `<p class="aide combien">${r.proche ? L`Est-ce que tu cherchais…` : plur(l.length, 'exercice')}</p>` : '') + l.slice(0, n).map((id) => `<div class="li"><button data-a="prendreE" data-v="${id}" ${V.sel ? `aria-pressed="${V.sel.includes(id)}"` : ''}>${vignette(id)}<div><b>${EX[id].n}</b><span>${EX[id].m}</span></div>${V.sel ? `<i class="coche" aria-hidden="true">${coche}</i>` : ''}</button></div>`).join('') + (l.length > n ? `<button class="gris suite2" data-a="suite">${L`Voir la suite`}</button>` : '') || `<p class="aide" style="padding-top:18px">${L`Aucun exercice trouvé. Tu peux créer le tien.`}</p>`;
 }
 const coche = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>';
@@ -112,7 +118,8 @@ function barreChoix() {
   return `${placesLibres() ? '' : `<p class="aide">${L`Maximum atteint : ${LIM.places} exercices par séance.`}</p>`}<button class="gros" data-a="ajsel">${L`Ajouter ${plur(V.sel.length, 'exercice')}`}</button>${creer('lien fin')}`;
 }
 function pChoix() {
-  return `<div class="scr">${tete(V.but === 'ss' ? L`Exercice à enchaîner` : V.sel ? L`Choisis tes exercices` : L`Choisis un exercice`, V.but === 'imp' ? L`Pour : ${cibleI(V.v).nom}` : seanceE().n)}<div class="cherche"><label class="txt"><input id="qe" type="search" placeholder="${L`Rechercher`}" autocomplete="off" enterkeyhint="search" aria-label="${L`Rechercher un exercice`}" value="${propre(V.q, 40)}"></label><label class="txt"><select id="ge" aria-label="${L`Muscle`}"><option value="">${L`Tous les muscles`}</option>${GR.map((q, i) => `<option value="${i}" ${String(i) === V.g ? 'selected' : ''}>${q[0]}</option>`).join('')}</select></label></div><div class="choix${V.sel ? ' multi' : ''}" id="le">${resultats()}</div><div class="bas colle" id="bc">${barreChoix()}</div></div>`;
+  const g = V.g === '' || V.g == null ? '' : String(V.g);
+  return `<div class="scr">${tete(V.but === 'ss' ? L`Exercice à enchaîner` : V.sel ? L`Choisis tes exercices` : L`Choisis un exercice`, V.but === 'imp' ? L`Pour : ${cibleI(V.v).nom}` : seanceE().n)}<div class="cherche"><label class="txt"><input id="qe" type="search" placeholder="${L`Rechercher`}" autocomplete="off" enterkeyhint="search" aria-label="${L`Rechercher un exercice`}" value="${propre(V.q, 40)}"></label><div class="puces filtres" role="group" aria-label="${L`Muscle`}"><button data-a="filtreG" data-v="" aria-pressed="${g === ''}">${L`Tous les muscles`}</button>${GR.map((q, i) => `<button data-a="filtreG" data-v="${i}" aria-pressed="${String(i) === g}">${q[0]}</button>`).join('')}</div></div><div class="choix${V.sel ? ' multi' : ''}" id="le">${resultats()}</div><div class="bas colle" id="bc">${barreChoix()}</div></div>`;
 }
 const compte2 = (x) => x.ms === 'cardio' ? 'c' : x.ms ? 'm' : x.d ? '1' : '';
 function ficheExo(id) {
@@ -126,22 +133,25 @@ const dessus = () => V.but === 'imp' ? { p: 'apercu' } : ({ import: { p: 'progs'
 
 const ACTIONS_E = { ...ACTIONS_I,
   suite() { V.nb = (V.nb || PAGE) + PAGE; $('#le').innerHTML = resultats(); },
+  filtreG(v, b) { V.g = v; V.nb = 0; $('#le').innerHTML = resultats(); b.parentNode.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); },
   accueil() { V = { p: 'home' }; dessiner(); },
   remonter() {
     if (V.but === 'imp') return retourI();
     /* séance ouverte pour y choisir des exercices, puis quittée sans rien prendre : on n'en garde pas de coquille vide */
     if (V.p === 'choix' && V.sel && V.sel.length && !V.but) return ouvrir({ t: L`Ajouter ${plur(V.sel.length, 'exercice')} ?`, p: L`Tu les as cochés sans les ajouter.`, ok: L`Ajouter`, fn: () => ACTIONS_E.ajsel(), no: L`Continuer à choisir`, alt: L`Ne rien ajouter`, falt: () => { V.sel = []; ACTIONS_E.remonter(); } });
-    if (V.vide && !seanceE().places.length) { const p = prog(V.id); p.seances = p.seances.filter((z) => z.id !== V.s); if (V.vide.prog) S.progs = S.progs.filter((x) => x !== p); V = V.vide.de; maj2(); return dessiner(); }
+    if (V.vide && !seanceE().places.length) { const p = prog(V.id); p.seances = p.seances.filter((z) => z.id !== V.s); if (V.vide.prog) { S.progs = S.progs.filter((x) => x !== p); if (CREE === p.id) CREE = ''; } V = V.vide.de; maj2(); return dessiner(); }
     if (V.p === 'seanceE') COPIE = null;
+    if (V.p === 'prog' && CREE === V.id) CREE = '';
     V = dessus(); dessiner();
   }, progs() { V = { p: 'progs' }; dessiner(); },
   prog(v) { V = { p: 'prog', id: v }; dessiner(); }, seanceE(v) { V = { p: 'seanceE', id: V.id, s: v }; dessiner(); }, placeE(v) { V = { p: 'placeE', id: V.id, s: V.s, k: v }; dessiner(); },
   creerprog() { let n = L`Mon programme`, i = 2; while (progs().some((p) => p.n === n)) n = L`Mon programme` + ' ' + i++; const p = { id: neufId('p'), n, seances: [] }; S.progs.push(p); CREE = p.id; ouvrirSeance(p, true); },
   copierprog() { const o = prog(V.id), p = copierProgramme(o, propre(L`Copie de ${o.n}`, 30)); S.progs.push(p); maj2(); V = { p: 'prog', id: p.id }; dessiner(); },
-  supprog() { const p = prog(V.id); ouvrir({ t: L`Supprimer « ${p.n} » ?`, p: L`Tes séances déjà faites restent dans l’historique.`, ok: L`Supprimer`, fn: () => { S.progs = S.progs.filter((q) => q !== p); if (S.prog === p.id) S.prog = ''; maj2(); V = { p: 'progs' }; dessiner(); } }); },
-  utiliser() { const m = S.mod; S.prog = V.id; maj2(); S.mod = m; garder(); Pont.horsLigne(S.reg.sexe); V = { p: 'home' }; dessiner(); },
+  supprog() { const p = prog(V.id); ouvrir({ t: L`Supprimer « ${p.n} » ?`, p: L`Tes séances déjà faites restent dans l’historique.`, ok: L`Supprimer`, fn: () => { S.progs = S.progs.filter((q) => q !== p); if (S.prog === p.id) S.prog = ''; if (CREE === p.id) CREE = ''; maj2(); V = { p: 'progs' }; dessiner(); } }); },
+  utiliser() { const m = S.mod; if (CREE === V.id) CREE = ''; S.prog = V.id; maj2(); S.mod = m; garder(); Pont.horsLigne(S.reg.sexe); V = { p: 'home' }; dessiner(); },
   ajseance() { ouvrirSeance(prog(V.id)); },
-  finiS() { COPIE = null; if (CREE === V.id && PROGRAMME.id === V.id) { CREE = ''; V = { p: 'acc' }; } else V = { p: 'prog', id: V.id }; dessiner(); },
+  finiS() { COPIE = null; V = { p: 'prog', id: V.id }; dessiner(); },
+  finiP() { CREE = ''; V = { p: 'acc' }; dessiner(); },
   supseance() { const z = seanceE(), f = () => { const p = prog(V.id); p.seances = p.seances.filter((q) => q !== z); maj2(); V = { p: 'prog', id: V.id }; dessiner(); }; if (!z.places.length) return f(); ouvrir({ t: L`Supprimer « ${z.n} » ?`, p: L`Elle disparaît du programme. Tes séances déjà faites restent dans l’historique.`, ok: L`Supprimer`, fn: f }); },
   deplacer(v, b) { feuilleDeplacer(b.dataset.g, v); }, bouge(v, b) { const g = b.dataset.g, i = listeE(g).findIndex((q) => (g === 'seanceE' ? q.id : q.k) === v); deplacerE(g, i, i + +b.dataset.s); feuilleDeplacer(g, v); },
   ajplace() { V = { p: 'choix', id: V.id, s: V.s, sel: [] }; dessiner(); }, changerE() { V = { p: 'choix', id: V.id, s: V.s, k: V.k }; dessiner(); }, sson() { V = { p: 'choix', id: V.id, s: V.s, k: V.k, but: 'ss' }; dessiner(); }, ssoff() { placeE().ss = ''; maj2(); dessiner(false); },
@@ -194,7 +204,7 @@ function ouvrirSeance(p, neuf) { const z = { id: neufId('s'), n: nomSeance(p), j
 const titrer = (n) => { const h = $('#app h1'); setTimeout(() => { h.textContent = n; }, 300); };
 /* champs de l'éditeur : l'écran n'est pas redessiné, sinon le bouton touché juste après serait perdu */
 document.addEventListener('change', (e) => {
-  const t = e.target, c = t.dataset.c; if (t.id === 'ge') { V.g = t.value; V.nb = 0; $('#le').innerHTML = resultats(); return; } if (!c || !V.id) return;
+  const t = e.target, c = t.dataset.c; if (!c || !V.id) return;
   if (c === 'prog') { const p = prog(V.id); p.n = propre(t.value, 30) || p.n; t.value = p.n; titrer(p.n); }
   else if (c === 'seance') { const z = seanceE(); z.n = propre(t.value, 18) || z.n; t.value = z.n; titrer(z.n); }
   else if (c === 'jour') seanceE().j = +t.value;
@@ -215,5 +225,5 @@ function serrer() {
 }
 for (const n of ['focusin', 'focusout']) document.addEventListener(n, serrer);
 window.addEventListener('resize', serrer); if (window.visualViewport) { visualViewport.addEventListener('resize', serrer); visualViewport.addEventListener('scroll', serrer); }
-document.addEventListener('focusin', (e) => { if (e.target.matches('.sr input,.opt input,#qe') && e.target.value) setTimeout(() => e.target.select(), 0); });
+document.addEventListener('focusin', (e) => { if (e.target.matches('.sr input,.opt input,#qe,.nom-neuf input') && e.target.value) setTimeout(() => e.target.select(), 0); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('.txt input,.sr input,.opt input')) { e.preventDefault(); e.target.blur(); } });
