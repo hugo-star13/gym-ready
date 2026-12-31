@@ -23,11 +23,13 @@ function pProgs() {
   return `<div class="scr">${tete(L`Programmes`, '', 'accueil')}<div class="edit">${progs().length ? '' : `<p class="aide">${L`Aucun programme pour l’instant. Importe le tien ou crée-le.`}</p>`}${progs().map((p) => `<div class="li"><button data-a="prog" data-v="${p.id}"><div><b>${p.n}</b><span>${plur(p.seances.length, 'séance')}</span></div>${p.id === PROGRAMME.id ? `<em>${L`Utilisé`}</em>` : ''}${ico.sui}</button></div>`).join('')}</div><div class="bas colle"><button class="gros" data-a="importprog">${L`Importer avec un outil d’IA`}</button><button class="gris" data-a="creerprog">${L`Créer un programme`}</button>${S.progs.length ? `<button class="lien fin" data-a="exporter">${L`Sauvegarder tous mes programmes`}</button>` : ''}</div></div>`;
 }
 function pProg() {
-  const p = prog(V.id), pret = compiler(p).length, actif = PROGRAMME.id === p.id;
+  const p = prog(V.id), pret = compiler(p).length, actif = PROGRAMME.id === p.id, w = W();
   const det = (z) => z.places.length ? z.places.map((q) => EX[q.id].n).join(', ') : L`Aucun exercice`;
+  const bas = !actif ? `<div class="bas colle"><button class="gros" data-a="utiliser" ${pret ? '' : 'disabled'}>${pret ? L`Utiliser ce programme` : L`Ajoute un exercice pour l’utiliser`}</button></div>`
+    : pret ? `<div class="bas colle"><button class="gros" data-a="${w ? 'reprendre' : 'demarrer'}" ${w ? '' : `data-v="${prochaineSeance().s.id}"`}>${w ? L`Reprendre` : L`Commencer la séance`}</button></div>` : '';
   return `<div class="scr">${tete(p.n, actif ? L`Programme utilisé` : '')}<div class="edit"><label class="txt">${L`Nom du programme`}<input data-c="prog" maxlength="30" autocomplete="off" enterkeyhint="done" value="${p.n}"></label>
   <h2>${L`Séances`}</h2>${p.seances.map((z, i) => ligneE('seanceE', z.id, `<div><b>${z.n}${z.j ? ', ' + JOURS[z.j - 1].toLowerCase() : ''}</b><span>${det(z)}</span></div>`, p.seances.length, z.n)).join('') || `<p class="aide">${L`Ajoute une première séance, puis ses exercices.`}</p>`}
-  <button class="gris" data-a="ajseance" ${p.seances.length >= LIM.seances ? 'disabled' : ''}>${L`Ajouter une séance`}</button><button class="lien fin" data-a="copierprog">${L`Copier ce programme`}</button><button class="lien fin" data-a="supprog">${L`Supprimer ce programme`}</button></div>${actif ? '' : `<div class="bas colle"><button class="gros" data-a="utiliser" ${pret ? '' : 'disabled'}>${pret ? L`Utiliser ce programme` : L`Ajoute un exercice pour l’utiliser`}</button></div>`}</div>`;
+  <button class="gris" data-a="ajseance" ${p.seances.length >= LIM.seances ? 'disabled' : ''}>${L`Ajouter une séance`}</button><button class="lien fin" data-a="copierprog">${L`Copier ce programme`}</button><button class="lien fin" data-a="supprog">${L`Supprimer ce programme`}</button></div>${bas}</div>`;
 }
 const vignette = (id) => `<img src="${img(id)}" alt="" loading="lazy">`;
 /* écran d'une séance : la liste d'abord, puis « Terminé » ou la séance suivante */
@@ -115,14 +117,16 @@ function pChoix() {
   return `<div class="scr">${tete(V.but === 'ss' ? L`Exercice à enchaîner` : V.sel ? L`Choisis tes exercices` : L`Choisis un exercice`, V.but === 'imp' ? L`Pour : ${cibleI(V.v).nom}` : seanceE().n)}<div class="cherche"><label class="txt"><input id="qe" type="search" placeholder="${L`Rechercher`}" autocomplete="off" enterkeyhint="search" aria-label="${L`Rechercher un exercice`}" value="${propre(V.q, 40)}"></label><label class="txt"><select id="ge" aria-label="${L`Muscle`}"><option value="">${L`Tous les muscles`}</option>${GR.map((q, i) => `<option value="${i}" ${String(i) === V.g ? 'selected' : ''}>${q[0]}</option>`).join('')}</select></label></div><div class="choix${V.sel ? ' multi' : ''}" id="le">${resultats()}</div><div class="bas colle" id="bc">${barreChoix()}</div></div>`;
 }
 const compte2 = (x) => x.ms === 'cardio' ? 'c' : x.ms ? 'm' : x.d ? '1' : '';
-function ficheExo(id) {
-  const x = id ? S.exos[id] : V.but === 'imp' ? { n: cibleI(V.v).nom.slice(0, 40), c: cibleI(V.v).c || 'machine', mu: cibleI(V.v).mu || 'pec', ...ficheDe(uniteI(V.v)), ...(cibleI(V.v).c ? { c: cibleI(V.v).c } : {}) } : { n: '', c: 'machine', mu: 'pec' }, fige = id && S.hist.some((h) => h.ex.some((e) => e.id === id)), T = { machine: L`Machine ou poulie, poids affiché`, haltere: L`Haltères, poids d’un seul`, barre: L`Barre de 20 kg comprise`, disques: L`Machine à disques, total`, lest: L`Poids du corps, lest possible`, aide: L`Machine qui aide, comme les tractions` };
-  ouvrir({ html: `<h2>${id ? L`Modifier la fiche` : L`Créer un exercice`}</h2><label class="txt">${L`Nom`}<input id="xn" maxlength="40" autocomplete="off" enterkeyhint="done" value="${x.n}"></label><label class="txt">${L`Charge`}<select id="xc" ${fige ? 'disabled' : ''}>${Object.entries(T).map(([k, t]) => `<option value="${k}" ${x.c === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>${fige ? `<p>${L`La charge ne change plus : cet exercice a déjà un historique.`}</p>` : ''}<label class="txt">${L`Compté en`}<select id="xd" ${id ? 'disabled' : ''}>${[['', L`Reps`], ['1', L`Secondes`], ['m', L`Mètres`], ['c', L`Cardio : temps, distance ou calories`]].map(([v, t]) => `<option value="${v}" ${compte2(x) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label class="txt">${L`Muscle principal`}<select id="xm">${Object.entries(MUSCLES).map(([k, t]) => `<option value="${k}" ${x.mu === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label><button class="gros" data-a="gardexo" data-v="${id}">${L`Enregistrer`}</button><button class="gris" data-a="mno">${L`Annuler`}</button>` });
+function ficheExo(id, impV) {
+  const iv = impV || (V.but === 'imp' ? V.v : ''), ci = !id && iv ? cibleI(iv) : null;
+  const x = id ? S.exos[id] : ci ? { n: ci.nom.slice(0, 40), c: ci.c || 'machine', mu: ci.mu || '', ...ficheDe(uniteI(iv)), ...(ci.c ? { c: ci.c } : {}) } : { n: '', c: 'machine', mu: 'pec' }, fige = id && S.hist.some((h) => h.ex.some((e) => e.id === id)), T = { machine: L`Machine ou poulie, poids affiché`, haltere: L`Haltères, poids d’un seul`, barre: L`Barre de 20 kg comprise`, disques: L`Machine à disques, total`, lest: L`Poids du corps, lest possible`, aide: L`Machine qui aide, comme les tractions` };
+  const aide = ci && !ci.c && !ci.mu ? L`Précise la charge et le muscle principal pour enregistrer cet exercice.` : ci && !ci.c ? L`Précise la charge pour enregistrer cet exercice.` : ci && !ci.mu ? L`Précise le muscle principal pour enregistrer cet exercice.` : '';
+  ouvrir({ html: `<h2>${id ? L`Modifier la fiche` : L`Créer un exercice`}</h2>${aide ? `<p>${aide}</p>` : ''}<label class="txt">${L`Nom`}<input id="xn" maxlength="40" autocomplete="off" enterkeyhint="done" value="${x.n}"></label><label class="txt">${L`Charge`}<select id="xc" ${fige ? 'disabled' : ''}>${Object.entries(T).map(([k, t]) => `<option value="${k}" ${x.c === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>${fige ? `<p>${L`La charge ne change plus : cet exercice a déjà un historique.`}</p>` : ''}<label class="txt">${L`Compté en`}<select id="xd" ${id ? 'disabled' : ''}>${[['', L`Reps`], ['1', L`Secondes`], ['m', L`Mètres`], ['c', L`Cardio : temps, distance ou calories`]].map(([v, t]) => `<option value="${v}" ${compte2(x) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label class="txt">${L`Muscle principal`}<select id="xm">${x.mu ? '' : `<option value="" selected>${L`Choisir un muscle`}</option>`}${Object.entries(MUSCLES).map(([k, t]) => `<option value="${k}" ${x.mu === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label><button class="gros" data-a="gardexo" data-v="${id}"${impV ? ` data-imp="${impV}"` : ''}>${L`Enregistrer`}</button><button class="gris" data-a="mno">${L`Annuler`}</button>` });
 }
 const ECRANS_E = { import: pImport, apercu: pApercu, progs: pProgs, prog: pProg, seanceE: pSeanceE, placeE: pPlaceE, choix: pChoix };
 const reglerProfondeur = () => Object.assign(PROF, { progs: 1, prog: 2, import: 2, apercu: 3, seanceE: 3, placeE: 4, choix: 5 });
 /* où mène la flèche de retour */
-const dessus = () => V.but === 'imp' ? { p: 'apercu' } : ({ import: { p: 'progs' }, apercu: { p: 'import' }, progs: { p: 'home' }, prog: { p: 'progs' }, seanceE: { p: 'prog', id: V.id }, placeE: { p: 'seanceE', id: V.id, s: V.s }, choix: V.k ? { p: 'placeE', id: V.id, s: V.s, k: V.k } : { p: 'seanceE', id: V.id, s: V.s } })[V.p];
+const dessus = () => V.but === 'imp' ? { p: 'apercu', ...(V.de ? { de: V.de } : {}) } : ({ import: { p: V.de || 'progs' }, apercu: { p: 'import', ...(V.de ? { de: V.de } : {}) }, progs: { p: 'home' }, prog: { p: 'progs' }, seanceE: { p: 'prog', id: V.id }, placeE: { p: 'seanceE', id: V.id, s: V.s }, choix: V.k ? { p: 'placeE', id: V.id, s: V.s, k: V.k } : { p: 'seanceE', id: V.id, s: V.s } })[V.p];
 
 const ACTIONS_E = { ...ACTIONS_I,
   suite() { V.nb = (V.nb || PAGE) + PAGE; $('#le').innerHTML = resultats(); },
@@ -178,13 +182,15 @@ const ACTIONS_E = { ...ACTIONS_I,
   alE(v) { const q = placeE(), n = q.al ? q.al + +v : +v > 0 ? 360 : 0; if (n < ALLURE[0]) delete q.al; else q.al = Math.min(ALLURE[1], n); maj2(); dessiner(false); },
   pbE(v) { const q = placeE(), n = (q.pb || 0) + +v; if (n < 1) delete q.pb; else q.pb = Math.min(10, n); maj2(); dessiner(false); }, optE(v) { const q = placeE(); q[v] = q[v] ? '' : v === 'fin' ? 'drop' : 1; maj2(); dessiner(false); },
   supplace() { const z = seanceE(), q = placeE(); ouvrir({ t: L`Retirer cet exercice ?`, p: L`${EX[q.id].n} ne sera plus dans cette séance. Ton historique ne change pas.`, ok: L`Retirer`, fn: () => { z.places = z.places.filter((x) => x !== q); maj2(); V = { p: 'seanceE', id: V.id, s: V.s }; dessiner(); } }); },
-  editexo: ficheExo,
-  gardexo(id) {
+  editexo(v) { ficheExo(v); },
+  gardexo(id, b) {
     const n = propre($('#xn').value, 40); if (!n) { $('#xn').style.borderColor = 'var(--ca)'; return $('#xn').focus(); }
+    const mu = $('#xm').value; if (!mu) { $('#xm').style.borderColor = 'var(--ca)'; return $('#xm').focus(); }
     const k = id || neufId('x'), v = id ? compte2(S.exos[id]) : $('#xd').value, c = $('#xc').value, charge = c !== 'lest' && c !== 'aide';
     /* cardio : aucune charge ; distance : chargée seulement si le type de charge porte un poids */
-    S.exos[k] = { n, c: v === 'c' || v === 'm' && !charge ? '' : c, mu: $('#xm').value, ...(v === '1' ? { d: 1 } : v === 'm' ? { ms: charge ? 'charge_distance' : 'distance' } : v === 'c' ? { ms: 'cardio' } : {}) }; installerExos(); fermer();
-    if (id) { maj2(); dessiner(false); } else ACTIONS_E.prendreE(k);
+    S.exos[k] = { n, c: v === 'c' || v === 'm' && !charge ? '' : c, mu, ...(v === '1' ? { d: 1 } : v === 'm' ? { ms: charge ? 'charge_distance' : 'distance' } : v === 'c' ? { ms: 'cardio' } : {}) }; installerExos(); fermer();
+    const imp = b && b.dataset.imp;
+    if (imp) { placerI(imp, k); garder(); dessiner(false); } else if (id) { maj2(); dessiner(false); } else ACTIONS_E.prendreE(k);
   }
 };
 /* une séance neuve s'ouvre directement sur le choix des exercices */
