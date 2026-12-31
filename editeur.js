@@ -106,13 +106,15 @@ function resultats() {
 }
 const coche = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>';
 const placesLibres = () => LIM.places - seanceE().places.length - V.sel.length;
+function barreSel() {
+  if (!V.sel || !V.sel.length) return '';
+  return `${placesLibres() ? '' : `<p class="aide">${L`Maximum atteint : ${LIM.places} exercices par séance.`}</p>`}<button class="gros" data-a="ajsel">${L`Ajouter ${plur(V.sel.length, 'exercice')}`}</button>`;
+}
 function barreChoix() {
-  const creer = (c) => `<button class="${c}" data-a="editexo" data-v="">${L`Créer un exercice`}</button>`;
-  if (!V.sel || !V.sel.length) return creer('gris');
-  return `${placesLibres() ? '' : `<p class="aide">${L`Maximum atteint : ${LIM.places} exercices par séance.`}</p>`}<button class="gros" data-a="ajsel">${L`Ajouter ${plur(V.sel.length, 'exercice')}`}</button>${creer('lien fin')}`;
+  return `<button class="${V.sel && V.sel.length ? 'lien fin' : 'gris'}" data-a="editexo" data-v="">${L`Créer un exercice`}</button>`;
 }
 function pChoix() {
-  return `<div class="scr">${tete(V.but === 'ss' ? L`Exercice à enchaîner` : V.sel ? L`Choisis tes exercices` : L`Choisis un exercice`, V.but === 'imp' ? L`Pour : ${cibleI(V.v).nom}` : seanceE().n)}<div class="cherche"><label class="txt"><input id="qe" type="search" placeholder="${L`Rechercher`}" autocomplete="off" enterkeyhint="search" aria-label="${L`Rechercher un exercice`}" value="${propre(V.q, 40)}"></label><label class="txt"><select id="ge" aria-label="${L`Muscle`}"><option value="">${L`Tous les muscles`}</option>${GR.map((q, i) => `<option value="${i}" ${String(i) === V.g ? 'selected' : ''}>${q[0]}</option>`).join('')}</select></label></div><div class="choix${V.sel ? ' multi' : ''}" id="le">${resultats()}</div><div class="bas colle" id="bc">${barreChoix()}</div></div>`;
+  return `<div class="scr">${tete(V.but === 'ss' ? L`Exercice à enchaîner` : V.sel ? L`Choisis tes exercices` : L`Choisis un exercice`, V.but === 'imp' ? L`Pour : ${cibleI(V.v).nom}` : seanceE().n)}<div class="cherche"><label class="txt"><input id="qe" type="search" placeholder="${L`Rechercher`}" autocomplete="off" enterkeyhint="search" aria-label="${L`Rechercher un exercice`}" value="${propre(V.q, 40)}"></label><label class="txt"><select id="ge" aria-label="${L`Muscle`}"><option value="">${L`Tous les muscles`}</option>${GR.map((q, i) => `<option value="${i}" ${String(i) === V.g ? 'selected' : ''}>${q[0]}</option>`).join('')}</select></label><div class="choix-val" id="bcs">${barreSel()}</div></div><div class="choix${V.sel ? ' multi' : ''}" id="le">${resultats()}</div><div class="bas colle" id="bc">${barreChoix()}</div></div>`;
 }
 const compte2 = (x) => x.ms === 'cardio' ? 'c' : x.ms ? 'm' : x.d ? '1' : '';
 function ficheExo(id) {
@@ -149,7 +151,7 @@ const ACTIONS_E = { ...ACTIONS_I,
     if (V.sel) {
       const i = V.sel.indexOf(v); if (i >= 0) V.sel.splice(i, 1); else if (placesLibres() > 0) V.sel.push(v); else return;
       if (!b) { V.q = ''; return dessiner(false); } /* exercice tout juste créé : la liste est refaite, il est en tête */
-      b.setAttribute('aria-pressed', String(i < 0)); $('#bc').innerHTML = barreChoix(); const c = $('#qe'); if (document.activeElement === c) c.select(); return;
+      b.setAttribute('aria-pressed', String(i < 0)); $('#bcs').innerHTML = barreSel(); $('#bc').innerHTML = barreChoix(); const c = $('#qe'); if (document.activeElement === c) c.select(); return;
     }
     if (V.but === 'imp') { placerI(V.v, v); garder(); return retourI(); }
     if (V.but === 'ss') Object.assign(placeE(), { ss: v, fin: '' });

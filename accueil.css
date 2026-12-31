@@ -15,7 +15,7 @@ nav{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-height:600px){.reg1{min-height:0;grid-template-columns:minmax(0,1fr) 124px;padding-block:6px}.reg1 .cadre{height:124px}.reg1 strong{font-size:44px;margin:2px 0 4px}.reg1 b{font-size:16px}.sema strong,.pro1 .h strong{font-size:24px}}
 @media(max-height:759px){.poser+.reg1{min-height:0;grid-template-columns:minmax(0,1fr) 124px;padding-block:6px}.poser+.reg1 .cadre{height:124px}.poser+.reg1 strong{font-size:44px;margin:2px 0 4px}.acc .poser{padding-block:6px;font-size:15px;line-height:1.3}}
 /* téléphone couché : les tuiles gardent une hauteur lisible, la page défile */
-@media(orientation:landscape) and (max-height:500px){.plein{height:auto}.tuiles{grid-template-rows:none;grid-auto-rows:190px;flex:none}}
+@media(orientation:landscape) and (max-height:500px){.tuiles{grid-template-rows:none;grid-auto-rows:190px;flex:none}}
 .rap{flex-wrap:wrap;gap:0 24px}.rap p{flex:1 0 100%}.rap b{display:block}.rap button{min-height:44px}.rap button+button{color:var(--ca)}
 /* avis affiché sur un grand écran : le personnage laisse la place, rien ne passe sous la barre du bas */
 @media(min-height:760px){.poser+.reg1{min-height:0;padding-block:6px}.poser+.reg1 .cadre{min-height:96px}}
