@@ -21,7 +21,7 @@ function retires() {
 /* fin de la dernière série : max = nombre de reprises, garde = même charge, avec = exercice enchaîné */
 const FINS = Object.assign({ drop: { titre: (n) => L`Dégressive, baisse ${n}`, msg: L`Baisse la charge et repars sans repos, jusqu’à l’échec.`, valider: L`Valider la baisse`, max: 2 } }, PROGRAMME.fins);
 const DEPART = 'acc'; /* écran à l'ouverture ; « home » est l'écran des séances */
-let V = { p: DEPART }, M = null, FX = null; /* vue, fenêtre, exercice choisi dans l'historique */
+let V = { p: DEPART }, M = null, FX = null, HM = 'kg', HP = '10'; /* vue, fenêtre, exercice, mesure et période de l'historique */
 
 /* ---------- Outils ---------- */
 const $ = (q) => document.querySelector(q);
@@ -118,6 +118,9 @@ function corpsTxt(id, q, allure = true) {
 /* « 80 kg × 8 », « 50 cm × 5 » ; court : sans « kg », pour les tableaux et les listes */
 const faitTxt = (id, q, court, allure) => { const c = (court ? kgCourt : kgTxt)(EX[id].c, q.kg); return c ? c + '\u00a0×\u00a0' + corpsTxt(id, q, allure) : corpsTxt(id, q, allure); };
 const setTxt = (id, s) => faitTxt(id, s, true);
+const prNom = (k) => k === 'kg' ? L`Charge` : k === 'e1rm' ? L`1RM estimé` : L`Volume`;
+const badgesPr = (l) => l && l.length ? `<span class="prs">${l.map((k) => `<i class="pr">${L`PR`} · ${prNom(k)}</i>`).join('')}</span>` : '';
+const volTxt = (n) => Number(Math.round(n)).toLocaleString(LOCALE) + '\u00a0kg';
 /* l'objectif d'une série : « 8 à 12 reps », « 10 à 12 min », « 24 kg » n'en fait pas partie ; avec l'allure visée pour la course */
 function butTxt(z, id, i) {
   const e = EX[id], u = uPlace(z, id), [lo, hi] = plage(z, i); let x;
@@ -338,7 +341,8 @@ function terminer(fete = true) {
   const nom = w.def.n; S.w = null; if (!ex.length) { V = { p: DEPART }; garder(); return dessiner(); }
   const h = { sid: w.sid, n: nom, t: w.t, dur: Math.round(ecoule(w, oubli ? der : Date.now()) / 1000), tw: Math.round(w.tw || 0), tp: Math.round(w.tp || 0), pv: prevuesDe(w.sid) || undefined, ex, f: 2 }; S.hist.push(h); ranger(S.hist); garder();
   /* le streak à l'heure de début : une séance finie après minuit le dimanche compte dans sa semaine */
-  V = { p: 'bilan', i: S.hist.indexOf(h), neuf: true, fete: fete && { avant: streak(S.hist.filter((x) => x !== h), w.t), apres: streak(S.hist, w.t) } }; dessiner();
+  const prs = prsSeance(h, S.hist, EX, S.reg).total;
+  V = { p: 'bilan', i: S.hist.indexOf(h), neuf: true, fete: fete && { avant: streak(S.hist.filter((x) => x !== h), w.t), apres: streak(S.hist, w.t), prs } }; dessiner();
 }
 const reste = () => { let n = 0; W().slots.forEach((sl) => sl.data.forEach((d) => d.forEach((q) => { if (!q.done) n++; }))); return n; };
 
@@ -473,8 +477,8 @@ function pSet() {
   }
   const a = serie(o), [lo, hi] = plage(z, o.i), q = conseilDe(o), nb = sl.data[o.x].length;
   const nomS = (y) => z.ss ? `${EX[exId(o.s, y.x, y.i)].n} ${y.i + 1}` : L`Série ${y.i + 1}`;
-  const rang = (y) => { const b = serie({ s: o.s, x: y.x, i: y.i }), idy = exId(o.s, y.x, y.i), c = EX[idy].c, g = conseilDe({ s: o.s, x: y.x, i: y.i }), pv = b.done ? null : proposition({ s: o.s, x: y.x, i: y.i });
-    return `<button class="rang${b.done ? ' fait' : ''}" data-a="serie" data-x="${y.x}" data-v="${y.i}"><div><b>${nomS(y)}</b><span>${b.done ? (b.d ? '+ ' + b.d.map((m) => setTxt(idy, m)).join(', + ') : b.v && b.v !== sl.alt ? nomV(b.v) : L`Faite, touche 2 fois pour corriger`) : g && g.last ? L`Dernière fois : ${faitTxt(idy, g.last)}` : butTxt(z, idy, y.i)}</span></div><div class="rd"><strong>${b.done ? ico.ok + faitTxt(idy, b, false, false) : (g && g.up && pv === g.kg ? ico.up(18) : '') + (pv == null ? '' : kgTxt(c, pv))}</strong>${b.done || !(g && g.last) ? '' : `<span>${butTxt(z, idy, y.i)}</span>`}</div></button>`; };
+  const rang = (y) => { const b = serie({ s: o.s, x: y.x, i: y.i }), idy = exId(o.s, y.x, y.i), c = EX[idy].c, g = conseilDe({ s: o.s, x: y.x, i: y.i }), pv = b.done ? null : proposition({ s: o.s, x: y.x, i: y.i }), pr = b.done ? prsSerie(idy, b, S.hist, EX[idy], S.reg) : [];
+    return `<button class="rang${b.done ? ' fait' : ''}" data-a="serie" data-x="${y.x}" data-v="${y.i}"><div><b>${nomS(y)}</b><span>${b.done ? (b.d ? '+ ' + b.d.map((m) => setTxt(idy, m)).join(', + ') : b.v && b.v !== sl.alt ? nomV(b.v) : L`Faite, touche 2 fois pour corriger`) : g && g.last ? L`Dernière fois : ${faitTxt(idy, g.last)}` : butTxt(z, idy, y.i)}</span>${badgesPr(pr)}</div><div class="rd"><strong>${b.done ? ico.ok + faitTxt(idy, b, false, false) : (g && g.up && pv === g.kg ? ico.up(18) : '') + (pv == null ? '' : kgTxt(c, pv))}</strong>${b.done || !(g && g.last) ? '' : `<span>${butTxt(z, idy, y.i)}</span>`}</div></button>`; };
   const l = ordre(sl), p = l.findIndex((y) => y.x === o.x && y.i === o.i);
   const fs = FINS[z.fin];
   let msg; const suit = o.i > 0 && exId(o.s, o.x, o.i - 1) === id; /* la série précédente utilise la même variante */
@@ -498,7 +502,8 @@ function msgRepos(r) {
   return `<p class="msg">${L`Même charge la prochaine fois, vise ${hi + ' ' + UN(id)}`}</p>`;
 }
 /* après une correction, la charge de la série suivante peut changer */
-function corrige() { $('#cm').innerHTML = msgRepos(W().rest.ref); remplir(); const [, d, , , kg] = prochain(), e = $('#sk'); if (e) { e.innerHTML = enGrand(kg || d); e.className = /long( tres)?/.exec(taille(kg || d))?.[0] || ''; } garder(); }
+function prRepos(r) { const id = exId(r.s, r.x, r.i); return badgesPr(prsSerie(id, serie(r), S.hist, EX[id], S.reg)); }
+function corrige() { $('#cm').innerHTML = msgRepos(W().rest.ref); const cp = $('#cpr'); if (cp) cp.innerHTML = prRepos(W().rest.ref); remplir(); const [, d, , , kg] = prochain(), e = $('#sk'); if (e) { e.innerHTML = enGrand(kg || d); e.className = /long( tres)?/.exec(taille(kg || d))?.[0] || ''; } garder(); }
 const TOUR = 1068.2;
 /* « 40 kg par côté » en grand déborderait : « par côté » passe dessous, en petit */
 const enGrand = (t) => t.replace(/^([\d.,]+ kg) (.+)$/, '$1 <small>$2</small>');
@@ -510,7 +515,7 @@ function pRest() {
   if (S.reg.son && !S.averti) { S.averti = 1; r.avert = 1; garder(); }
   return `<div class="scr repos${r.avert && S.reg.son ? ' avec-avis' : ''}"><header><button class="ret" data-a="voirseance" aria-label="${L`Voir la séance`}">${ico.ret}</button><div><h1 id="pt">${L`Pause`}</h1><p>${L`Depuis`} <b id="dps"></b></p></div><button class="tout" data-a="plan">${L`Voir tout`}</button></header>
   <div class="cad"><svg viewBox="0 0 360 360" aria-hidden="true"><circle class="fond" cx="180" cy="180" r="154"/><circle cx="180" cy="180" r="170" class="piste"/><circle id="arc" cx="180" cy="180" r="170" stroke-dasharray="${TOUR}" transform="rotate(-90 180 180)"/></svg><b id="tps" role="timer"></b></div><div class="cadr"><button class="gris" data-a="sec" data-v="-15" aria-label="${L`15 secondes de moins`}">− 15 s</button><button class="gris" data-a="sec" data-v="15" aria-label="${L`15 secondes de plus`}">+ 15 s</button></div>
-  ${lib ? '' : V.corr ? `<section class="corr"><div class="pt"><b>${z.ss ? L`Corriger ${EX[exId(f.s, f.x, f.i)].n.toLowerCase() + ' ' + (f.i + 1)}` : L`Corriger la série ${f.i + 1}`}</b><span>${butTxt(z, exId(f.s, f.x, f.i), f.i)}</span></div>${saisie(exId(f.s, f.x, f.i), uSerie(EX[exId(f.s, f.x, f.i)], serie(f)), z, serie(f), 'c')}<div id="cm">${msgRepos(f)}</div><div class="cactions"><button class="gris" data-a="annulercorr">${L`Annuler`}</button><button class="gris" data-a="corr">${L`Enregistrer la correction`}</button></div></section>` : f.warm ? '' : `<section class="faite">${ico.ok}<div><b>${z.ss ? EX[exId(f.s, f.x, f.i)].n + ' ' + (f.i + 1) : exId(f.s, f.x, f.i) !== exId(w.cur.s, w.cur.x, w.cur.i) ? EX[exId(f.s, f.x, f.i)].n + ', ' + L`Série ${f.i + 1}`.toLowerCase() : L`Série ${f.i + 1}`}${DP}${faitTxt(exId(f.s, f.x, f.i), serie(f))}</b><div id="cm">${msgRepos(f)}</div></div><button class="lien" data-a="corr">${L`Corriger`}</button></section>`}
+  ${lib ? '' : V.corr ? `<section class="corr"><div class="pt"><b>${z.ss ? L`Corriger ${EX[exId(f.s, f.x, f.i)].n.toLowerCase() + ' ' + (f.i + 1)}` : L`Corriger la série ${f.i + 1}`}</b><span>${butTxt(z, exId(f.s, f.x, f.i), f.i)}</span></div>${saisie(exId(f.s, f.x, f.i), uSerie(EX[exId(f.s, f.x, f.i)], serie(f)), z, serie(f), 'c')}<div id="cpr">${prRepos(f)}</div><div id="cm">${msgRepos(f)}</div><div class="cactions"><button class="gris" data-a="annulercorr">${L`Annuler`}</button><button class="gris" data-a="corr">${L`Enregistrer la correction`}</button></div></section>` : f.warm ? '' : `<section class="faite">${ico.ok}<div><b>${z.ss ? EX[exId(f.s, f.x, f.i)].n + ' ' + (f.i + 1) : exId(f.s, f.x, f.i) !== exId(w.cur.s, w.cur.x, w.cur.i) ? EX[exId(f.s, f.x, f.i)].n + ', ' + L`Série ${f.i + 1}`.toLowerCase() : L`Série ${f.i + 1}`}${DP}${faitTxt(exId(f.s, f.x, f.i), serie(f))}</b><div id="cpr">${prRepos(f)}</div><div id="cm">${msgRepos(f)}</div></div><button class="lien" data-a="corr">${L`Corriger`}</button></section>`}
   <section class="panneau suite"><div class="pt"><span>${!lib && f.s !== w.cur.s ? `<b class="neuf">${L`Nouvel exercice`}</b>` : L`Ensuite, ${t.toLowerCase()}`}</span>${reps ? `<b>${reps}</b>` : ''}</div><h2>${n}</h2><div class="sv"><strong id="sk"${taille(kg || d)}>${enGrand(kg || d)}</strong>${anim(exId(w.cur.s, w.cur.x, w.cur.i), '', vueCote(slotW(w.cur.s), exId(w.cur.s, w.cur.x, w.cur.i)))}</div></section>
   <div class="bas colle">${r.avert && S.reg.son ? `<p class="avert">${L`Garde l’écran allumé : téléphone verrouillé, l’alarme ne sonne pas.`}</p>` : ''}<button class="gros" data-a="finpause">${L`Fin de pause, je commence`}</button></div></div>`;
 }
@@ -536,14 +541,14 @@ function corps2(h) {
   return `<section class="musc"><h2>${L`Muscles travaillés`}</h2><div class="corps2">${vue('face', L`Face`)}${vue('dos', L`Dos`)}</div><h3>${L`Principaux`}</h3><ul>${p.map((k) => li(k, 1)).join('')}</ul>${s.length ? `<h3>${L`Secondaires`}</h3><ul>${s.map((k) => li(k, 0)).join('')}</ul>` : ''}</section>`;
 }
 function pBilan() {
-  const h = S.hist[V.i];
+  const h = S.hist[V.i], ton = tonnageSeance(h, EX, S.reg), pr = prsSeance(h, S.hist, EX, S.reg);
   const LI = () => h.ex.map((e, ie) => { const k = slotDe(e.k) || LIBRE, c = EX[e.id].c, pl = places(e), autre = e.o && slotDe(e.k) && !comparable(e, k), sur = monte(EX[e.id], uSerie(EX[e.id], premiere(pl))), u = Array.from(pl, (q, i) => q && !autre ? conseil(k, c, pl, i, S.reg, !sur) : { up: false }), up = u.map((q, i) => q.up && i < k.s.length ? i : -1).filter((i) => i >= 0);
-    return { up: up.length, h: `<div class="bl"><button class="lien corrh" data-a="hcorr" data-v="${ie}" aria-label="${L`Corriger`}, ${EX[e.id].n}">${L`Corriger`}</button><b>${EX[e.id].n}</b><span>${maj(liste(c, e.s.map((q) => vueSerie(EX[e.id], q)), (q) => setTxt(e.id, q) + (q.d ? ' + ' + q.d.map((m) => m.reps).join(' + ') : ''), ',  '))}</span>${e.s.some((q) => q.int != null) ? `<span class="mo">${L`Intensité ressentie : ${e.s.map((q) => q.int == null ? '–' : q.int).join(', ')} sur 10`}</span>` : ''}${moy(e)}${up.length ? `<strong>${ico.up(20)}${k.mode === 'class' ? L`Toutes les séries : ${kgTxt(c, u[0].kg)}` : up.map((i) => L`Série ${i + 1}` + DP + kgTxt(c, u[i].kg)).join(', ')}</strong>` : autre || !sur ? '' : `<em>${EX[e.id].d ? L`Même charge, tiens plus longtemps` : L`Mêmes charges, vise plus de reps`}</em>`}</div>` }; });
+    return { up: up.length, h: `<div class="bl"><button class="lien corrh" data-a="hcorr" data-v="${ie}" aria-label="${L`Corriger`}, ${EX[e.id].n}">${L`Corriger`}</button><b>${EX[e.id].n}</b>${badgesPr(pr.parExo[ie])}<span>${maj(liste(c, e.s.map((q) => vueSerie(EX[e.id], q)), (q) => setTxt(e.id, q) + (q.d ? ' + ' + q.d.map((m) => m.reps).join(' + ') : ''), ',  '))}</span>${e.s.some((q) => q.int != null) ? `<span class="mo">${L`Intensité ressentie : ${e.s.map((q) => q.int == null ? '–' : q.int).join(', ')} sur 10`}</span>` : ''}${moy(e)}${up.length ? `<strong>${ico.up(20)}${k.mode === 'class' ? L`Toutes les séries : ${kgTxt(c, u[0].kg)}` : up.map((i) => L`Série ${i + 1}` + DP + kgTxt(c, u[i].kg)).join(', ')}</strong>` : autre || !sur ? '' : `<em>${EX[e.id].d ? L`Même charge, tiens plus longtemps` : L`Mêmes charges, vise plus de reps`}</em>`}</div>` }; });
   let li, n; const ns = h.ex.reduce((a, e) => a + e.s.length, 0), mes = h.tw > 0 || h.tp > 0, aut = Math.max(0, h.dur - h.tw - h.tp);
   const tps = mes ? `<section class="temps"><div class="barre"><i class="t" style="flex:${h.tw}"></i><i class="p" style="flex:${h.tp}"></i><i style="flex:${aut}"></i></div><div class="tl"><div><span><i class="t"></i>${L`Travail`}</span><b>${mmss(h.tw)}</b></div><div><span><i class="p"></i>${L`Pauses`}</span><b>${mmss(h.tp)}</b></div><div><span><i></i>${L`Autre`}</span><b>${mmss(aut)}</b></div></div></section>` : '';
   const moy = (e) => { const w = e.s.filter((q) => q.w != null), p = e.s.filter((q) => q.p != null), m = (l, k) => mmss(l.reduce((a, q) => a + q[k], 0) / l.length); return w.length ? `<span class="mo">${p.length ? L`Série ${m(w, 'w')}, pause ${m(p, 'p')} en moyenne` : L`Série ${m(w, 'w')} en moyenne`}</span>` : ''; };
   li = LI(); n = li.filter((q) => q.up).length;
-  return `<div class="scr"><header class="bande haut"><p>${nomH(h)}, ${jourL(h.t)}</p><h1>${n ? LANGUE === 'fr' ? `${MOTS[n] || n} charge${n > 1 ? 's' : ''} à monter la prochaine fois` : plur(n, 'charge à monter la prochaine fois') : h.ex.some((e) => monte(EX[e.id], uSerie(EX[e.id], e.s[0]))) ? L`Mêmes charges la prochaine fois` : L`Séance enregistrée`}</h1><p>${duree(h.dur)}, ${plur(ns, 'série')}</p></header>${tps}${corps2(h)}<h2 class="tb">${L`Exercices`}</h2><div class="bls">${li.map((q) => q.h).join('')}</div>${V.neuf && rappel() ? `<section class="sauv"><b>${L`Pense à sauvegarder`}</b><p>${etatSauv()} ${L`Garde une copie dans iCloud ou ailleurs.`}</p><button class="gris" data-a="exporter">${L`Sauvegarder`}</button></section>` : ''}<div class="bas"><button class="gros" data-a="nav" data-v="${V.neuf ? 'acc' : 'hist'}">${V.neuf ? L`Retour à l’accueil` : L`Retour à l’historique`}</button><button class="lien fin" data-a="suppr" data-v="${V.i}">${L`Supprimer cette séance`}</button></div></div>`;
+  return `<div class="scr"><header class="bande haut"><p>${nomH(h)}, ${jourL(h.t)}</p><h1>${n ? LANGUE === 'fr' ? `${MOTS[n] || n} charge${n > 1 ? 's' : ''} à monter la prochaine fois` : plur(n, 'charge à monter la prochaine fois') : h.ex.some((e) => monte(EX[e.id], uSerie(EX[e.id], e.s[0]))) ? L`Mêmes charges la prochaine fois` : L`Séance enregistrée`}</h1><p>${duree(h.dur)}, ${plur(ns, 'série')}${ton > 0 ? ' · ' + volTxt(ton) : ''}${pr.total ? ' · ' + plur(pr.total, 'record') : ''}</p></header>${tps}${corps2(h)}<h2 class="tb">${L`Exercices`}</h2><div class="bls">${li.map((q) => q.h).join('')}</div>${V.neuf && rappel() ? `<section class="sauv"><b>${L`Pense à sauvegarder`}</b><p>${etatSauv()} ${L`Garde une copie dans iCloud ou ailleurs.`}</p><button class="gris" data-a="exporter">${L`Sauvegarder`}</button></section>` : ''}<div class="bas"><button class="gros" data-a="nav" data-v="${V.neuf ? 'acc' : 'hist'}">${V.neuf ? L`Retour à l’accueil` : L`Retour à l’historique`}</button><button class="lien fin" data-a="suppr" data-v="${V.i}">${L`Supprimer cette séance`}</button></div></div>`;
 }
 /* correction d'une séance terminée, comme dans la version perso : les séries et leurs baisses en liste, rien n'est écrit avant « Enregistrer ».
    Les charges proposées se calculent depuis l'historique, donc la séance suivante suit la valeur corrigée. */
@@ -582,24 +587,81 @@ function enregistrerCorrection() {
 function pHist() {
   if (!S.hist.length) return `<div class="scr"><div class="page"><h1>${L`Historique`}</h1><div class="rienh"><img src="${img('squat')}" alt=""><b>${L`Rien pour l’instant`}</b><p>${L`Après ta première séance, tu verras ici tes charges, tes progrès et la charge conseillée pour la fois suivante.`}</p></div></div>${nav('hist')}</div>`;
   const vus = [...new Set(S.hist.flatMap((h) => h.ex.map((e) => e.id)))]; if (!vus.includes(FX)) FX = S.hist[S.hist.length - 1].ex[0].id;
-  const pts = []; S.hist.forEach((h, i) => { const e = h.ex.find((q) => q.id === FX); if (e) pts.push({ i, t: h.t, s: places(e), k: e.k, sid: h.sid }); });
-  const x = EX[FX], c = x.c, der = pts[pts.length - 1], sl = slotDe(der.k) || LIBRE, fait = premiere(der.s), u = uSerie(x, fait), dur = monte(x, u);
-  /* ce qui se suit dans le temps : la charge, le niveau ou la hauteur ; sans charge, le temps, la distance ou les calories de la série 1 */
-  const vk = (q) => c ? q.kg || 0 : q.reps, un = pts.filter((q) => q.s[0] && (c || uSerie(x, q.s[0]) === u)), cb = un.length ? un : pts, l = cb.slice(-10), v = l.map((q) => vk(premiere(q.s))), fin = v[v.length - 1], dif = r2(fin - vk(premiere(cb[0].s)));
-  const tot = (k) => c === 'elastique' ? niveauTxt(k) : c ? kgTxt(c, k) : valTxt(FX, x, u, k), bref = (k) => c === 'elastique' ? k + '/5' : c ? fmtKg(k) : u === 's' ? mmss(k) : u === 'm' && enKm(x, FX) ? fmtKg(k / 1000) : String(k);
-  const mx = Math.max(...v, 1), larg = Math.min(46, 340 / l.length - 6), X = (i) => 10 + i * (340 / l.length) + (340 / l.length - larg) / 2, H = (k) => k / mx * 150;
-  const pile = (k, i) => { const d = c && !sansKg(c) ? cote(x, k) : null, X0 = X(i), gain = c && c !== 'aide' && i ? Math.max(0, k - v[i - 1]) : 0; let y = 184; const bloc = (kg, f) => { y -= H(kg); return `<rect x="${X0}" y="${y}" width="${larg}" height="${H(kg)}" fill="${f}" stroke="var(--fond)" stroke-width="2"/>`; };
-    return (d ? (c === 'barre' ? bloc(20, '#8f9aa4') : '') + d.map((q) => bloc(c === 'disques_cote' ? q : q * 2, 'var(--pile)')).join('') : k ? bloc(k, 'var(--pile)') : '') + (gain ? `<rect x="${X0}" y="${y}" width="${larg}" height="${Math.max(5, H(gain))}" fill="var(--c)"/>` : '') + (l.length < 7 || i === 0 || i === l.length - 1 ? `<text class="n" x="${X0 + larg / 2}" y="${y - 8}" text-anchor="middle">${bref(k)}</text>` : ''); };
-  const tick = l.map((q, i) => i).filter((i) => l.length < 5 || i % Math.ceil(l.length / 4) === 0);
+  const pts = []; S.hist.forEach((h, i) => { const e = h.ex.find((q) => q.id === FX); if (e) pts.push({ i, t: h.t, s: places(e), brut: e.s, k: e.k, sid: h.sid }); });
+  const x = EX[FX], c = x.c, der = pts[pts.length - 1], sl = slotDe(der.k) || LIBRE, fait = premiere(der.s), u = uSerie(x, fait), dur = monte(x, u), ana = aAnalytique(x, u), met = ana ? HM : 'kg';
+  const vk = (q) => c ? q.kg || 0 : q.reps, un = ana ? pts.filter((q) => q.brut.some((s) => estPondere(x, s))) : pts.filter((q) => q.s[0] && (c || uSerie(x, q.s[0]) === u)), cb0 = un.length ? un : pts;
+  /* valeur et comparaison PR par séance pour la mesure active */
+  let maxVu = 0;
+  const cb = cb0.map((q, idx) => {
+    let val = 0, cmp = 0;
+    if (ana && met === 'e1rm') {
+      for (const s of q.brut) if (estPondere(x, s)) for (const m of [s, ...(s.d || [])]) if (m.reps > 0) val = Math.max(val, e1rm(chargeEff(c, m.kg, S.reg), m.reps));
+      cmp = val;
+    } else if (ana && met === 'vol') {
+      val = volumeExo(x, q.brut, S.reg); cmp = val;
+    } else if (ana) {
+      let bestEff = -1, bestKg = 0;
+      for (const s of q.brut) if (estPondere(x, s)) for (const m of [s, ...(s.d || [])]) if (m.reps > 0) { const ef = chargeEff(c, m.kg, S.reg); if (ef > bestEff) { bestEff = ef; bestKg = m.kg; } }
+      val = bestEff >= 0 ? bestKg : vk(premiere(q.s)); cmp = Math.max(0, bestEff);
+    } else {
+      val = vk(premiere(q.s));
+    }
+    const pr = ana && idx > 0 && cmp > maxVu;
+    if (cmp > maxVu) maxVu = cmp;
+    return { ...q, val, cmp, pr };
+  });
+  const l = filtrerPeriode(cb, HP), v = l.map((q) => q.val);
+  const recs = ana ? recordsExo(FX, S.hist, x, S.reg) : null;
+  const fmt1 = (n) => fmtKg(Math.round(n * 10) / 10);
+  const tot = (k) => met === 'vol' ? volTxt(k) : met === 'e1rm' ? fmt1(k) + '\u00a0kg' : c === 'elastique' ? niveauTxt(k) : c ? kgTxt(c, k) : valTxt(FX, x, u, k);
+  const bref = (k) => met === 'vol' ? (k >= 1000 ? fmt1(k / 1000) + 'k' : String(Math.round(k))) : met === 'e1rm' ? fmt1(k) : c === 'elastique' ? k + '/5' : c ? fmtKg(k) : u === 's' ? mmss(k) : u === 'm' && enKm(x, FX) ? fmtKg(k / 1000) : String(k);
+  const axeY = (k) => met === 'vol' ? (k >= 1000 ? fmt1(k / 1000) + 'k' : String(Math.round(k))) : met === 'e1rm' ? String(Math.round(k)) : bref(Math.round(k));
+  const titreGrand = met === 'e1rm' ? L`1RM estimé` : met === 'vol' ? L`Volume de la séance` : !un.length ? (c ? L`Dernière charge` : L`Dernière séance`) : c === 'aide' ? L`Meilleure aide` : ana ? L`Charge max` : L`Série ${1}`;
+  let blocGraph = '';
+  if (!l.length) {
+    blocGraph = `<p class="aide sous">${L`Aucune séance sur cette période.`}</p>`;
+  } else {
+    const fin = v[v.length - 1], dif = r2(fin - v[0]);
+    const ecart = met === 'vol' ? volTxt(Math.abs(dif)) : met === 'e1rm' ? fmt1(Math.abs(dif)) + '\u00a0kg' : c === 'elastique' ? String(Math.abs(dif)) : c === 'hauteur' ? Math.abs(dif) + ' cm' : c ? fmtKg(Math.abs(dif)) + ' kg' : valTxt(FX, x, u, Math.abs(dif));
+    const ariaGraph = met === 'e1rm' ? L`1RM estimé au fil des séances` : met === 'vol' ? L`Volume au fil des séances` : c ? L`Charge au fil des séances` : L`Résultat de la série 1 au fil des séances`;
+    let svgBody = '';
+    if (l.length <= 10) {
+      const mx = Math.max(...v, 1), larg = Math.min(46, 340 / l.length - 6), X = (i) => 10 + i * (340 / l.length) + (340 / l.length - larg) / 2, H = (k) => k / mx * 136;
+      const pile = (k, i) => {
+        const d = met === 'kg' && c && !sansKg(c) ? cote(x, k) : null, X0 = X(i), gain = (met !== 'kg' || c && c !== 'aide') && i ? Math.max(0, k - v[i - 1]) : 0; let y = 184;
+        const bloc = (kg, f) => { y -= H(kg); return `<rect x="${X0}" y="${y}" width="${larg}" height="${H(kg)}" fill="${f}" stroke="var(--fond)" stroke-width="2"/>`; };
+        const lbl = l.length < 7 || i === 0 || i === l.length - 1;
+        const prDot = l[i].pr ? `<circle class="pr-pt" cx="${X0 + larg / 2}" cy="${Math.max(10, lbl ? y - H(k) - 24 : y - H(k) - 10)}" r="4.5"/>` : '';
+        return (d ? (c === 'barre' ? bloc(20, '#8f9aa4') : '') + d.map((q) => bloc(c === 'disques_cote' ? q : q * 2, 'var(--pile)')).join('') : k ? bloc(k, 'var(--pile)') : '') + (gain ? `<rect x="${X0}" y="${y}" width="${larg}" height="${Math.max(5, H(gain))}" fill="var(--c)"/>` : '') + (lbl ? `<text class="n" x="${X0 + larg / 2}" y="${y - 8}" text-anchor="middle">${bref(k)}</text>` : '') + prDot;
+      };
+      const tick = l.map((_, i) => i).filter((i) => l.length < 5 || i % Math.ceil(l.length / 4) === 0);
+      svgBody = `${v.map(pile).join('')}<path d="M0 184H370" stroke="var(--texte)" stroke-width="3"/>${tick.map((i) => `<text x="${X(i) + larg / 2}" y="206" text-anchor="middle">${jourC(l[i].t)}</text>`).join('')}`;
+    } else {
+      const mx = Math.max(...v, 1), mn = Math.min(...v), pad = Math.max((mx - mn) * 0.12, mx * 0.05, 1), hi = mx + pad, lo = Math.max(0, mn - pad), span = Math.max(hi - lo, 1);
+      const x0 = 42, x1 = 360, y0 = 18, y1 = 184;
+      const gx = (i) => x0 + i * (x1 - x0) / (l.length - 1), gy = (k) => y1 - (k - lo) / span * (y1 - y0);
+      const ptsStr = v.map((k, i) => `${r2(gx(i))},${r2(gy(k))}`).join(' ');
+      const aireStr = `${x0},${y1} ${ptsStr} ${x1},${y1}`;
+      const gridVals = [lo, (lo + hi) / 2, hi];
+      const ticks = [...new Set([0, Math.round((l.length - 1) / 3), Math.round(2 * (l.length - 1) / 3), l.length - 1])];
+      const prPts = l.map((q, i) => q.pr ? `<circle class="pr-pt" cx="${r2(gx(i))}" cy="${r2(gy(v[i]))}" r="4.5"/>` : '').join('');
+      const ancre = (i) => i === 0 ? 'start' : i === l.length - 1 ? 'end' : 'middle';
+      svgBody = `${gridVals.map((gv) => `<line class="grille-g" x1="${x0}" y1="${r2(gy(gv))}" x2="${x1}" y2="${r2(gy(gv))}"/><text class="axe-y" x="${x0 - 6}" y="${r2(gy(gv)) + 4}" text-anchor="end">${axeY(gv)}</text>`).join('')}<polygon class="aire-g" points="${aireStr}"/><polyline class="ligne-g" points="${ptsStr}"/>${prPts}<path d="M${x0} ${y1}H${x1}" stroke="var(--texte)" stroke-width="2.5"/>${ticks.map((i) => `<text x="${r2(gx(i))}" y="206" text-anchor="${ancre(i)}">${jourC(l[i].t)}</text>`).join('')}`;
+    }
+    const legende = l.some((q) => q.pr) ? `<p class="aide sous"><i class="pr-dot-leg"></i>${L`Point rouge : nouveau record.`}</p>` : l.length <= 10 && (met !== 'kg' || c && c !== 'aide') && l.length > 1 ? `<p class="aide sous">${L`En rouge, ce que tu as gagné depuis la séance d’avant.`}</p>` : '';
+    blocGraph = `<div class="grand"><div><span>${titreGrand}</span><b>${met === 'kg' && c === 'aide' ? fmtKg(fin) + ' kg' : enGrand(tot(fin))}</b></div>${l.length > 1 ? `<div class="dr"><strong>${dif > 0 ? '+' : dif < 0 ? '−' : ''}${ecart}</strong><span>${L`depuis le ${jourC(l[0].t)}`}</span></div>` : ''}</div>
+    <svg class="graph" viewBox="0 0 370 214" role="img" aria-label="${ariaGraph}">${svgBody}</svg>${legende}`;
+  }
+  const prCard = recs ? `<section class="pr-card" aria-label="${L`Records personnels`}"><div><span>${L`Meilleure charge`}</span><b>${c === 'aide' ? kgTxt(c, recs.kg.brut) : fmtKg(recs.kg.brut) + '\u00a0kg'}</b></div><div><span>${L`Meilleur 1RM`}</span><b>${fmt1(recs.e1rm.v)}\u00a0kg</b></div><div><span>${L`Meilleur volume`}</span><b>${volTxt(recs.vol.v)}</b></div></section>` : '';
+  const segMet = ana ? `<div class="seg" role="group" aria-label="${L`Mesure`}">${[['kg', L`Charge`], ['e1rm', L`1RM estimé`], ['vol', L`Volume`]].map(([k, t]) => `<button data-a="hmet" data-v="${k}" aria-pressed="${met === k}">${t}</button>`).join('')}</div>` : '';
+  const segPer = `<div class="seg seg-p" role="group" aria-label="${L`Période`}">${[['10', L`10 séances`], ['3m', L`3 mois`], ['1y', L`1 an`], ['all', L`Tout`]].map(([k, t]) => `<button data-a="hper" data-v="${k}" aria-pressed="${HP === k}">${t}</button>`).join('')}</div>`;
   const nl = V.nl || 12, nm = V.nm || 40, vues = pts.slice().reverse().slice(0, nl), ns = Math.max(3, sl.s.length, ...vues.map((q) => q.s.length)), col = Array.from({ length: ns }, (_, i) => i), d0 = sl.k ? dernierIci(FX, sl) : dernier(FX); /* null : l'objectif a changé, aucune charge à reprendre */
   /* trois séries par ligne ; les suivantes passent dessous, alignées */
   const cs = col.map((i) => d0 && i < Math.max(3, sl.s.length) ? conseil(sl, c, d0.s, i, S.reg, !dur) : null), cases = (g) => col.map((i) => (i && i % 3 === 0 ? '<span></span>' : '') + g(i)).join('');
   const cel = (q) => q ? (c ? setTxt(FX, q) : valTxt(FX, x, uSerie(x, q), q.reps)) : '';
-  const ecart = c === 'elastique' ? String(Math.abs(dif)) : c === 'hauteur' ? Math.abs(dif) + ' cm' : c ? fmtKg(Math.abs(dif)) + ' kg' : valTxt(FX, x, u, Math.abs(dif));
   return `<div class="scr"><div class="page"><h1>${L`Historique`}</h1><div class="sel"><select id="fx" aria-label="${L`Exercice`}">${vus.map((id) => `<option value="${id}" ${id === FX ? 'selected' : ''}>${EX[id].n}</option>`).join('')}</select><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--texte)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9l8 8 8-8"/></svg></div>
-  <div class="grand"><div><span>${!un.length ? (c ? L`Dernière charge` : L`Dernière séance`) : c === 'aide' ? L`Aide en série 1` : L`Série ${1}`}</span><b>${c === 'aide' ? fmtKg(fin) + ' kg' : enGrand(tot(fin))}</b></div>${cb.length > 1 ? `<div class="dr"><strong>${dif > 0 ? '+' : dif < 0 ? '−' : ''}${ecart}</strong><span>${L`depuis le ${jourC(cb[0].t)}`}</span></div>` : ''}</div>
-  <svg class="graph" viewBox="0 0 370 214" role="img" aria-label="${c ? L`Charge de la série 1 au fil des séances` : L`Résultat de la série 1 au fil des séances`}">${v.map(pile).join('')}<path d="M0 184H370" stroke="var(--texte)" stroke-width="3"/>${tick.map((i) => `<text x="${X(i) + larg / 2}" y="206" text-anchor="middle">${jourC(l[i].t)}</text>`).join('')}</svg>
-  ${c && c !== 'aide' && l.length > 1 ? `<p class="aide sous">${L`En rouge, ce que tu as gagné depuis la séance d’avant.`}</p>` : ''}<div class="tab"><div class="th"><span>${L`Séance`}</span>${cases((i) => `<span>${L`Série ${i + 1}`}</span>`)}</div>${!c ? '' : `<div class="tp"><span>${L`Prochaine`}</span>${d0 ? cases((i) => cs[i] ? `<span class="${cs[i].up ? 'u' : ''}">${cs[i].up ? '↑ ' : ''}${kgCourt(c, cs[i].kg)}${sansKg(c) ? '' : ' kg'}</span>` : '<span></span>') : `<span style="grid-column:2/-1">${L`À choisir`}</span>`}</div>`}${vues.map((q) => `<button class="tr" data-a="bilan" data-v="${q.i}"><span>${jourC(q.t)}</span>${cases((i) => `<span>${cel(q.s[i])}</span>`)}</button>`).join('')}</div>${pts.length > nl ? `<button class="gris suite2" data-a="suiteH" data-v="nl" data-i="12">${L`Voir la suite`}</button>` : ''}
+  ${prCard}${segMet}${segPer}${blocGraph}
+  <div class="tab"><div class="th"><span>${L`Séance`}</span>${cases((i) => `<span>${L`Série ${i + 1}`}</span>`)}</div>${!c ? '' : `<div class="tp"><span>${L`Prochaine`}</span>${d0 ? cases((i) => cs[i] ? `<span class="${cs[i].up ? 'u' : ''}">${cs[i].up ? '↑ ' : ''}${kgCourt(c, cs[i].kg)}${sansKg(c) ? '' : ' kg'}</span>` : '<span></span>') : `<span style="grid-column:2/-1">${L`À choisir`}</span>`}</div>`}${vues.map((q) => `<button class="tr" data-a="bilan" data-v="${q.i}"><span>${jourC(q.t)}</span>${cases((i) => `<span>${cel(q.s[i])}</span>`)}</button>`).join('')}</div>${pts.length > nl ? `<button class="gris suite2" data-a="suiteH" data-v="nl" data-i="12">${L`Voir la suite`}</button>` : ''}
   <h2>${L`Séances`}</h2>${S.hist.map((h, i) => [h, i]).reverse().slice(0, nm).map(([h, i]) => `<button class="se" data-a="bilan" data-v="${i}"><b>${nomH(h)}</b><span>${jourC(h.t)}, ${duree(h.dur)}</span>${ico.sui}</button>`).join('')}${S.hist.length > nm ? `<button class="gris suite2" data-a="suiteH" data-v="nm" data-i="40">${L`Voir la suite`}</button>` : ''}</div>${nav('hist')}</div>`;
 }
 function pReg() {
@@ -723,6 +785,8 @@ const A = Object.assign({}, ACTIONS_E, {
   commencer() { const w = W(); w.deb = Date.now(); Pont.serie(); garder(); dessiner(false); },
   essai() { Pont.essai(S.reg.fort); }, pose() { S.pose = 1; garder(); dessiner(false); },
   suiteH(v, b) { V[v] = (V[v] || +b.dataset.i) + +b.dataset.i; dessiner(false); },
+  hmet(v) { HM = v; dessiner(false); },
+  hper(v) { HP = v; dessiner(false); },
   bilan(v) { V = { p: 'bilan', i: +v }; dessiner(); },
   hcorr(v) { ouvrirCorrection(V.i, +v); },
   hserie(v) { if (chargeLisible()) montrerSerie(+v); },
@@ -786,7 +850,7 @@ document.addEventListener('input', (e) => {
 let avantCorr = 0;
 document.addEventListener('focusin', (e) => { if (e.target.id === 'ckg') avantCorr = serie(W().rest.ref).kg; });
 document.addEventListener('focusout', (e) => {
-  if (e.target.id !== 'ckg' || !W() || !W().rest) return; const f = W().rest.ref, c = EX[exId(f.s, f.x, f.i)].c, kg = lireKg(e.target.value), mettre = () => { const i = $('#ckg'); if (i) i.value = fmtKg(serie(f).kg); if ($('#cm')) { corrige(); alarme(); } };
+  if (e.target.id !== 'ckg' || !W() || !W().rest || !V.corr) return; const f = W().rest.ref, c = EX[exId(f.s, f.x, f.i)].c, kg = lireKg(e.target.value), mettre = () => { const i = $('#ckg'); if (i) i.value = fmtKg(serie(f).kg); if ($('#cm')) { corrige(); alarme(); } };
   if (kg == null || (kg <= 0 && !zero(c))) return mettre();
   if (suspect(kg, avantCorr, c)) return ouvrir({ inverse: 1, t: L`${fmtKg(kg)} kg, c’est bien ça ?`, p: L`Tu avais validé ${fmtKg(avantCorr)} kg.`, ok: L`Oui, ${fmtKg(kg)} kg`, no: L`Corriger`, fn: () => { serie(f).kg = kg; mettre(); }, non: () => { const i = $('#ckg'); if (i) i.focus(); } });
   serie(f).kg = kg; mettre();

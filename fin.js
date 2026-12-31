@@ -16,14 +16,15 @@ const EncartFin = (() => {
   function fermer() {
     if (!finir) return false; const f = finir; finir = null; clearTimeout(minute); barre.arreter(); d.close(); d.remove(); d = null; f(); return true;
   }
-  function montrer({ avant, apres }) {
+  function montrer({ avant, apres, prs = 0 }) {
     if (finir) return Promise.resolve();
     const calme = matchMedia('(prefers-reduced-motion:reduce)').matches;
+    const prTxt = prs ? plur(prs, 'nouveau record', 'nouveaux records') : '';
     d = document.createElement('dialog'); d.className = 'encart-fin'; d.setAttribute('aria-labelledby', 'ef-t'); d.setAttribute('aria-describedby', 'ef-d');
     /* le lecteur d'écran a tout de suite le résultat final ; ce qui bouge lui est caché */
-    d.innerHTML = `<div class="ef"><h2 id="ef-t">${L`Séance terminée`}</h2><p id="ef-d" class="ef-lu">${L`Cette semaine`}${DP}${semaine(apres)}. ${L`Ton streak`}${DP}${apres.semaines} ${unite(apres.semaines)}. ${phrase(apres)}.</p>
+    d.innerHTML = `<div class="ef"><h2 id="ef-t">${L`Séance terminée`}</h2><p id="ef-d" class="ef-lu">${L`Cette semaine`}${DP}${semaine(apres)}. ${L`Ton streak`}${DP}${apres.semaines} ${unite(apres.semaines)}. ${prTxt ? prTxt + '. ' : ''}${phrase(apres)}.</p>
       <div class="ef-barre" aria-hidden="true"><canvas></canvas></div>
-      <div class="ef-textes" aria-hidden="true"><p class="ef-sem"><span>${L`Cette semaine`}</span><b></b></p><p class="ef-streak"><span>${L`Ton streak`}</span><strong></strong><b></b></p><p class="ef-suite"></p></div>
+      <div class="ef-textes" aria-hidden="true"><p class="ef-sem"><span>${L`Cette semaine`}</span><b></b></p><p class="ef-streak"><span>${L`Ton streak`}</span><strong></strong><b></b></p>${prs ? `<p class="ef-pr"><span>${L`Records`}</span><strong>${prs}</strong><b>${prTxt.replace(/^\d+ /, '')}</b></p>` : ''}<p class="ef-suite"></p></div>
       <button type="button" class="gros" autofocus>${L`Voir le résumé`}</button></div>`;
     document.body.append(d); const $ = (s) => d.querySelector(s), ici = d;
     const ecrire = (e) => { $('.ef-sem b').textContent = semaine(e); $('.ef-streak strong').textContent = e.semaines; $('.ef-streak b').textContent = unite(e.semaines); $('.ef-suite').textContent = phrase(e); };
