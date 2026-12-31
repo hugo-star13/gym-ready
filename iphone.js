@@ -30,13 +30,14 @@ const Pont = window.Pont = (() => {
     serie: taire, stop: taire, essai: sonner,
     eveil(v) { veut = v; if (v) veille(); else if (wake) { wake.release().catch(() => {}); wake = null; } },
     teinte(c) { const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = c; },
-    async exporter(n, t) {
-      const f = new File([t], n, { type: 'application/json' });
+    async exporter(n, t, type = 'application/json') {
+      const corps = /^text\/csv/i.test(type) && !String(t).startsWith('\ufeff') ? '\ufeff' + t : t;
+      const f = new File([corps], n, { type });
       /* feuille de partage de l'iPhone : « Enregistrer dans Fichiers », iCloud, message */
       if (iOS && navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); return exportFini(true); } catch (e) { if (e.name !== 'AbortError') exportFini(false); return; } }
       const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = n; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); exportFini(true);
     },
-    importer() { const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,.txt,application/json,text/plain'; f.hidden = true; document.body.append(f); f.onchange = () => { if (f.files[0]) f.files[0].text().then(recuFichier); f.remove(); }; f.addEventListener('cancel', () => f.remove()); f.click(); },
+    importer() { const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,.txt,.csv,application/json,text/plain,text/csv'; f.hidden = true; document.body.append(f); f.onchange = () => { if (f.files[0]) f.files[0].text().then(recuFichier); f.remove(); }; f.addEventListener('cancel', () => f.remove()); f.click(); },
     /* garde toutes les images et la 3D du personnage choisi, environ 7 Mo à télécharger : les images du programme utilisé d'abord */
     async horsLigne(sexe) {
       if (!window.caches || !('serviceWorker' in navigator) || !/^http/.test(location.protocol)) return;
