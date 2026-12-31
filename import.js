@@ -257,10 +257,10 @@ function recevoirI(t) {
   IMP = S.imp.p = r; S.imp.lu = t.slice(0, 300000); garder(); erreurI = ''; V = { p: 'apercu' }; dessiner();
 }
 const placerI = (v, id) => { for (const c of memesI(cibleI(v))) { c.id = id; c.non = 0; } };
-const retourI = () => { const y = V.y || 0; V = { p: 'apercu' }; dessiner(); window.scrollTo(0, y); };
+const retourI = () => { const y = V.y || 0; V = { p: 'apercu' }; dessiner(); poserScroll(y); };
 const ACTIONS_I = {
   importprog() { erreurI = ''; V = { p: 'import' }; dessiner(); },
-  garderI(v) { const c = cibleI(v); if (gardable(c)) { garderI(v); garder(); return dessiner(false); } V = { p: 'choix', but: 'imp', v, y: window.scrollY, q: '' }; dessiner(); ficheExo(''); },
+  garderI(v) { const c = cibleI(v); if (gardable(c)) { garderI(v); garder(); return dessiner(false); } V = { p: 'choix', but: 'imp', v, y: lireScroll(), q: '' }; dessiner(); ficheExo(''); },
   gardertousI() { for (const [c, v] of toutI()) if (gardable(c) && !c.sug.length) garderI(v); garder(); dessiner(false); },
   async copiertexte() {
     const t = texteClaude(); try { await navigator.clipboard.writeText(t); const b = $('#cpt'); if (b) { b.textContent = L`Texte copié`; setTimeout(() => { b.textContent = L`Copier le texte`; }, 2500); } }
@@ -269,7 +269,7 @@ const ACTIONS_I = {
   verifier() { const t = $('#rep').value; if (!t.trim()) { erreurI = L`Colle d’abord la réponse de l’outil d’IA.`; $('#err').textContent = erreurI; return $('#rep').focus(); } if (IMP && S.imp.lu === t) { V = { p: 'apercu' }; return dessiner(); } recevoirI(t); },
   suivantI() { const l = [...document.querySelectorAll('.bi.faire')], e = l.find((x) => x.getBoundingClientRect().top > 90) || l[0]; if (e) e.scrollIntoView({ block: 'start' }); },
   prendreI(v, b) { placerI(v, b.dataset.id); garder(); dessiner(false); }, retirerI(v) { cibleI(v).non = 1; garder(); dessiner(false); }, remettreI(v) { cibleI(v).non = 0; garder(); dessiner(false); }, reprendreI() { V = { p: 'apercu' }; dessiner(); },
-  choisirI(v) { V = { p: 'choix', but: 'imp', v, y: window.scrollY, q: '' }; dessiner(); },
+  choisirI(v) { V = { p: 'choix', but: 'imp', v, y: lireScroll(), q: '' }; dessiner(); },
   ajouterI() { const p = construire(IMP); if (aChoisir(IMP) || tropI(IMP)) return; S.progs.push(p); IMP = null; S.imp = {}; maj2(); V = { p: 'prog', id: p.id }; dessiner(); }
 };
 if (typeof document !== 'undefined') document.addEventListener('change', (e) => { if (e.target.id === 'impn' && IMP) { IMP.n = propre(e.target.value, 30) || IMP.n; e.target.value = IMP.n; garder(); } });

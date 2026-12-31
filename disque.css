@@ -40,7 +40,7 @@ nav [aria-current]{color:var(--ca)}.opt>b{width:100px;font-size:18px}
 /* audit : le rouge est réservé à l'action principale, à la séance ou série en cours et aux progrès */
 .compte button,.pm{color:var(--texte)}.rang.ici em{color:var(--gris)}.pc .f{background:var(--plein);border-color:var(--plein)}
 .repos .suite strong{white-space:nowrap}.repos .suite strong.long{font-size:clamp(26px,8.6vw,38px)}
-.feuille>.gris:last-child{position:sticky;bottom:0;flex:none;box-shadow:0 0 0 12px var(--feuille)}
+.feuille>.gris:last-child{position:sticky;bottom:0;flex:none;box-shadow:0 0 0 12px var(--feuille)}.feuille:has(>.gris:last-child){--scroll-pad-bottom:calc(84px + var(--bs,0px))}
 .nom{position:fixed;z-index:4;pointer-events:none;color:#fff;font-family:var(--l);font-weight:900;letter-spacing:-.045em;line-height:1;white-space:nowrap;transform-origin:0 0}
 /* saisie d'une série : charge et reps sur deux rangées, un gros bouton de chaque côté */
 .saisie{display:grid;gap:8px}.charge{height:72px;border-radius:8px;background:var(--cl);display:flex;align-items:center}.charge .champ{flex:1;min-width:0;height:64px}
@@ -79,8 +79,8 @@ nav [aria-current]{color:var(--ca)}.opt>b{width:100px;font-size:18px}
 /* corriger une séance terminée */
 .bl{position:relative;padding-right:92px}.bl .corrh{position:absolute;right:0;top:50%;transform:translateY(-50%);min-height:44px;margin:0;padding:0 0 0 8px;width:auto;font-size:16px}
 .hliste button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:48px;padding:0 12px;border:2px solid transparent;border-bottom:1px solid var(--trait);border-radius:4px;text-align:left}.hliste [aria-pressed=true]{border:2px solid var(--texte)}.hliste b{white-space:nowrap}.hliste+.saisie{margin-top:12px}
-.feuille>.hbas:last-child{position:sticky;bottom:0;flex:none;display:grid;gap:10px;padding-top:8px;background:var(--feuille);box-shadow:0 20px 0 var(--feuille)}
-@media (max-height:700px){.hliste{flex:none;max-height:150px;overflow:auto}.hliste button{min-height:44px}.feuille>.hbas:last-child{grid-template-columns:auto 1fr}.hbas .gris{order:-1;width:auto;padding:0 14px}#hsaisie{flex:none}}
+.feuille>.hbas:last-child{position:sticky;bottom:0;flex:none;display:grid;gap:10px;padding-top:8px;background:var(--feuille);box-shadow:0 20px 0 var(--feuille)}.feuille:has(>.hbas:last-child){--scroll-pad-bottom:calc(148px + var(--bs,0px))}
+@media (max-height:700px){.hliste{flex:none;max-height:150px;overflow:auto}.hliste button{min-height:44px}.feuille>.hbas:last-child{grid-template-columns:auto 1fr}.feuille:has(>.hbas:last-child){--scroll-pad-bottom:calc(96px + var(--bs,0px))}.hbas .gris{order:-1;width:auto;padding:0 14px}#hsaisie{flex:none}}
 @media (max-height:600px){.hliste{max-height:100px}.feuille>h2+p:has(+#hsaisie){display:none}}
 /* durée, distance, calories, élastique, hauteur */
 .charge.val .champ input{width:0}.crans{height:80px}.crans b{font-size:30px;white-space:nowrap}.niv{display:inline-flex;gap:3px;vertical-align:middle;margin-right:6px}.niv i{width:14px;height:8px;border-radius:2px;background:var(--trait)}.niv i.on{background:var(--c)}
@@ -92,7 +92,8 @@ nav [aria-current]{color:var(--ca)}.opt>b{width:100px;font-size:18px}
 .opt>b input{width:100%;height:44px;border:2px solid var(--texte);border-radius:8px;background:var(--fond);text-align:center;font:inherit;font-weight:750;font-size:18px;padding:0}.opt>b input:focus{outline:0;border-color:var(--c)}.sr+.faute{margin:6px 0 0}
 /* recherche avec le clavier ouvert (classe posée par editeur.js) */
 .tape .bande{padding-top:4px;padding-bottom:6px}.tape .bande h1,.tape .ed h1{font-size:18px!important;margin:0}.tape .bande p,.tape .bande .hl,.tape .cherche label+label{display:none}.tape .cherche{padding-top:8px;padding-bottom:8px}
-.tape .bas.colle{bottom:var(--clavier,0px);padding-top:6px;padding-bottom:6px}.tape .bas.colle .lien,.tape .bas.colle .aide{display:none}.tape .bas.colle:not(:has(.gros)){display:none}
+.tape .bas.colle{padding-top:6px;padding-bottom:6px}.tape .bas.colle .lien,.tape .bas.colle .aide{display:none}.tape .bas.colle:not(:has(.gros)){display:none}
+.acc>.zone,.repos>.zone{padding-bottom:0}
 .grand b small{display:block;font-size:19px;line-height:1.2;letter-spacing:0;font-family:var(--l)}
 .grand strong{white-space:nowrap}@media(max-width:340px){.grand b{font-size:38px}}
 /* poignée de déplacement (glisser.js) */

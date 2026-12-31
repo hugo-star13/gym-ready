@@ -25,10 +25,10 @@ function titre(e) { const r = e.getBoundingClientRect(), g = document.createRang
 function passage(a, b) {
   if (arreter) arreter();
   if (document.hidden || !document.body.animate) return null;
-  const app = document.getElementById('app'), g = genre(a, b), y = scrollY, tuile = (id) => app.querySelector(`.tuile[data-v="${id}"]`);
+  const app = document.getElementById('app'), g = genre(a, b), z = app.querySelector('.scr>:is(.zone,.page,.edit,.choix,.liste)'), zy = z ? z.scrollTop : 0, wy = scrollY, y = Math.max(wy, zy), tuile = (id) => app.querySelector(`.tuile[data-v="${id}"]`);
   const p0 = g === 'carte' && app.querySelectorAll('.pb')[b.carte], t0 = p0 || g === 'ouvre' && tuile(b.sid), r0 = t0 && t0.getBoundingClientRect(), n0 = p0 ? titre(p0.querySelector('.pn b')) : t0 ? titre(t0.querySelector('.tt b')) : g === 'ferme' && a.p === 'voir' ? titre(app.querySelector('h1')) : null, b0 = p0 ? p0.querySelector('.pn').offsetHeight + 11 : t0 ? t0.querySelector('.tt').offsetHeight : 0, d0 = p0 ? null : t0 ? dessin(t0.querySelector('img')) : g === 'ferme' ? dessin(app.querySelector('.lg img')) : null;
   const f = document.createElement('div'); f.className = 'fantome'; f.inert = true; f.setAttribute('aria-hidden', 'true');
-  f.append(...app.childNodes); document.body.append(f); f.scrollTop = y;
+  f.append(...app.childNodes); document.body.append(f); f.scrollTop = wy; if (z && zy) z.scrollTop = zy;
   return () => {
     const L = [], H = innerHeight, bouge = (e, k, d, o) => { const n = e.animate(k, Object.assign({ duration: d, easing: COURBE, fill: 'both' }, o)); L.push(n); return n; };
     let vol = null, but = null, nom = null, caches = [], duree = 280;
