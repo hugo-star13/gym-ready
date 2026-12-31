@@ -87,9 +87,43 @@ function caler() {
 window.addEventListener('resize', caler);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(caler); /* la police change la hauteur des textes, donc la place du personnage */
 function defiler() { if (!calme) PS.forEach(bouger); AN.forEach((e) => { if (en3D(e)) return; const x = e.dataset.x, n = nbIm(x), i = !calme ? cadre(x, performance.now()) : EX[x].b ? n >> 1 : n - 1; if (e._i === i) return; e._i = i; e.style.backgroundPosition = (i % 5) * 25 + '% ' + Math.floor(i / 5) * 100 / (Math.ceil(n / 5) - 1) + '%'; }); }
+const ctrlDe = (e) => e.matches('.grand3') ? e.parentNode.querySelector('.ctrl3d') : e.closest('.vis')?.querySelector('.ctrl3d');
+const anDe = (el) => el && (el.closest('.an') || (el.closest('.vis') || el.closest('.feuille'))?.querySelector('.an'));
 function en3D(e) {
   const x = e.dataset.x, c = e.firstElementChild, n = nbIm(x), i = !calme ? place3D(x, performance.now()) : EX[x].b ? n >> 1 : n - 1; if (!c) return false;
-  if (e._j === i && !Direct.tourne(c)) return true; const ok = Direct.dessiner(c, e.dataset.g || x, S.reg.sexe, i, n); if (ok) e._j = i; if (ok !== e.classList.contains('en3d')) { e.classList.toggle('en3d', ok); if (!ok) c.getContext('2d').clearRect(0, 0, 110, 110); e._i = null; } return ok;
+  if (e._j === i && !Direct.tourne(c)) return true; const ok = Direct.dessiner(c, e.dataset.g || x, S.reg.sexe, i, n); if (ok) e._j = i; if (ok !== e.classList.contains('en3d')) { e.classList.toggle('en3d', ok); const b = ctrlDe(e); if (b) b.hidden = !ok; if (e.matches('.grand3')) ok ? e.setAttribute('tabindex', '0') : e.removeAttribute('tabindex'); if (!ok) c.getContext('2d').clearRect(0, 0, 110, 110); e._i = null; } return ok;
+}
+const ico3D = {
+  g: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+  d: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',
+  h: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15l7-7 7 7"/></svg>',
+  b: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg>',
+  '0': '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 1 2.3 5.6"/><path d="M4 7v5h5"/></svg>'
+};
+function boutons3D(complet) {
+  const l = complet
+    ? [['g', L`Tourner à gauche`], ['d', L`Tourner à droite`], ['h', L`Incliner vers le haut`], ['b', L`Incliner vers le bas`], ['0', L`Réinitialiser l’angle`]]
+    : [['g', L`Tourner à gauche`], ['0', L`Réinitialiser l’angle`], ['d', L`Tourner à droite`]];
+  return `<div class="ctrl3d" role="group" aria-label="${L`Rotation 3D`}" hidden>${l.map(([v, t]) => `<button type="button" data-a="rot3d" data-v="${v}" aria-label="${t}">${ico3D[v]}</button>`).join('')}<p class="vh dit3d" role="status"></p></div>`;
+}
+function annoncer3D(an, msg) {
+  const b = ctrlDe(an), d = b && b.querySelector('.dit3d'); if (!d) return;
+  d.textContent = d.textContent === msg ? msg + '\u00a0' : msg;
+}
+function pivoter3D(an, cmd) {
+  if (!an || !an.classList.contains('en3d')) return false;
+  const g = cmd === 'g' ? Direct.tourner(an, -1) : cmd === 'd' ? Direct.tourner(an, 1) : cmd === 'h' ? Direct.incliner(an, 1) : cmd === 'b' ? Direct.incliner(an, -1) : cmd === '0' ? Direct.remettre(an) : null;
+  if (!g) return false;
+  defiler();
+  if (cmd === '0') annoncer3D(an, L`Vue de face`);
+  else if (cmd === 'h' || cmd === 'b') annoncer3D(an, L`Inclinaison ${Math.round(g.h * 180 / Math.PI)}°`);
+  else {
+    let deg = Math.round((-g.a * 180 / Math.PI) % 360);
+    if (deg > 180) deg -= 360;
+    if (deg <= -180) deg += 360;
+    annoncer3D(an, deg === 0 ? L`Vue de face` : Math.abs(deg) === 180 ? L`Vue de dos` : deg > 0 ? L`Tourné de ${deg}° à droite` : L`Tourné de ${-deg}° à gauche`);
+  }
+  return true;
 }
 setInterval(() => { if (!document.hidden) defiler(); }, 31);
 const ico = {
@@ -456,7 +490,7 @@ function entete(titre, sous) {
   const w = W();
   return `<header class="bande seance"><div class="hl"><button class="ret" data-a="nav" data-v="home" aria-label="${L`Retour aux séances`}">${ico.ret}</button>${w.rest ? `<button class="pill" data-a="versrepos" id="pill">${pilule()}</button>` : `<span>${L`Exercice ${w.cur.s + 1}/${w.slots.length}`}, <span id="chr">${mmss(Math.floor(ecoule(w) / 1000))}</span></span>`}<button class="tout" data-a="plan">${L`Voir tout`}</button></div><h1>${titre}</h1><p>${sous}</p></header>`;
 }
-const visuel = (id, a, b, choix, vue) => `<div class="vis"><button class="nu" data-a="tech" data-v="${id}" aria-label="${L`Voir la technique, ${EX[id].n}`}">${anim(id, '', vue)}</button><div><b>${a}</b><span>${b}</span><button class="outil" data-a="tech" data-v="${id}">${L`Technique`}</button>${choix || ''}</div></div>`;
+const visuel = (id, a, b, choix, vue) => `<div class="vis"><button class="nu" data-a="tech" data-v="${id}" aria-label="${L`Voir la technique, ${EX[id].n}`}">${anim(id, '', vue)}</button>${boutons3D(false)}<div><b>${a}</b><span>${b}</span><button class="outil" data-a="tech" data-v="${id}">${L`Technique`}</button>${choix || ''}</div></div>`;
 /* le bouton dit exactement ce qui sera enregistré */
 function etiq() { const o = W().cur, id = exId(o.s, o.x, o.i), b = W().buf, c = EX[id].c, k = c ? lireKg(b.kg) : 0; return k == null || !(b.reps > 0) ? L`Valider la série` : L`Valider ${min1(faitTxt(id, { kg: k, reps: b.reps, u: uPlace(slotW(o.s), id), sec: b.sec, m: b.m }, false, false))}`; }
 const rec = () => { const e = $('#rec'); if (e) e.textContent = etiq(); };
@@ -622,7 +656,7 @@ function dessiner(...haut0) {
   const avant = AFF, ici = ecran(); AFF = ici; const f = document.activeElement, choix = f && f.closest('#app') && f.dataset.a ? { ...f.dataset, gros: f.matches('.gros') } : null;
   const bouger = avant && avant.k !== ici.k && haut !== false && !calme ? passage(avant, ici) : null;
   $('#app').innerHTML = p(); animer(); viser(avant && avant.k !== ici.k, choix); if (haut !== false) window.scrollTo(0, 0);
-  Aide3D.proposer(premiereSerie() ? $('.vis .an') : null, W() && W().t, L`Astuce : fais glisser un doigt sur le personnage pour le voir sous un autre angle.`, calme);
+  Aide3D.proposer(premiereSerie() ? $('.vis .an') : null, W() && W().t, L`Astuce : fais glisser un doigt sur le personnage ou utilise les boutons de rotation pour le voir sous un autre angle.`, calme);
   Defile.poser(); teinter();
   battre(); if (bouger) bouger();
   if (finBlocs) finBlocs(); if (bouger && ici.neuf) finBlocs = blocs();
@@ -642,7 +676,7 @@ function ouvrir(m) { M = m; m.t0 = performance.now(); const d = $('#modale'); d.
 function montrerNouveautes(l, titre) { ouvrir({ html: `<h2>${titre}</h2>${l.map((n) => `<h3>${L`Version ${n.v}`}</h3><ul>${n.l.map((t) => `<li>${t}</li>`).join('')}</ul>`).join('')}<button class="gros" data-a="mno">${L`Compris`}</button>` }); }
 function annoncer() { if (S.vu === VERSION || W()) return; const l = nouveautesDepuis(S.vu); S.vu = VERSION; garder(); if (l.length) montrerNouveautes(l, L`L’app a été mise à jour`); }
 function fermer() { M = null; const d = $('#modale'); rangerFeuille(d); d.close(); d.hidden = true; d.innerHTML = ''; animer(); }
-function technique(id) { const e = EX[id]; ouvrir({ html: `${anim(id, 'grand3')}<h2>${e.n}</h2><p class="mus">${e.m}</p>${e.t ? `<ol>${e.t.map((q) => `<li>${q}</li>`).join('')}</ol>` : ''}<button class="gris" data-a="mno">${L`Fermer`}</button>` }); }
+function technique(id) { const e = EX[id]; ouvrir({ html: `${anim(id, 'grand3')}${boutons3D(true)}<h2>${e.n}</h2><p class="mus">${e.m}</p>${e.t ? `<ol>${e.t.map((q) => `<li>${q}</li>`).join('')}</ol>` : ''}<button class="gris" data-a="mno">${L`Fermer`}</button>` }); }
 
 /* ---------- Chrono ---------- */
 /* 3, 2, 1 : le chrono passe au rouge ; petit tic sur Android si l'alarme est activée (l'iPhone n'a pas de vibration pour le web) */
@@ -688,6 +722,7 @@ const A = Object.assign({}, ACTIONS_E, {
   plan() { V = { p: 'plan' }; dessiner(); },
   quitplan() { V = { p: W().rest ? 'rest' : 'set' }; dessiner(); },
   tech: technique,
+  rot3d(v, b) { pivoter3D(anDe(b), v); },
   ouvrirw(v, b) { const q = W().slots[W().cur.s].data[0].filter((y) => y.done).pop(); choisir(v, b.dataset.on, 'altw', q && nomV(q.v || b.dataset.on)); },
   ouvriralt(v, b) { choisir(v, b.dataset.on, 'alt'); },
   alt(v, b) { fermer(); S.alts[b.dataset.k] = v; garder(); dessiner(false); },
@@ -763,7 +798,16 @@ const tropTot = (a) => a === 'mok' && !!M && !!M.inverse && performance.now() - 
 document.addEventListener('mousedown', (e) => { if (e.target.closest('.compte button,.charge button,.saisie .noter,[data-a="annulercorr"],.rang,.multi .li button')) e.preventDefault(); });
 (window.visualViewport || window).addEventListener('resize', secouer);
 document.addEventListener('focusin', (e) => { if (e.target.matches('.champ input')) { setTimeout(() => e.target.select(), 0); visible(); } });
-document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('.champ input,#nom')) { e.preventDefault(); e.target.blur(); } });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.matches('.champ input,#nom')) { e.preventDefault(); e.target.blur(); return; }
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  const t = e.target, zone = t && t.closest && t.closest('.grand3.en3d,.vis .nu,.ctrl3d:not([hidden])');
+  if (!zone) return;
+  const an = zone.matches('.grand3') ? zone : zone.matches('.nu') ? zone.querySelector('.an.en3d') : anDe(zone);
+  if (!an || !an.classList.contains('en3d')) return;
+  const cmd = e.key === 'ArrowLeft' ? 'g' : e.key === 'ArrowRight' ? 'd' : e.key === 'Home' ? '0' : an.matches('.grand3') && e.key === 'ArrowUp' ? 'h' : an.matches('.grand3') && e.key === 'ArrowDown' ? 'b' : '';
+  if (cmd && pivoter3D(an, cmd)) e.preventDefault();
+});
 document.addEventListener('input', (e) => {
   const t = e.target; if (t.id === 'nom') { S.reg.nom = propre(t.value, 20); garderBientot(); return; }
   if (!t.matches('.champ input') || FIGE) return;

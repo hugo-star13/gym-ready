@@ -40,7 +40,21 @@ const Direct = (() => {
     if (prise.dit) { glisse = Date.now(); angles.set(ids.get(prise.d), { a: prise.g.a - dx / 80, h: Math.max(BAS, Math.min(HAUT, prise.g.h + dy / 120)) }); } });
   for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, (e) => { if (prise && e.pointerId === prise.id) { if (prise.dit) glisse = Date.now(); prise = null; } });
   document.addEventListener('click', (e) => { if (Date.now() - glisse < 300) { e.stopPropagation(); e.preventDefault(); } }, true); /* tourner n'ouvre pas la technique */
+  const PAS_A = Math.PI / 6, PAS_H = 10 * Math.PI / 180;
+  const toile = (c) => c && (c.tagName === 'CANVAS' ? c : c.querySelector('canvas'));
+  const appliquer = (c, f) => {
+    const d = toile(c); if (!d || !ids.has(d)) return null;
+    const g = angleDe(d), n = f(g); aides.delete(d);
+    if (n === FACE) angles.delete(ids.get(d)); else angles.set(ids.get(d), { a: n.a, h: Math.max(BAS, Math.min(HAUT, n.h)) });
+    document.dispatchEvent(new Event('perso-tourne'));
+    return angleDe(d);
+  };
   return { lire, dessiner, tourne: (c) => aides.has(c) || vus.get(c) !== angleDe(c), /* à redessiner même si le geste n'a pas avancé */
+    tourner: (c, sens) => appliquer(c, (g) => ({ a: g.a - sens * PAS_A, h: g.h })),
+    incliner: (c, sens) => appliquer(c, (g) => ({ a: g.a, h: g.h + sens * PAS_H })),
+    remettre: (c) => appliquer(c, () => FACE),
+    angle: (c) => { const d = toile(c); return d && ids.has(d) ? angleDe(d) : FACE; },
+    FACE, BAS, HAUT,
     /* pour l'aide de aide3d.js : tourner sans doigt, puis laisser revenir */
     poser: (c, a) => aides.set(c, { a, tenu: true }), lacher: (c) => { const t = aides.get(c); if (t) t.tenu = false; } };
 })();
