@@ -4,7 +4,7 @@
 const progs = () => S.progs, prog = (id) => progs().find((p) => p.id === id);
 const seanceE = () => prog(V.id).seances.find((z) => z.id === V.s), placeE = () => seanceE().places.find((q) => q.k === V.k);
 const plages = (s) => { const l = s.map((x) => x[0] === x[1] ? x[0] : x[0] + '-' + x[1]); return s.length + ' × ' + (l.every((x) => x === l[0]) ? l[0] : l.join(', ')); };
-function maj2() { const p = installerProgrammes(S.progs, S.prog); if (p) S.prog = p.id; S.mod = Date.now(); garder(); }
+function maj2() { const p = installerProgrammes(S.progs, S.prog); if (p) S.prog = p.id; S.mod = Date.now(); garder(); if (typeof Pont !== 'undefined' && Pont.horsLigne) Pont.horsLigne(S.reg.sexe); }
 /* un exercice ajouté par la personne : pas d'image, mais des muscles comptés dans le bilan */
 function installerExos() { for (const [k, x] of Object.entries(S.exos)) { EX[k] = { n: x.n, c: x.c, m: MUSCLES[x.mu], mu: x.mu, alt: [], f: [x.mu], perso: 1, ...(x.d ? { d: 1 } : {}), ...(x.ms ? { ms: x.ms } : {}) }; TRAVAIL[k] = { p: [x.mu], s: [] }; } }
 
@@ -139,7 +139,7 @@ const ACTIONS_E = { ...ACTIONS_I,
   creerprog() { let n = L`Mon programme`, i = 2; while (progs().some((p) => p.n === n)) n = L`Mon programme` + ' ' + i++; const p = { id: neufId('p'), n, seances: [] }; S.progs.push(p); CREE = p.id; ouvrirSeance(p, true); },
   copierprog() { const o = prog(V.id), p = copierProgramme(o, propre(L`Copie de ${o.n}`, 30)); S.progs.push(p); maj2(); V = { p: 'prog', id: p.id }; dessiner(); },
   supprog() { const p = prog(V.id); ouvrir({ t: L`Supprimer « ${p.n} » ?`, p: L`Tes séances déjà faites restent dans l’historique.`, ok: L`Supprimer`, fn: () => { S.progs = S.progs.filter((q) => q !== p); if (S.prog === p.id) S.prog = ''; maj2(); V = { p: 'progs' }; dessiner(); } }); },
-  utiliser() { const m = S.mod; S.prog = V.id; maj2(); S.mod = m; garder(); Pont.horsLigne(S.reg.sexe); V = { p: 'home' }; dessiner(); },
+  utiliser() { const m = S.mod; S.prog = V.id; maj2(); S.mod = m; garder(); V = { p: 'home' }; dessiner(); },
   ajseance() { ouvrirSeance(prog(V.id)); },
   finiS() { COPIE = null; if (CREE === V.id && PROGRAMME.id === V.id) { CREE = ''; V = { p: 'acc' }; } else V = { p: 'prog', id: V.id }; dessiner(); },
   supseance() { const z = seanceE(), f = () => { const p = prog(V.id); p.seances = p.seances.filter((q) => q !== z); maj2(); V = { p: 'prog', id: V.id }; dessiner(); }; if (!z.places.length) return f(); ouvrir({ t: L`Supprimer « ${z.n} » ?`, p: L`Elle disparaît du programme. Tes séances déjà faites restent dans l’historique.`, ok: L`Supprimer`, fn: f }); },

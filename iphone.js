@@ -6,7 +6,44 @@ const LOT = '13149f7a'; /* le même que dans sw.js */
 const Pont = window.Pont = (() => {
   const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
   const installee = () => !!navigator.standalone || matchMedia('(display-mode:standalone)').matches;
-  let son = null, minuteur = 0, boucle = 0, wake = null, veut = false;
+  let son = null, minuteur = 0, boucle = 0, wake = null, veut = false, course = 0, controle = null;
+  const peutHorsLigne = () => {
+    const r = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    return !(r && (r.saveData || r.effectiveType === 'slow-2g' || r.effectiveType === '2g'));
+  };
+  const paquet3d = (id, sexe) => { let t = 0; for (let i = 0; i < id.length; i++) t += id.charCodeAt(i); return `gestes3d/${sexe}${t % 16}.js`; };
+  const fichiersHorsLigne = (sexe) => {
+    const seances = typeof SEANCES !== 'undefined' && Array.isArray(SEANCES) ? SEANCES : [];
+    const active = typeof S !== 'undefined' && S && S.w ? S.w : null;
+    const ids = new Set(typeof MOUVEMENTS !== 'undefined' ? MOUVEMENTS : ['squat', 'couche', 'deadlift']);
+    const ajouter = (slots) => {
+      if (!Array.isArray(slots)) return;
+      for (const q of slots) {
+        if (!q) continue;
+        if (Array.isArray(q.alt)) for (const a of q.alt) if (a) ids.add(a);
+        else if (typeof q.alt === 'string' && q.alt) ids.add(q.alt);
+        if (q.ss) ids.add(q.ss);
+      }
+    };
+    for (const z of seances) ajouter(z && z.slots);
+    if (active) { ajouter(active.def && active.def.slots); ajouter(active.slots); }
+    const liste = [], p = Math.min(7, seances.length), paquets = new Set();
+    if (p > 0) for (let n = 0; n <= p; n++) liste.push(`barres/cycle-${n}-${p}.webp`);
+    for (const id of ids) {
+      const e = EX[id]; if (!e) continue;
+      if (e.a || e.fixe) liste.push(`img/${id}_${sexe}.webp`);
+      if (e.a) liste.push(`anim/${id}_${sexe}.webp`);
+      if (e.a || e.d3) paquets.add(paquet3d(id, sexe));
+    }
+    liste.push(`gestes3d/corps_${sexe}.js`, 'gestes3d/formes.js', ...paquets);
+    return liste;
+  };
+  const pauseAnnulable = (ms, sig) => new Promise((ok) => {
+    if (sig && sig.aborted) return ok();
+    const fin = () => { clearTimeout(id); ok(); };
+    const id = setTimeout(() => { if (sig) sig.removeEventListener('abort', fin); ok(); }, ms);
+    if (sig) sig.addEventListener('abort', fin, { once: true });
+  });
   /* mélange avec la musique ; « fort » passe outre le mode silencieux mais peut la couper le temps de l'alarme */
   const genre = (t) => { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch (e) {} };
   const reveiller = () => { try { son = son || new (window.AudioContext || window.webkitAudioContext)(); if (son.state !== 'running') son.resume().catch(() => {}); } catch (e) {} };
@@ -37,16 +74,41 @@ const Pont = window.Pont = (() => {
       const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = n; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); exportFini(true);
     },
     importer() { const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,.txt,application/json,text/plain'; f.hidden = true; document.body.append(f); f.onchange = () => { if (f.files[0]) f.files[0].text().then(recuFichier); f.remove(); }; f.addEventListener('cancel', () => f.remove()); f.click(); },
-    /* garde toutes les images et la 3D du personnage choisi, environ 7 Mo à télécharger : les images du programme utilisé d'abord */
+    /* garde les images et la 3D du programme suivi, de la séance en cours et du streak ; respecte l'économie de données */
     async horsLigne(sexe) {
-      if (!window.caches || !('serviceWorker' in navigator) || !/^http/.test(location.protocol)) return;
-      try { const nom = 'gym-ready-images-' + LOT, c = await caches.open(nom); let tout = true; const prog = [...new Set(SEANCES.flatMap((z) => z.slots.flatMap((q) => [...q.alt, ...(q.ss ? [q.ss] : [])])))];
-        const liste = []; for (let p = 1; p < 8; p++) for (let n = 0; n <= p; n++) liste.push(`barres/cycle-${n}-${p}.webp`);
-        for (const [d, l] of [['img', Object.keys(EX)], ['anim', new Set(['squat', 'couche', 'deadlift', ...prog, ...Object.keys(EX)])]]) for (const id of l) if (EX[id].a || d === 'img' && EX[id].fixe) liste.push(`${d}/${id}_${sexe}.webp`);
-        liste.push(`gestes3d/corps_${sexe}.js`, 'gestes3d/formes.js', ...Array.from({ length: 16 }, (_, i) => `gestes3d/${sexe}${i}.js`));
-        /* six à la fois : le personnage 3D de l'accueil ralentit un téléchargement fait fichier par fichier */
-        await Promise.all(Array.from({ length: 6 }, async () => { for (let u; (u = liste.shift());) if (!await c.match(u)) { let r = await fetch(u); if (!r.ok) { await new Promise((ok) => setTimeout(ok, 2000)); r = await fetch(u); } if (!r.ok) tout = false; else if (!await c.match(u)) await c.put(u, r); } }));
-        if (tout) for (const n of await caches.keys()) if (/^gym-ready-images-/.test(n) && n !== nom) await caches.delete(n); } catch (e) {}
+      const tour = ++course;
+      if (controle) { controle.abort(); controle = null; }
+      if (!window.caches || !('serviceWorker' in navigator) || !/^http/.test(location.protocol) || !peutHorsLigne()) return;
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null, sig = ctrl ? ctrl.signal : undefined, opt = sig ? { signal: sig } : undefined;
+      controle = ctrl;
+      try {
+        const nom = 'gym-ready-images-' + LOT, c = await caches.open(nom);
+        if (tour !== course) return;
+        let tout = true;
+        const liste = fichiersHorsLigne(sexe);
+        const charger = async (u) => { try { return await fetch(u, opt); } catch (e) { return null; } };
+        const workers = Math.min(2, liste.length);
+        await Promise.all(Array.from({ length: workers }, async () => {
+          for (let u; tour === course && (u = liste.shift());) {
+            if (await c.match(u)) continue;
+            if (tour !== course) return;
+            let r = await charger(u);
+            if (tour !== course) return;
+            if (!r || !r.ok) {
+              await pauseAnnulable(2000, sig);
+              if (tour !== course) return;
+              r = await charger(u);
+              if (tour !== course) return;
+            }
+            if (!r || !r.ok) tout = false;
+            else if (!await c.match(u)) {
+              if (tour !== course) return;
+              await c.put(u, r);
+            }
+          }
+        }));
+        if (tout && tour === course) for (const n of await caches.keys()) if (/^gym-ready-images-/.test(n) && n !== nom) await caches.delete(n);
+      } catch (e) {} finally { if (controle === ctrl) controle = null; }
     }
   };
 })();
