@@ -15,7 +15,13 @@ const UNITES_LUES = [[/^(rep|pow)/, 'reps', 1], [/^min/, 's', 60], [/^(s$|sec|se
 const uniteLue = (t) => t ? UNITES_LUES.find((q) => q[0].test(t)) || null : UNITES_LUES[0];
 /* « 5:30 », « 5'30 /km » ou 5,5 minutes : en secondes par kilomètre ; null si illisible ou hors limites */
 function allureLue(v) {
-  const t = str(v).trim().toLowerCase().replace(/\s*(min)?\s*\/\s*km$/, ''), m = /^(\d{1,2})\s*(?::|'|’|min|m)\s*([0-5]\d)?$/.exec(t), s = m ? +m[1] * 60 + +(m[2] || 0) : /^\d{1,2}([.,]\d+)?$/.test(t) ? Math.round(+t.replace(',', '.') * 60) : 0;
+  let t = str(v).trim().toLowerCase();
+  if (!t || t.length > 32) return null;
+  if (t.endsWith('km')) {
+    const a = t.slice(0, -2).trimEnd();
+    if (a.endsWith('/')) { const b = a.slice(0, -1).trimEnd(); t = b.endsWith('min') ? b.slice(0, -3).trimEnd() : b; }
+  }
+  const m = /^(\d{1,2})\s*(?::|'|’|min|m)\s*([0-5]\d)?$/.exec(t), s = m ? +m[1] * 60 + +(m[2] || 0) : /^\d{1,2}([.,]\d+)?$/.test(t) ? Math.round(+t.replace(',', '.') * 60) : 0;
   return s >= ALLURE[0] && s <= ALLURE[1] ? s : null;
 }
 const FORCES_I = ['tres_leger', 'leger', 'moyen', 'fort', 'tres_fort'];
@@ -128,7 +134,9 @@ ${condenser(noms)}`;
 /* réponse collée entière, avec ou sans texte autour ; null si aucun objet lisible */
 function lireReponse(t) {
   t = String(t || ''); if (t.length > 300000) return null;
-  const bloc = /```(?:json)?\s*([\s\S]*?)```/i.exec(t), l = [bloc && bloc[1], t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)];
+  let bloc = ''; const i = t.indexOf('```');
+  if (i !== -1) { let j = i + 3; if (t.slice(j, j + 4).toLowerCase() === 'json') j += 4; const k = t.indexOf('```', j); if (k !== -1) bloc = t.slice(j, k).trim(); }
+  const l = [bloc, t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)];
   const droit = (s) => s.replace(/[“”]/g, '"').replace(/\u00a0/g, ' '); /* défauts courants des outils d'IA : guillemets courbes, virgule en trop */
   for (const s of l) if (s) for (const v of [s, droit(s), droit(s).replace(/,(\s*[}\]])/g, '$1')]) try { const o = JSON.parse(v); if (o && typeof o === 'object' && !Array.isArray(o)) return o; } catch (e) {}
   return null;
