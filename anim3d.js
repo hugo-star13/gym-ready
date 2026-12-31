@@ -20,7 +20,7 @@ const Direct = (() => {
      Vrai si le personnage a été dessiné en 3D ; sinon le chargement est lancé et l'appelant garde l'image */
   function dessiner(c, id, sexe, x, n) {
     const m = moteur(), k = id + '_' + sexe; if (!m || absents.has(k)) return false;
-    if (!m.pret(id, sexe)) { m.charger(id, sexe).catch(() => absents.add(k)); return false; }
+    if (!m.pret(id, sexe)) { m.charger(id, sexe).then(() => document.dispatchEvent(new Event('perso-pret')), () => absents.add(k)); return false; }
     const i = m.info(id, sexe); if (n && n !== i.images) x = i.boucle ? x / n * i.images : x / (n - 1) * (i.images - 1);
     const t = performance.now(), ok = m.dessiner(c.getContext('2d'), id, sexe, x, ...tourDe(c, id));
     /* appareil trop lent : plus de 60 ms par dessin en moyenne, on garde les images */
@@ -37,11 +37,11 @@ const Direct = (() => {
   document.addEventListener('pointerdown', (e) => { const c = e.target.closest && e.target.closest(OU), d = c && c.querySelector('canvas'), g = d && ids.has(d) && angleDe(d); prise = g ? { d, x: e.clientX, y: e.clientY, id: e.pointerId, g, incline: c.matches('.grand3') } : null; }, true);
   document.addEventListener('pointermove', (e) => { if (!prise || e.pointerId !== prise.id) return; const dx = e.clientX - prise.x, dy = prise.incline ? e.clientY - prise.y : 0;
     if (!prise.dit && Math.max(Math.abs(dx), Math.abs(dy)) > 8) { prise.dit = true; aides.delete(prise.d); document.dispatchEvent(new Event('perso-tourne')); }
-    if (prise.dit) { glisse = Date.now(); angles.set(ids.get(prise.d), { a: prise.g.a - dx / 80, h: Math.max(BAS, Math.min(HAUT, prise.g.h + dy / 120)) }); } });
+    if (prise.dit) { glisse = Date.now(); angles.set(ids.get(prise.d), { a: prise.g.a - dx / 80, h: Math.max(BAS, Math.min(HAUT, prise.g.h + dy / 120)) }); document.dispatchEvent(new Event('perso-bouge')); } });
   for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, (e) => { if (prise && e.pointerId === prise.id) { if (prise.dit) glisse = Date.now(); prise = null; } });
   document.addEventListener('click', (e) => { if (Date.now() - glisse < 300) { e.stopPropagation(); e.preventDefault(); } }, true); /* tourner n'ouvre pas la technique */
   return { lire, dessiner, tourne: (c) => aides.has(c) || vus.get(c) !== angleDe(c), /* à redessiner même si le geste n'a pas avancé */
     /* pour l'aide de aide3d.js : tourner sans doigt, puis laisser revenir */
-    poser: (c, a) => aides.set(c, { a, tenu: true }), lacher: (c) => { const t = aides.get(c); if (t) t.tenu = false; } };
+    poser: (c, a) => { aides.set(c, { a, tenu: true }); document.dispatchEvent(new Event('perso-bouge')); }, lacher: (c) => { const t = aides.get(c); if (t) { t.tenu = false; document.dispatchEvent(new Event('perso-bouge')); } } };
 })();
 if (typeof module !== 'undefined') module.exports = Direct;

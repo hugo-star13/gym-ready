@@ -56,9 +56,9 @@ void main() {
 precision mediump float; void main() {}`;
   /* familles : 1 peau, 2 haut, 3 bas, 4 cheveux, 5 sol, 6 matériel ; piece.y : 0 peau, 1 débardeur, 2 chaussure */
   const COULEUR = `#version 300 es
-precision highp float; precision highp int; precision highp sampler2D;
+precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow;
 in vec3 vN; in vec3 vP; in vec3 vR; flat in vec2 vL;
-uniform int corps; uniform int femme; uniform vec3 cle; uniform vec3 contre; uniform vec3 oeil; uniform mat4 vueOmbre; uniform mat4 vueOmbre2; uniform sampler2D ombre;
+uniform int corps; uniform int femme; uniform vec3 cle; uniform vec3 contre; uniform vec3 oeil; uniform mat4 vueOmbre; uniform mat4 vueOmbre2; uniform sampler2DShadow ombre;
 layout(location=0) out vec4 sortie; layout(location=1) out vec4 famille;
 bool maillot(float m) {
   float ax = abs(vR.x) / (femme == 1 ? .86 : 1.), haut = 1.422 - m + clamp((vR.y + .03) * 16., 0., 1.) * .030 + ax * ax * 11., emm = .138 - m + clamp((1.415 - vR.z) * 7.5, 0., 1.) * .110;
@@ -70,10 +70,14 @@ bool tissu() {
   return z > .74 && z - vR.y * .10 < 1.075 && ax < .30 || z > 1.155 && ax < .155 && (z < 1.362 + ax * ax * .6 || ax > .075 && ax < .105 && z < 1.62);
 }
 /* part de lumière reçue, de 0 (à l'ombre) à 1 ; les deux lampes partagent une texture, une moitié chacune */
+const vec2 PCF[8] = vec2[8](
+  vec2(.005500, .000000), vec2(-.007025, .006435), vec2(.001076, -.012251), vec2(.008853, .011550),
+  vec2(-.016247, -.002876), vec2(.015393, -.009788), vec2(-.005203, .019136), vec2(-.009777, -.018924)
+);
 float jour(mat4 v, vec3 n, float moitie) {
-  vec3 c = (v * vec4(vP + n * .02, 1.)).xyz * .5 + .5; float s = 0.;
-  for (int i = 0; i < 24; i++) { float a = float(i) * 2.399963, r = sqrt((float(i) + .5) / 24.) * .022; vec2 q = c.xy + r * vec2(cos(a), sin(a)); s += step(c.z - .006, texture(ombre, vec2(q.x * .5 + moitie, q.y)).r); }
-  return s / 24.;
+  vec3 c = (v * vec4(vP + n * .02, 1.)).xyz * .5 + .5; float s = 0., z = c.z - .006;
+  for (int i = 0; i < 8; i++) { vec2 q = c.xy + PCF[i]; s += texture(ombre, vec3(clamp(q.x, .001, .999) * .5 + moitie, q.y, z)); }
+  return s * .125;
 }
 void main() {
   vec3 n = normalize(vN); if (dot(n, oeil) < 0.) n = -n;
@@ -86,6 +90,84 @@ void main() {
   float s = jour(vueOmbre, n, 0.), s2 = jour(vueOmbre2, n, .5);
   float e = .34 * (.72 + .28 * n.z) + .987 * max(0., dot(n, cle)) * s + .477 * max(0., dot(n, contre)) * s2, z = gl_FragCoord.z * 255.;
   sortie = vec4(id / 255., clamp(e / 2., 0., 1.), floor(z) / 255., fract(z)); famille = vec4(fam / 255., 0., 0., 1.);
+}`;
+  const ECRAN = `#version 300 es
+void main() { gl_Position = vec4(vec2((gl_VertexID << 1) & 2, gl_VertexID & 2) * 2. - 1., 0., 1.); }`;
+  /* passe 1 : quantification des tons (SEUILS / S.regles) et détection des contours à 4 voisins */
+  const POST1 = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+uniform sampler2D tA; uniform sampler2D tB; uniform sampler2D tMeta; uniform sampler2D tSeuils;
+layout(location=0) out vec4 sortie;
+bool hum(int k) { return k >= 1 && k < 20 && k != 4; }
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec4 a = texelFetch(tA, p, 0);
+  int fam = int(texelFetch(tB, p, 0).r * 255. + .5);
+  int id = fam > 0 ? int(a.r * 255. + .5) : 0;
+  float e = a.g * 2., dp = fam > 0 ? (a.b + a.a / 255.) * 8. : 99.;
+  int r = fam == 6 ? id : fam;
+  vec4 meta = texelFetch(tMeta, ivec2(r, 0), 0);
+  int base = int(meta.r * 255. + .5), cab = fam > 0 && meta.g > .5 ? 1 : 0;
+  int q = 0;
+  if (fam > 0) {
+    vec4 s0 = texelFetch(tSeuils, ivec2(0, r), 0), s1 = texelFetch(tSeuils, ivec2(1, r), 0);
+    q = base + int(e >= s0.x) + int(e >= s0.y) + int(e >= s0.z) + int(e >= s0.w) + int(e >= s1.x) + int(e >= s1.y) + int(e >= s1.z);
+  }
+  int i = cab == 1 ? 0 : id; float d = cab == 1 ? 99. : dp; int bord = 0;
+  const ivec2 V[4] = ivec2[4](ivec2(1, 0), ivec2(0, 1), ivec2(-1, 0), ivec2(0, -1));
+  for (int v = 0; v < 4; v++) {
+    ivec2 u = p + V[v]; if (u.x < 0 || u.y < 0 || u.x >= 110 || u.y >= 110) continue;
+    int fu = int(texelFetch(tB, u, 0).r * 255. + .5); if (fu == 0) continue;
+    vec4 au = texelFetch(tA, u, 0); int j = int(au.r * 255. + .5); if (j == 0) continue;
+    int ru = fu == 6 ? j : fu; if (texelFetch(tMeta, ivec2(ru, 0), 0).g > .5) continue;
+    float pas = d - (au.b + au.a / 255.) * 8.;
+    if (j != i) {
+      if (i == 0 || (i == 4 && pas > 0.) || ((hum(i) || hum(j)) && pas > .022 && !(i <= 2 && j <= 2)) || (i >= 20 && j >= 20 && pas > .05) || ((i == 5 && j == 6 || i == 6 && j == 5) && pas > 0.)) bord = 1;
+    } else if (i != 4 && pas > .055) bord = 1;
+  }
+  int etat = fam == 0 ? 0 : (cab == 1 ? 2 : 1);
+  sortie = vec4(float(q) / 255., float(bord), float(id) / 255., float(etat) / 255.);
+}`;
+  /* passe 2 : nettoyage local 3x3 des miettes de ton et de contour, puis palette finale RGBA */
+  const POST2 = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+uniform sampler2D tPost; uniform sampler2D tPal;
+layout(location=0) out vec4 couleur;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec4 c = texelFetch(tPost, p, 0);
+  int q = int(c.r * 255. + .5), bord = c.g > .5 ? 1 : 0, id = int(c.b * 255. + .5), etat = int(c.a * 255. + .5);
+  if (bord == 1) {
+    int nb = 0;
+    for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+      ivec2 u = p + ivec2(dx, dy); if (u.x < 0 || u.y < 0 || u.x >= 110 || u.y >= 110) continue;
+      if (texelFetch(tPost, u, 0).g > .5) nb++;
+    }
+    if (nb <= 2) bord = 0;
+  }
+  if (bord == 0 && etat == 1 && (id == 4 || id >= 20)) {
+    int meme = 0, vals[8], cnts[8], nv = 0;
+    for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+      ivec2 u = p + ivec2(dx, dy); if (u.x < 0 || u.y < 0 || u.x >= 110 || u.y >= 110) continue;
+      vec4 nu = texelFetch(tPost, u, 0); int iu = int(nu.b * 255. + .5); if (iu != id) continue;
+      int qu = int(nu.r * 255. + .5);
+      if (qu == q) meme++;
+      else {
+        int vu = 0;
+        for (int k = 0; k < nv; k++) if (vals[k] == qu) { cnts[k]++; vu = 1; break; }
+        if (vu == 0 && nv < 8) { vals[nv] = qu; cnts[nv] = 1; nv++; }
+      }
+    }
+    if (meme <= 2 && nv > 0) {
+      int best = q, bm = 0;
+      for (int k = 0; k < nv; k++) if (cnts[k] > bm) { bm = cnts[k]; best = vals[k]; }
+      if (bm > meme) q = best;
+    }
+  }
+  if (bord == 1) couleur = texelFetch(tPal, ivec2(0, 0), 0);
+  else if (etat == 2) couleur = texelFetch(tPal, ivec2(${PAL.length}, 0), 0);
+  else if (etat == 1) couleur = texelFetch(tPal, ivec2(q, 0), 0);
+  else couleur = vec4(0.);
 }`;
 
   /* formes simples du matériel : [positions, normales, indices], faces plates et arêtes adoucies */
@@ -124,14 +206,25 @@ void main() {
     let vivant = true; toile.addEventListener('webglcontextlost', () => { vivant = false; });
     const programme = (v, f) => { const p = g.createProgram(); for (const [t, s] of [[g.VERTEX_SHADER, v], [g.FRAGMENT_SHADER, f]]) { const o = g.createShader(t); g.shaderSource(o, s); g.compileShader(o); if (!g.getShaderParameter(o, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(o)); g.attachShader(p, o); } g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(p)); const u = {}; for (let i = 0; i < g.getProgramParameter(p, g.ACTIVE_UNIFORMS); i++) { const n = g.getActiveUniform(p, i).name; u[n] = g.getUniformLocation(p, n); } return { p, u }; };
     const texture = (w, h, interne, format, type) => { const t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t); for (const k of [g.TEXTURE_MIN_FILTER, g.TEXTURE_MAG_FILTER]) g.texParameteri(g.TEXTURE_2D, k, g.NEAREST); for (const k of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D, k, g.CLAMP_TO_EDGE); g.texImage2D(g.TEXTURE_2D, 0, interne, w, h, 0, format, type, null); return t; };
-    let ombrage, dessin, cOmbre, tOmbre, cible, tPose;
+    let ombrage, dessin, post1, post2, cOmbre, tOmbre, cible, tA, tB, cPost, tPost, tPose, tPiste, tMeta, tSeuils, tPal, vaoVide;
     try {
-      ombrage = programme(SOMMET, VIDE); dessin = programme(SOMMET, COULEUR);
-      tOmbre = texture(1024, 512, g.DEPTH_COMPONENT24, g.DEPTH_COMPONENT, g.UNSIGNED_INT); cOmbre = g.createFramebuffer(); g.bindFramebuffer(g.FRAMEBUFFER, cOmbre); g.framebufferTexture2D(g.FRAMEBUFFER, g.DEPTH_ATTACHMENT, g.TEXTURE_2D, tOmbre, 0); g.drawBuffers([g.NONE]);
-      const a = texture(T, T, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE), b = texture(T, T, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE), z = g.createRenderbuffer(); g.bindRenderbuffer(g.RENDERBUFFER, z); g.renderbufferStorage(g.RENDERBUFFER, g.DEPTH_COMPONENT24, T, T);
-      cible = g.createFramebuffer(); g.bindFramebuffer(g.FRAMEBUFFER, cible); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, a, 0); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT1, g.TEXTURE_2D, b, 0); g.framebufferRenderbuffer(g.FRAMEBUFFER, g.DEPTH_ATTACHMENT, g.RENDERBUFFER, z); g.drawBuffers([g.COLOR_ATTACHMENT0, g.COLOR_ATTACHMENT1]);
+      ombrage = programme(SOMMET, VIDE); dessin = programme(SOMMET, COULEUR); post1 = programme(ECRAN, POST1); post2 = programme(ECRAN, POST2);
+      tOmbre = texture(1024, 512, g.DEPTH_COMPONENT24, g.DEPTH_COMPONENT, g.UNSIGNED_INT);
+      g.bindTexture(g.TEXTURE_2D, tOmbre); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR);
+      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_COMPARE_MODE, g.COMPARE_REF_TO_TEXTURE); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_COMPARE_FUNC, g.LEQUAL);
+      cOmbre = g.createFramebuffer(); g.bindFramebuffer(g.FRAMEBUFFER, cOmbre); g.framebufferTexture2D(g.FRAMEBUFFER, g.DEPTH_ATTACHMENT, g.TEXTURE_2D, tOmbre, 0); g.drawBuffers([g.NONE]);
+      tA = texture(T, T, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE); tB = texture(T, T, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE); const z = g.createRenderbuffer(); g.bindRenderbuffer(g.RENDERBUFFER, z); g.renderbufferStorage(g.RENDERBUFFER, g.DEPTH_COMPONENT24, T, T);
+      cible = g.createFramebuffer(); g.bindFramebuffer(g.FRAMEBUFFER, cible); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, tA, 0); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT1, g.TEXTURE_2D, tB, 0); g.framebufferRenderbuffer(g.FRAMEBUFFER, g.DEPTH_ATTACHMENT, g.RENDERBUFFER, z); g.drawBuffers([g.COLOR_ATTACHMENT0, g.COLOR_ATTACHMENT1]);
       if (g.checkFramebufferStatus(g.FRAMEBUFFER) !== g.FRAMEBUFFER_COMPLETE) return null;
-      tPose = texture(1, 1, g.RGBA32F, g.RGBA, g.FLOAT);
+      tPost = texture(T, T, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE); cPost = g.createFramebuffer(); g.bindFramebuffer(g.FRAMEBUFFER, cPost); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, tPost, 0); g.drawBuffers([g.COLOR_ATTACHMENT0]);
+      if (g.checkFramebufferStatus(g.FRAMEBUFFER) !== g.FRAMEBUFFER_COMPLETE) return null;
+      tPose = texture(1, 1, g.RGBA32F, g.RGBA, g.FLOAT); tPiste = texture(1, 1, g.RGBA32F, g.RGBA, g.FLOAT);
+      tMeta = texture(256, 1, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE); tSeuils = texture(2, 256, g.RGBA32F, g.RGBA, g.FLOAT);
+      const pal = new Uint8Array(64 * 4); PAL.forEach((c, i) => pal.set([c[0], c[1], c[2], 255], i * 4)); pal.set([FIL[0], FIL[1], FIL[2], 255], PAL.length * 4);
+      tPal = texture(64, 1, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE); g.bindTexture(g.TEXTURE_2D, tPal); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, 64, 1, g.RGBA, g.UNSIGNED_BYTE, pal);
+      vaoVide = g.createVertexArray();
+      g.useProgram(post1.p); g.uniform1i(post1.u.tA, 0); g.uniform1i(post1.u.tB, 1); g.uniform1i(post1.u.tMeta, 2); g.uniform1i(post1.u.tSeuils, 3);
+      g.useProgram(post2.p); g.uniform1i(post2.u.tPost, 0); g.uniform1i(post2.u.tPal, 1);
     } catch (e) { return null; }
     g.enable(g.DEPTH_TEST); g.disable(g.CULL_FACE); g.disable(g.BLEND);
 
@@ -165,7 +258,16 @@ void main() {
         const rouge = mat === 'rouge' || mat === 'vert', noir = mat === 'noir', t = J.tons ? J.tons[k] : null; S.regles[num] = { base: BASE[rouge ? 'rouge' : noir ? 'fonte' : 'gris'], fixe: rouge ? 2 : t == null ? undefined : t, s: SEUILS[mat] || SEUILS.cadre };
       });
       S.m = maillage(L); S.t = J.trajets.map(([, e, b]) => reels(b, e)); S.piste = new Float32Array(S.nt * 12); S.piste.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]);
-      S.qf = reels(J.qf, 1); S.qm = reels(J.qm, 1); S.p = reels(J.p, 4); S.fixes = []; if (J.queue) S.queue = reels(J.queue, 2); return S;
+      S.qf = reels(J.qf, 1); S.qm = reels(J.qm, 1); S.p = reels(J.p, 4); S.fixes = []; if (J.queue) S.queue = reels(J.queue, 2);
+      const meta = new Uint8Array(256 * 4), seuils = new Float32Array(256 * 8).fill(99);
+      const poserRegle = (r, z, cab) => {
+        if (!z || r < 0 || r > 255) return;
+        meta[r * 4] = z.fixe !== undefined ? z.base + z.fixe : z.base; meta[r * 4 + 1] = cab ? 255 : 0;
+        if (z.fixe === undefined && z.s) for (let i = 0; i < z.s.length && i < 7; i++) seuils[r * 8 + i] = z.s[i];
+      };
+      for (let f = 1; f < FAM.length; f++) poserRegle(f, FAM[f], 0);
+      for (const k in S.regles) poserRegle(+k, S.regles[k], S.cables[k]);
+      S.meta = meta; S.seuils = seuils; return S;
     }
     const cle = (exo, sexe) => exo + '_' + sexe;
     function charger(exo, sexe) {
@@ -205,7 +307,7 @@ void main() {
       }
       g.bindBuffer(g.ARRAY_BUFFER, C.queue.B[0]); g.bufferSubData(g.ARRAY_BUFFER, 0, P); g.bindBuffer(g.ARRAY_BUFFER, C.queue.B[1]); g.bufferSubData(g.ARRAY_BUFFER, 0, N);
     }
-    const tPiste = texture(1, 1, g.RGBA32F, g.RGBA, g.FLOAT), N2 = T * T, a = new Uint8Array(N2 * 4), b = new Uint8Array(N2 * 4), I = new Uint8Array(N2), F = new Uint8Array(N2), E = new Float32Array(N2), D = new Float32Array(N2), Q = new Uint8Array(N2), vu = new Uint8Array(N2), bord = new Uint8Array(N2), im = new ImageData(T, T);
+    let hPose = 0, hPiste = 0, sceneRegles = null;
     function passe(pr, S, C) {
       g.activeTexture(g.TEXTURE0); g.uniform1i(pr.u.pose, 0);
       g.uniform1i(pr.u.corps, 0); g.bindTexture(g.TEXTURE_2D, tPiste); g.bindVertexArray(S.m.vao); g.drawElements(g.TRIANGLES, S.m.n, g.UNSIGNED_INT, 0);
@@ -213,39 +315,28 @@ void main() {
     }
     function dessiner(ctx, exo, sexe, x, tour = 0, haut = Math.PI / 6) {
       const S = scenes.get(cle(exo, sexe)), C = corps[sexe]; if (!vivant || !S || !C) return false;
-      poser(S, C, x); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, tPose); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA32F, 2, C.n, 0, g.RGBA, g.FLOAT, C.pose); g.bindTexture(g.TEXTURE_2D, tPiste); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA32F, 3, S.nt, 0, g.RGBA, g.FLOAT, S.piste);
+      poser(S, C, x); g.activeTexture(g.TEXTURE0);
+      g.bindTexture(g.TEXTURE_2D, tPose); if (hPose < C.n) { g.texImage2D(g.TEXTURE_2D, 0, g.RGBA32F, 2, C.n, 0, g.RGBA, g.FLOAT, C.pose); hPose = C.n; } else g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, 2, C.n, g.RGBA, g.FLOAT, C.pose);
+      g.bindTexture(g.TEXTURE_2D, tPiste); if (hPiste < S.nt) { g.texImage2D(g.TEXTURE_2D, 0, g.RGBA32F, 3, S.nt, 0, g.RGBA, g.FLOAT, S.piste); hPiste = S.nt; } else g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, 3, S.nt, g.RGBA, g.FLOAT, S.piste);
+      if (sceneRegles !== S) {
+        g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, tMeta); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, 256, 1, g.RGBA, g.UNSIGNED_BYTE, S.meta);
+        g.activeTexture(g.TEXTURE3); g.bindTexture(g.TEXTURE_2D, tSeuils); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, 2, 256, g.RGBA, g.FLOAT, S.seuils);
+        sceneRegles = S;
+      }
       const J = S.J, az = J.az * Math.PI / 180 + tour, ce = Math.cos(haut), d = [Math.sin(az) * ce, -Math.cos(az) * ce, Math.sin(haut)], P = [0, J.sol[2], 0], lum = (inc, t) => { inc *= Math.PI / 180; t = t * Math.PI / 180 + az - Math.PI / 4; return [Math.sin(inc) * Math.sin(t), -Math.sin(inc) * Math.cos(t), Math.cos(inc)]; }, l1 = lum(48, -28), l2 = lum(60, 150);
       const vue = vueDe(P, d, J.ortho / 2 * (1 + (J.recul || .3) * Math.min(1, Math.max(Math.abs(Math.sin(tour / 2)) * 2.6, Math.abs(haut - Math.PI / 6) * 1.5))), J.centre[0] * (1 + Math.cos(tour)) / 2, J.centre[1] * ce / Math.cos(Math.PI / 6)), vO = vueDe(P, l1, 2.2, 0, .5), vO2 = vueDe(P, l2, 2.2, 0, .5);
+      g.enable(g.DEPTH_TEST);
       g.bindFramebuffer(g.FRAMEBUFFER, cOmbre); g.viewport(0, 0, 512, 512); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, null); g.clear(g.DEPTH_BUFFER_BIT); g.useProgram(ombrage.p); g.uniformMatrix4fv(ombrage.u.vue, false, vO); passe(ombrage, S, C); g.viewport(512, 0, 512, 512); g.uniformMatrix4fv(ombrage.u.vue, false, vO2); passe(ombrage, S, C);
       g.bindFramebuffer(g.FRAMEBUFFER, cible); g.viewport(0, 0, T, T); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); g.useProgram(dessin.p); const u = dessin.u; g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, tOmbre); g.uniform1i(u.ombre, 1); g.uniformMatrix4fv(u.vue, false, vue); g.uniformMatrix4fv(u.vueOmbre, false, vO); g.uniformMatrix4fv(u.vueOmbre2, false, vO2); g.uniform3fv(u.cle, l1); g.uniform3fv(u.contre, l2); g.uniform3fv(u.oeil, d); g.uniform1i(u.femme, sexe === 'f' ? 1 : 0); passe(dessin, S, C);
-      g.readBuffer(g.COLOR_ATTACHMENT0); g.readPixels(0, 0, T, T, g.RGBA, g.UNSIGNED_BYTE, a); g.readBuffer(g.COLOR_ATTACHMENT1); g.readPixels(0, 0, T, T, g.RGBA, g.UNSIGNED_BYTE, b); if (g.isContextLost()) { vivant = false; return false; }
-      composer(S); ctx.putImageData(im, 0, 0); return true;
-    }
-    function composer(S) {
-      const t = T, cab = S.cables;
-      for (let y = 0; y < t; y++) for (let x = 0; x < t; x++) { const p = y * t + x, q = ((t - 1 - y) * t + x) * 4; F[p] = b[q]; I[p] = F[p] ? a[q] : 0; E[p] = a[q + 1] / 127.5; D[p] = F[p] ? (a[q + 2] + a[q + 3] / 255) / 255 * 8 : 99; }
-      for (let p = 0; p < N2; p++) { if (!F[p]) { Q[p] = 0; continue; } const z = F[p] === 6 ? S.regles[I[p]] : FAM[F[p]]; if (z.fixe !== undefined) { Q[p] = z.base + z.fixe; continue; } let k = 0; while (k < z.s.length && E[p] >= z.s[k]) k++; Q[p] = z.base + k; }
-      miettes();
-      /* contours : le pixel situé derrière devient noir */
-      bord.fill(0); const hum = (k) => k >= 1 && k < MATERIEL && k !== SOL;
-      for (let y = 0; y < t; y++) for (let x = 0; x < t; x++) {
-        const p = y * t + x, c = cab[I[p]], i = c ? 0 : I[p], d = c ? 99 : D[p];
-        for (let v = 0; v < 4; v++) {
-          const Y = y + (v === 1) - (v === 3), X = x + (v === 0) - (v === 2); if (Y < 0 || X < 0 || Y >= t || X >= t) continue; const u = Y * t + X, j = I[u]; if (!j || cab[j]) continue; const pas = d - D[u];
-          if (j !== i) { if (i === 0 || i === SOL && pas > 0 || (hum(i) || hum(j)) && pas > .022 && !(i <= 2 && j <= 2) || i >= MATERIEL && j >= MATERIEL && pas > .05 || (i === 5 && j === 6 || i === 6 && j === 5) && pas > 0) bord[p] = 1; } else if (i !== SOL && pas > .055) bord[p] = 1;
-        }
-      }
-      vu.fill(0); for (let p = 0; p < N2; p++) if (bord[p] && !vu[p]) { const L = [p]; vu[p] = 1; for (let k = 0; k < L.length; k++) autour(L[k], (u) => { if (bord[u] && !vu[u]) { vu[u] = 1; L.push(u); } }); if (L.length < 5) for (const u of L) bord[u] = 0; }
-      const o = im.data; for (let p = 0; p < N2; p++) { const q = p * 4; if (bord[p] || F[p]) { const c = bord[p] ? NOIR : cab[I[p]] ? FIL : PAL[Q[p]]; o[q] = c[0]; o[q + 1] = c[1]; o[q + 2] = c[2]; o[q + 3] = 255; } else o[q] = o[q + 1] = o[q + 2] = o[q + 3] = 0; }
-    }
-    const autour = (p, f) => { const y0 = p / T | 0, x0 = p % T; for (let y = Math.max(0, y0 - 1); y < Math.min(T, y0 + 2); y++) for (let x = Math.max(0, x0 - 1); x < Math.min(T, x0 + 2); x++) f(y * T + x); };
-    /* points isolés d'un autre ton sur le sol et le matériel : repris au ton voisin */
-    function miettes() {
-      for (let p = 0; p < N2; p++) vu[p] = I[p] !== SOL && I[p] < MATERIEL ? 1 : 0;
-      for (let p = 0; p < N2; p++) if (!vu[p]) { const L = [p], i = I[p], q = Q[p], B = new Map(); vu[p] = 1; for (let k = 0; k < L.length; k++) autour(L[k], (u) => { if (I[u] !== i) return; if (Q[u] === q) { if (!vu[u]) { vu[u] = 1; L.push(u); } } else B.set(Q[u], (B.get(Q[u]) || 0) + 1); }); if (L.length < 5 && B.size) { let m = 0, c = q; for (const [k, v] of B) if (v > m) { m = v; c = k; } for (const u of L) Q[u] = c; } }
+      g.disable(g.DEPTH_TEST); g.bindVertexArray(vaoVide);
+      g.bindFramebuffer(g.FRAMEBUFFER, cPost); g.useProgram(post1.p); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, tA); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, tB); g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, tMeta); g.activeTexture(g.TEXTURE3); g.bindTexture(g.TEXTURE_2D, tSeuils); g.drawArrays(g.TRIANGLES, 0, 3);
+      g.bindFramebuffer(g.FRAMEBUFFER, null); g.useProgram(post2.p); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, tPost); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, tPal); g.drawArrays(g.TRIANGLES, 0, 3);
+      g.bindVertexArray(null);
+      if (g.isContextLost()) { vivant = false; return false; }
+      ctx.clearRect(0, 0, T, T); ctx.drawImage(toile, 0, 0); return true;
     }
     const info = (exo, sexe) => { const S = scenes.get(cle(exo, sexe)); return S ? { images: S.n, boucle: !!S.J.boucle, duree: S.J.duree, tire: !!S.J.tire, nom: S.J.nom } : null; };
-    return { charger, dessiner, info, pret: (exo, sexe) => vivant && scenes.has(cle(exo, sexe)) && !!corps[sexe], get vivant() { return vivant; }, essai: { I, F, E, bord, scenes } };
+    return { charger, dessiner, info, pret: (exo, sexe) => vivant && scenes.has(cle(exo, sexe)) && !!corps[sexe], get vivant() { return vivant; }, essai: { scenes } };
   }
   return { creer, TAILLE: T };
 })();
