@@ -52,20 +52,54 @@ const REPS = [
 const DISQUES = {squat:[[29,11,71,32],[29,11,70,32],[29,12,70,33],[29,13,71,34],[29,15,70,36],[29,18,70,38],[29,20,70,41],[29,23,70,43],[30,25,71,46],[29,28,70,49],[29,30,70,51],[29,32,70,52],[29,33,71,53],[29,33,70,54]],couche:[[38,15,79,35],[38,15,79,35],[38,16,79,36],[38,17,78,37],[38,18,78,39],[38,20,78,40],[37,22,78,43],[37,25,77,45],[37,27,77,47],[36,29,77,49],[36,30,77,50],[36,31,76,52],[36,32,76,52],[36,32,76,53]],deadlift:[[25,82,70,58],[24,80,69,58],[24,78,68,56],[23,76,68,54],[23,74,68,52],[23,70,68,49],[23,68,67,45],[23,63,67,42],[24,60,67,39],[26,58,68,36],[26,56,69,34],[26,54,70,32],[26,53,70,31],[26,52,70,30]]};
 /* lignes de vitesse, niveau facile : un trait par colonne, derrière le disque dans le sens opposé au mouvement, plus long quand la barre va plus vite.
    Jamais par-dessus le corps ni le matériel : seulement sur le vide et le sol clair. */
+const TRAITS = [[-7, .55, 1], [-4, .9, 0], [0, 1, 1], [3, .7, 0], [7, .85, 0]];
 function lignesVitesse(c, mv, f, dy) {
-  if (Math.abs(dy) < 1.2) return; const im = c.getImageData(0, 0, 110, 110), d = im.data, sens = dy > 0 ? -1 : 1, q = DISQUES[mv][f];
-  for (const [x, y] of [[q[0], q[1]], [q[2], q[3]]]) for (const [dx, part, gris] of [[-7, .55, 1], [-4, .9, 0], [0, 1, 1], [3, .7, 0], [7, .85, 0]]) {
-    const long = Math.min(26, Math.abs(dy) * 4.2) * part, bord = y + sens * Math.round(10 * Math.sqrt(1 - (dx / 9) ** 2) + 3);
-    for (let i = 0; i < long; i++) { const Y = bord + sens * i, X = x + dx; if (Y < 0 || Y > 109) break; const k = (Y * 110 + X) * 4; if (d[k + 3] && Math.min(d[k], d[k + 1], d[k + 2]) < 196) continue; const v = gris ? [110, 114, 123] : !d[k + 3] && document.documentElement.classList.contains('nuit') ? [230, 232, 235] : [14, 14, 16]; d[k] = v[0]; d[k + 1] = v[1]; d[k + 2] = v[2]; d[k + 3] = 255; }
+  if (Math.abs(dy) < 1.2) return;
+  const sens = dy > 0 ? -1 : 1, q = DISQUES[mv][f], base = Math.min(26, Math.abs(dy) * 4.2), nuit = typeof document !== 'undefined' && document.documentElement.classList.contains('nuit');
+  for (const [x, y] of [[q[0], q[1]], [q[2], q[3]]]) {
+    const x0 = Math.max(0, x - 7), x1 = Math.min(109, x + 7), w = x1 - x0 + 1;
+    let y0 = 110, y1 = -1;
+    for (const [dx, part] of TRAITS) {
+      const long = Math.ceil(base * part), bord = y + sens * Math.round(10 * Math.sqrt(1 - (dx / 9) ** 2) + 3), fin = bord + sens * Math.max(0, long - 1);
+      y0 = Math.min(y0, bord, fin); y1 = Math.max(y1, bord, fin);
+    }
+    y0 = Math.max(0, y0); y1 = Math.min(109, y1); const h = y1 - y0 + 1; if (w <= 0 || h <= 0) continue;
+    const im = c.getImageData(x0, y0, w, h), d = im.data;
+    for (const [dx, part, gris] of TRAITS) {
+      const long = base * part, bord = y + sens * Math.round(10 * Math.sqrt(1 - (dx / 9) ** 2) + 3), X = x + dx;
+      if (X < x0 || X > x1) continue;
+      for (let i = 0; i < long; i++) {
+        const Y = bord + sens * i; if (Y < y0 || Y > y1) break;
+        const k = ((Y - y0) * w + (X - x0)) * 4;
+        if (d[k + 3] && Math.min(d[k], d[k + 1], d[k + 2]) < 196) continue;
+        const v = gris ? [110, 114, 123] : !d[k + 3] && nuit ? [230, 232, 235] : [14, 14, 16];
+        d[k] = v[0]; d[k + 1] = v[1]; d[k + 2] = v[2]; d[k + 3] = 255;
+      }
+    }
+    c.putImageData(im, x0, y0);
   }
-  c.putImageData(im, 0, 0);
+}
+function vitesseStreak(mv, r, u) {
+  const y = (v) => { const p = (mv === 'deadlift' ? trajet(r.p, v) : 1 - trajet(r.p, v)) * 13, i = Math.floor(p), a = DISQUES[mv]; return a[i][1] + (a[Math.min(13, i + 1)][1] - a[i][1]) * (p - i); };
+  return y(u) - y(Math.max(0, u - .05));
+}
+function cleStreak(mv, niv, t, sexe, pret3d, nuit) {
+  const r = REPS[niv], u = t % r.d;
+  if (niv === 0 && u >= 1.2 && u <= 6) return null;
+  let h = trajet(r.p, u);
+  if (r.force && u > r.force[0] && u < r.force[1]) h += (Math.floor(t * 12) % 2 ? .05 : -.05) * (h < .9 ? 1 : 0);
+  const x = (mv === 'deadlift' ? h : 1 - h) * 13, f = Math.max(0, Math.min(13, Math.round(x)));
+  let vk = '0';
+  if (niv === 2) { const dy = vitesseStreak(mv, r, u); if (Math.abs(dy) >= 1.2) vk = `${dy > 0 ? -1 : 1}:${Math.min(26, Math.abs(dy) * 4.2).toFixed(2)}:${nuit ? 1 : 0}`; }
+  return `${mv}|${sexe}|${niv}|${pret3d ? 1 : 0}|${pret3d ? x.toFixed(4) : f}|${vk}`;
 }
 function dessinerStreak(cv, im, mv, niv, t, direct) {
   const r = REPS[niv], u = t % r.d, c = cv.getContext('2d'), dur = r.force && u > r.force[0] && u < r.force[1]; let h = trajet(r.p, u);
   if (dur) h += (Math.floor(t * 12) % 2 ? .05 : -.05) * (h < .9 ? 1 : 0);
-  const f = Math.max(0, Math.min(13, Math.round((mv === 'deadlift' ? h : 1 - h) * 13)));
-  if (!direct || !direct((mv === 'deadlift' ? h : 1 - h) * 13)) { c.imageSmoothingEnabled = false; c.clearRect(0, 0, 110, 110); c.drawImage(im, f % 5 * 110, Math.floor(f / 5) * 110, 110, 110, 0, 0, 110, 110); }
-  if (niv === 2) { const y = (v) => { const p = (mv === 'deadlift' ? trajet(r.p, v) : 1 - trajet(r.p, v)) * 13, i = Math.floor(p), a = DISQUES[mv]; return a[i][1] + (a[Math.min(13, i + 1)][1] - a[i][1]) * (p - i); }; lignesVitesse(c, mv, f, y(u) - y(Math.max(0, u - .05))); }
+  const x = (mv === 'deadlift' ? h : 1 - h) * 13, f = Math.max(0, Math.min(13, Math.round(x)));
+  const dy = niv === 2 ? vitesseStreak(mv, r, u) : 0;
+  const vit = niv === 2 && Math.abs(dy) >= 1.2 ? { q: DISQUES[mv][f], dy, nuit: document.documentElement.classList.contains('nuit') } : null;
+  if (!direct || !direct(x, vit)) { c.imageSmoothingEnabled = false; c.clearRect(0, 0, 110, 110); c.drawImage(im, f % 5 * 110, Math.floor(f / 5) * 110, 110, 110, 0, 0, 110, 110); if (vit) lignesVitesse(c, mv, f, dy); }
   if (niv) return;
   /* gouttes de sueur : elles partent de la tête, en blanc cerné de noir */
   const k = 1 - h, tete = mv === 'squat' ? [44, 17 + 27 * k] : mv === 'couche' ? [70, 36] : [41 + 2 * k - 5 * Math.max(0, Math.min(1, (k - .28) * 10)), 33 - 26 * h];
@@ -75,4 +109,4 @@ function dessinerStreak(cv, im, mv, niv, t, direct) {
     c.fillStyle = '#0E0E10'; c.fillRect(x - 1, y - 2, 3, 7); c.fillRect(x - 2, y, 5, 4); c.fillStyle = '#fff'; c.fillRect(x, y - 1, 1, 5); c.fillRect(x - 1, y + 1, 3, 2);
   }
 }
-if (typeof module !== 'undefined') module.exports = { niveauDe, suivi, calculStreak, lundiDe };
+if (typeof module !== 'undefined') module.exports = { niveauDe, suivi, calculStreak, lundiDe, cleStreak, lignesVitesse };

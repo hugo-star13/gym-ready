@@ -13,16 +13,16 @@ const Direct = (() => {
     /* une forme donnée par son numéro est rangée une seule fois dans formes.js (kettlebell, anneau, ballon) */
     if (!g.pieces.some((p) => p[1][0] === 'r')) return g;
     const F = await fichier('formes'); return { ...g, pieces: g.pieces.map((p) => p[1][0] === 'r' ? [p[0], ['m', p[1][2], ...F[p[1][1]].slice(2)], ...p.slice(2)] : p) }; }
-  let p = null, refus = false, relances = 0, temps = 0, vues = 0; const absents = new Set();
+  let p = null, refus = false, relances = 0, temps = 0, vues = 0, surReveil = null; const absents = new Set();
   /* carte graphique reprise par le téléphone (app en arrière-plan) : on relance, cinq fois au plus */
   const moteur = () => { if (p && !p.vivant && relances++ < 5) p = null; if (!p && !refus) { p = typeof Perso3D !== 'undefined' && Perso3D.creer({ lire }); refus = !p; } return p && p.vivant ? p : null; };
   /* x : position dans le geste ; n : nombre d'images de l'app pour ce geste, si différent de celui du geste 3D.
      Vrai si le personnage a été dessiné en 3D ; sinon le chargement est lancé et l'appelant garde l'image */
-  function dessiner(c, id, sexe, x, n) {
+  function dessiner(c, id, sexe, x, n, vit) {
     const m = moteur(), k = id + '_' + sexe; if (!m || absents.has(k)) return false;
-    if (!m.pret(id, sexe)) { m.charger(id, sexe).catch(() => absents.add(k)); return false; }
+    if (!m.pret(id, sexe)) { m.charger(id, sexe).then(() => surReveil && surReveil(true), () => absents.add(k)); return false; }
     const i = m.info(id, sexe); if (n && n !== i.images) x = i.boucle ? x / n * i.images : x / (n - 1) * (i.images - 1);
-    const t = performance.now(), ok = m.dessiner(c.getContext('2d'), id, sexe, x, ...tourDe(c, id));
+    const t = performance.now(), ok = m.dessiner(c.getContext('2d'), id, sexe, x, ...tourDe(c, id), vit);
     /* appareil trop lent : plus de 60 ms par dessin en moyenne, on garde les images */
     temps += performance.now() - t; if (++vues === 40) { if (temps > 2400) { refus = true; p = { vivant: false }; relances = 9; } temps = vues = 0; }
     return ok;
@@ -37,11 +37,11 @@ const Direct = (() => {
   document.addEventListener('pointerdown', (e) => { const c = e.target.closest && e.target.closest(OU), d = c && c.querySelector('canvas'), g = d && ids.has(d) && angleDe(d); prise = g ? { d, x: e.clientX, y: e.clientY, id: e.pointerId, g, incline: c.matches('.grand3') } : null; }, true);
   document.addEventListener('pointermove', (e) => { if (!prise || e.pointerId !== prise.id) return; const dx = e.clientX - prise.x, dy = prise.incline ? e.clientY - prise.y : 0;
     if (!prise.dit && Math.max(Math.abs(dx), Math.abs(dy)) > 8) { prise.dit = true; aides.delete(prise.d); document.dispatchEvent(new Event('perso-tourne')); }
-    if (prise.dit) { glisse = Date.now(); angles.set(ids.get(prise.d), { a: prise.g.a - dx / 80, h: Math.max(BAS, Math.min(HAUT, prise.g.h + dy / 120)) }); } });
+    if (prise.dit) { glisse = Date.now(); angles.set(ids.get(prise.d), { a: prise.g.a - dx / 80, h: Math.max(BAS, Math.min(HAUT, prise.g.h + dy / 120)) }); surReveil && surReveil(); } });
   for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, (e) => { if (prise && e.pointerId === prise.id) { if (prise.dit) glisse = Date.now(); prise = null; } });
   document.addEventListener('click', (e) => { if (Date.now() - glisse < 300) { e.stopPropagation(); e.preventDefault(); } }, true); /* tourner n'ouvre pas la technique */
-  return { lire, dessiner, tourne: (c) => aides.has(c) || vus.get(c) !== angleDe(c), /* à redessiner même si le geste n'a pas avancé */
+  return { lire, dessiner, pret: (id, sexe) => !!(p && p.vivant && p.pret(id, sexe)), reveil: (f) => { surReveil = f; }, tourne: (c) => aides.has(c) || vus.get(c) !== angleDe(c), /* à redessiner même si le geste n'a pas avancé */
     /* pour l'aide de aide3d.js : tourner sans doigt, puis laisser revenir */
-    poser: (c, a) => aides.set(c, { a, tenu: true }), lacher: (c) => { const t = aides.get(c); if (t) t.tenu = false; } };
+    poser: (c, a) => { aides.set(c, { a, tenu: true }); surReveil && surReveil(); }, lacher: (c) => { const t = aides.get(c); if (t) t.tenu = false; surReveil && surReveil(); } };
 })();
 if (typeof module !== 'undefined') module.exports = Direct;

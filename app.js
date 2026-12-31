@@ -64,11 +64,14 @@ let AN = [];   /* animations à l'écran */
 /* personnage du streak : immobile, barre en haut, si le téléphone demande moins d'animations */
 let PS = []; const FEUILLES = {};
 function bouger(c) {
-  const k = `anim/${c.dataset.mv}_${S.reg.sexe}.webp`; let i = FEUILLES[k]; if (!i) { i = FEUILLES[k] = new Image(); i.onload = () => PS.forEach(bouger); i.src = k; }
-  const direct = (x) => Direct.dessiner(c, c.dataset.mv, S.reg.sexe, x, 14); /* 3D si possible, sinon la planche d'images */
-  if (i.complete && i.naturalWidth) dessinerStreak(c, i, c.dataset.mv, +c.dataset.n, calme ? 0 : performance.now() / 1000, direct);
+  const mv = c.dataset.mv, niv = +c.dataset.n, k = `anim/${mv}_${S.reg.sexe}.webp`; let i = FEUILLES[k]; if (!i) { i = FEUILLES[k] = new Image(); i.onload = () => PS.forEach(bouger); i.src = k; }
+  if (!i.complete || !i.naturalWidth) return;
+  const t = calme ? 0 : performance.now() / 1000, cle = cleStreak(mv, niv, t, S.reg.sexe, Direct.pret(mv, S.reg.sexe), document.documentElement.classList.contains('nuit'));
+  if (cle && c._k === cle) return;
+  const direct = (x, vit) => Direct.dessiner(c, mv, S.reg.sexe, x, 14, vit); /* 3D si possible, sinon la planche d'images */
+  dessinerStreak(c, i, mv, niv, t, direct); c._k = cle;
 }
-const animer = () => { AN = [...document.querySelectorAll('.an[data-x]')]; PS = [...document.querySelectorAll('.perso-s')]; if (calme) PS.forEach(bouger); caler(); defiler(); };
+const animer = () => { const racine = M ? $('#modale') : document; AN = [...racine.querySelectorAll('.an[data-x]')]; PS = [...racine.querySelectorAll('.perso-s')]; if (calme) PS.forEach(bouger); caler(); if (!document.hidden && (AN.length || PS.length)) { dernierTick = performance.now(); defiler(); } reveiller(); };
 /* images en pixels de 110 × 110 : agrandies d'un nombre entier de points de l'écran, sinon les pixels sont inégaux. La marge intérieure absorbe le reste */
 const COTE = 110, entierPx = (n, arr = (x) => Math.floor(x + .01)) => Math.max(1, arr(n * devicePixelRatio / COTE)) * COTE / devicePixelRatio;
 /* écran trop court pour la liste : seul le nom montré reste, pour que « Commencer » reste visible */
@@ -91,7 +94,16 @@ function en3D(e) {
   const x = e.dataset.x, c = e.firstElementChild, n = nbIm(x), i = !calme ? place3D(x, performance.now()) : EX[x].b ? n >> 1 : n - 1; if (!c) return false;
   if (e._j === i && !Direct.tourne(c)) return true; const ok = Direct.dessiner(c, e.dataset.g || x, S.reg.sexe, i, n); if (ok) e._j = i; if (ok !== e.classList.contains('en3d')) { e.classList.toggle('en3d', ok); if (!ok) c.getContext('2d').clearRect(0, 0, 110, 110); e._i = null; } return ok;
 }
-setInterval(() => { if (!document.hidden) defiler(); }, 31);
+let raf = 0, dernierTick = 0; const CADENCE = 31;
+const besoin = () => !document.hidden && (AN.length > 0 || PS.length > 0) && (!calme || AN.some((e) => e.firstElementChild && Direct.tourne(e.firstElementChild)));
+const arreterBoucle = () => { if (raf) { cancelAnimationFrame(raf); raf = 0; } };
+function boucle(t) { raf = 0; if (!besoin()) return; if (t - dernierTick >= CADENCE) { dernierTick = t; defiler(); } if (besoin()) raf = requestAnimationFrame(boucle); }
+function reveiller(forcer) {
+  if (forcer && !document.hidden && (AN.length || PS.length)) { if (calme) PS.forEach(bouger); defiler(); }
+  if (!besoin()) return arreterBoucle();
+  if (!raf) raf = requestAnimationFrame(boucle);
+}
+Direct.reveil(reveiller);
 const ico = {
   ok: '<svg class="i26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="13" fill="var(--texte)"/><path d="M7.5 13.500l4 4 7.500-8.500" fill="none" stroke="var(--fond)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   up: (n) => `<svg style="width:${n}px;height:${n}px;flex:none" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="11" fill="var(--ca)"/><path d="M11 16V6.500M6.500 10.500L11 6l4.500 4.500" fill="none" stroke="var(--fond)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
@@ -668,7 +680,7 @@ function veiller() { const v = !!(W() && S.reg.eveil && Date.now() - touche < 6e
 document.addEventListener('pointerdown', () => { touche = Date.now(); veiller(); }, true);
 setInterval(() => { battre(); veiller(); }, 250);
 setInterval(() => { if (!document.hidden) oubliee(); }, 5000);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { const i = V.but === 'imp' || ['import', 'apercu'].includes(V.p); if (attente || i || S.ou) { S.ou = i ? Date.now() : 0; garder(); } } else { battre(); if (['acc', 'home', 'reg'].includes(V.p) && !M) dessiner(false); oubliee(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { arreterBoucle(); const i = V.but === 'imp' || ['import', 'apercu'].includes(V.p); if (attente || i || S.ou) { S.ou = i ? Date.now() : 0; garder(); } } else { battre(); if (['acc', 'home', 'reg'].includes(V.p) && !M) dessiner(false); else reveiller(); oubliee(); } });
 
 /* ---------- Actions ---------- */
 /* borne des − et + : des reps, ou des secondes pour un exercice tenu */
