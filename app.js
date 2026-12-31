@@ -68,21 +68,46 @@ function bouger(c) {
   const direct = (x) => Direct.dessiner(c, c.dataset.mv, S.reg.sexe, x, 14); /* 3D si possible, sinon la planche d'images */
   if (i.complete && i.naturalWidth) dessinerStreak(c, i, c.dataset.mv, +c.dataset.n, calme ? 0 : performance.now() / 1000, direct);
 }
-const animer = () => { AN = [...document.querySelectorAll('.an[data-x]')]; PS = [...document.querySelectorAll('.perso-s')]; if (calme) PS.forEach(bouger); caler(); defiler(); };
+const actifs = (s) => [...document.querySelectorAll(s)].filter((e) => !e.closest || !e.closest('[inert]'));
+const animePret = () => {
+  const an = actifs('.an[data-x]'), ps = actifs('.perso-s');
+  return an.length === AN.length && an.every((e, i) => e === AN[i] && e._pad && (e._j != null || e._i != null))
+    && ps.length === PS.length && ps.every((c, i) => c === PS[i] && c.style.width && c.style.height);
+};
+const animer = () => { AN = actifs('.an[data-x]'); PS = actifs('.perso-s'); if (calme) PS.forEach(bouger); caler(); defiler(); };
 /* images en pixels de 110 × 110 : agrandies d'un nombre entier de points de l'écran, sinon les pixels sont inégaux. La marge intérieure absorbe le reste */
 const COTE = 110, entierPx = (n, arr = (x) => Math.floor(x + .01)) => Math.max(1, arr(n * devicePixelRatio / COTE)) * COTE / devicePixelRatio;
+let DPR = 0;
+function majVars() {
+  const d = devicePixelRatio || 1; if (d === DPR) return; DPR = d;
+  document.documentElement.style.setProperty('--v', entierPx(76) + 'px'); /* vignettes des listes */ document.documentElement.style.setProperty('--w', entierPx(88, Math.round) + 'px');
+}
 /* écran trop court pour la liste : seul le nom montré reste, pour que « Commencer » reste visible */
 function tenir() {
-  const o = document.querySelector('#app .pro1 .df-l'), b = o && document.querySelector('#app .pro1 .gros'), n = b && document.querySelector('#app .acc nav'); if (!n) return;
-  o.classList.remove('serre'); if (b.getBoundingClientRect().bottom + scrollY > innerHeight - n.offsetHeight) o.classList.add('serre');
+  const o = document.querySelector('#app .pro1 .df-l'), b = o && document.querySelector('#app .pro1 .gros'), n = b && document.querySelector('#app .acc nav'); if (!n) return null;
+  if (o.classList.contains('serre')) o.classList.remove('serre');
+  return { o, b, n };
 }
 function caler() {
-  tenir();
-  document.documentElement.style.setProperty('--v', entierPx(76) + 'px'); /* vignettes des listes */ document.documentElement.style.setProperty('--w', entierPx(88, Math.round) + 'px');
-  for (const i of document.querySelectorAll('.sema img')) { if (i.complete && i.naturalWidth) i.style.width = i.naturalWidth * Math.max(1, Math.round(devicePixelRatio)) / devicePixelRatio + 'px'; else i.onload = caler; }
-  for (const c of PS) c.style.width = c.style.height = entierPx(Math.min(c.parentNode.clientWidth, c.parentNode.clientHeight, 330)) + 'px';
-  const l = [...document.querySelectorAll('.an[data-x],.tuile:not(.ecrite) img,.perso img,.rienh img')]; l.forEach((e) => { e.style.padding = ''; });
-  l.map((e) => { const s = getComputedStyle(e), n = (c) => parseFloat(s['padding' + c]), w = e.clientWidth - n('Left') - n('Right'), h = e.clientHeight - n('Top') - n('Bottom'), c = entierPx(Math.min(w, h)), x = (w - c) / 2, y = (h - c) / 2; return x >= 0 && y >= 0 ? `${n('Top') + y}px ${n('Right') + x}px ${n('Bottom') + y}px ${n('Left') + x}px` : ''; }).forEach((p, i) => { l[i].style.padding = p; });
+  majVars();
+  const tn = tenir();
+  const semas = actifs('.sema img');
+  const l = actifs('.an[data-x],.tuile:not(.ecrite) img,.perso img,.rienh img');
+  /* phase lecture : toutes les mesures avant toute écriture de style */
+  const serrer = tn ? tn.b.getBoundingClientRect().bottom + scrollY > innerHeight - tn.n.offsetHeight : false;
+  const psTailles = PS.map((c) => entierPx(Math.min(c.parentNode.clientWidth, c.parentNode.clientHeight, 330)) + 'px');
+  const pads = l.map((e) => {
+    if (!e._pad) { const s = getComputedStyle(e); e._pad = [parseFloat(s.paddingTop) || 0, parseFloat(s.paddingRight) || 0, parseFloat(s.paddingBottom) || 0, parseFloat(s.paddingLeft) || 0]; }
+    const [pt, pr, pb, pl] = e._pad, w = e.clientWidth - pl - pr, h = e.clientHeight - pt - pb, c = entierPx(Math.min(w, h)), x = (w - c) / 2, y = (h - c) / 2;
+    return x >= 0 && y >= 0 ? `${pt + y}px ${pr + x}px ${pb + y}px ${pl + x}px` : '';
+  });
+  const df = typeof Defile !== 'undefined' && Defile.mesurer ? Defile.mesurer() : null;
+  /* phase écriture */
+  if (tn && serrer) tn.o.classList.add('serre');
+  for (const i of semas) { if (i.complete && i.naturalWidth) { const w = i.naturalWidth * Math.max(1, Math.round(devicePixelRatio)) / devicePixelRatio + 'px'; if (i.style.width !== w) i.style.width = w; } else i.onload = caler; }
+  PS.forEach((c, i) => { const t = psTailles[i]; if (c.style.width !== t || c.style.height !== t) c.style.width = c.style.height = t; });
+  pads.forEach((p, i) => { if (l[i].style.padding !== p) l[i].style.padding = p; });
+  if (df && Defile.appliquer) Defile.appliquer(df);
 }
 window.addEventListener('resize', caler);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(caler); /* la police change la hauteur des textes, donc la place du personnage */
@@ -460,18 +485,8 @@ const visuel = (id, a, b, choix, vue) => `<div class="vis"><button class="nu" da
 /* le bouton dit exactement ce qui sera enregistré */
 function etiq() { const o = W().cur, id = exId(o.s, o.x, o.i), b = W().buf, c = EX[id].c, k = c ? lireKg(b.kg) : 0; return k == null || !(b.reps > 0) ? L`Valider la série` : L`Valider ${min1(faitTxt(id, { kg: k, reps: b.reps, u: uPlace(slotW(o.s), id), sec: b.sec, m: b.m }, false, false))}`; }
 const rec = () => { const e = $('#rec'); if (e) e.textContent = etiq(); };
-function pSet() {
-  const w = W(), o = w.cur, z = slotW(o.s), sl = w.slots[o.s], id = exId(o.s, o.x, o.i), e = EX[id], h = echauffe(o.s);
-  const sv = w.slots[o.s + 1], suite = sv ? `<button class="ens" data-a="slot" data-v="${o.s + 1}"><span>${L`Ensuite`}${DP}<b>${EX[sv.alt].n}</b></span>${ico.sui}</button>` : '';
-  const fini = `<button class="lien fin" data-a="finir">${L`Terminer la séance`}</button>`;
-  const chips = z.alt.length > 1 && !w.fin && sl.data[0].some((q) => !q.done) ? btnVar(z.k, sl.alt, 'ouvrirw') : '';
-  if (h && !h.list) return `<div class="scr sol">${entete(e.n, L`Échauffement`)}${visuel(id, L`Première fois`, L`Donne la charge que tu vises. L’app calcule tes montées.`, chips)}<div class="rangs"></div><div class="bas"><button class="gris" data-a="passerech">${L`Passer l’échauffement`}</button></div>${fini}<section class="panneau fixe"><div class="pt"><b>${L`Charge visée`}</b><span>${L`Série ${1}`}, ${deA(plage(z, 0))} ${L`reps`}</span></div>${repere(id, 0, z)}${charge(w.buf.kg, id)}<button class="gros" data-a="valider">${L`Préparer l’échauffement`}</button></section></div>`;
-  if (h) {
-    const j = h.list.findIndex((q) => !q.done);
-    const rg = (q, i) => `<div class="rang">${q.done ? ico.ok : '<i class="rond"></i>'}<div><b>${L`Montée ${i + 1}`}</b></div><strong>${fmtKg(q.kg)} kg × ${q.reps}</strong></div>`;
-    return `<div class="scr sol">${entete(e.n, L`Échauffement avant ta série 1 à ${fmtKg(h.cible)} kg`)}${visuel(id, L`Monte en charge`, L`Reps explosives, sans forcer. Ces séries ne comptent pas dans tes progrès.`, chips)}<div class="rangs">${h.list.slice(0, j).map(rg).join('')}<div class="rang ici"><i class="rond"></i><div><b>${L`Montée ${j + 1}`}</b></div><em>${L`En cours`}</em></div>${h.list.slice(j + 1).map((q, i) => rg(q, i + j + 1)).join('')}</div><div class="bas"><button class="gris" data-a="passerech">${L`Passer à la série 1`}</button></div>${fini}<section class="panneau fixe"><div class="pt"><b>${L`Montée ${j + 1} sur ${h.list.length}`}</b><span>${unite(e)}</span></div><div class="saisie">${charge(w.buf.kg, id)}${compte('reps', w.buf.reps)}</div>${bouton(L`Valider l’échauffement ${j + 1}`)}</section></div>`;
-  }
-  const a = serie(o), [lo, hi] = plage(z, o.i), q = conseilDe(o), nb = sl.data[o.x].length;
+function blocsSet() {
+  const w = W(), o = w.cur, z = slotW(o.s), sl = w.slots[o.s], id = exId(o.s, o.x, o.i), e = EX[id], a = serie(o), [lo, hi] = plage(z, o.i), q = conseilDe(o), nb = sl.data[o.x].length;
   const nomS = (y) => z.ss ? `${EX[exId(o.s, y.x, y.i)].n} ${y.i + 1}` : L`Série ${y.i + 1}`;
   const rang = (y) => { const b = serie({ s: o.s, x: y.x, i: y.i }), idy = exId(o.s, y.x, y.i), c = EX[idy].c, g = conseilDe({ s: o.s, x: y.x, i: y.i }), pv = b.done ? null : proposition({ s: o.s, x: y.x, i: y.i });
     return `<button class="rang${b.done ? ' fait' : ''}" data-a="serie" data-x="${y.x}" data-v="${y.i}"><div><b>${nomS(y)}</b><span>${b.done ? (b.d ? '+ ' + b.d.map((m) => setTxt(idy, m)).join(', + ') : b.v && b.v !== sl.alt ? nomV(b.v) : L`Faite, touche 2 fois pour corriger`) : g && g.last ? L`Dernière fois : ${faitTxt(idy, g.last)}` : butTxt(z, idy, y.i)}</span></div><div class="rd"><strong>${b.done ? ico.ok + faitTxt(idy, b, false, false) : (g && g.up && pv === g.kg ? ico.up(18) : '') + (pv == null ? '' : kgTxt(c, pv))}</strong>${b.done || !(g && g.last) ? '' : `<span>${butTxt(z, idy, y.i)}</span>`}</div></button>`; };
@@ -486,7 +501,44 @@ function pSet() {
   if (!w.fin && !a.done && !suit) msg = q ? msg + autreProg(id, o.i, z) : repere(id, o.i, z) + msg;
   if (w.retour) msg = `<div class="ann"><p class="msg">${a.done ? L`Déjà faite. Rien ne change sans enregistrer.` : L`Tu fais cette série avant les autres.`}</p><button class="lien" data-a="annulserie">${L`Annuler`}</button></div>` + msg;
   const titre = w.fin ? fs.titre((a.d || []).length + 1) : nomS(o);
-  return `<div class="scr sol">${entete(e.n, [noteDe(z, id), ...consigne(z, id)].filter(Boolean).join('. '))}${w.fin && fs.avec ? visuel(fs.avec, EX[fs.avec].m, unite(e)) : visuel(id, e.m, unite(e), chips, vueCote(z, id))}<p id="dit" class="vh" role="status"></p><div class="rangs">${l.slice(0, p).map(rang).join('')}<div class="rang ici"><div><b>${titre}</b></div><em>${a.done && !w.fin ? L`En correction` : w.retour ? L`En avance` : L`En cours`}</em></div>${l.slice(p + 1).map(rang).join('')}</div>${w.fin ? '' : `${passees(id, z)}<div class="deux bas2"><button class="gris" data-a="plus">${L`Ajouter une série`}</button><button class="gris" data-a="moins" ${nb < 2 ? 'disabled' : ''}>${L`Retirer une série`}</button></div>`}${suite}${fini}<section class="panneau fixe"><div class="pt"><b>${titre}</b><span>${w.fin ? L`Max de reps` : L`Objectif : ${butTxt(z, id, o.i)}`}</span></div>${msg}${w.fin ? `<div class="saisie">${charge(w.buf.kg, id)}${compte('reps', w.buf.reps)}</div>` : saisie(id, uPlace(z, id), z, w.buf, '')}${a.done && !w.fin ? `<button class="gros" data-a="valider">${L`Enregistrer la correction`}</button>` : bouton(w.fin ? fs.valider : `<span id="rec">${etiq()}</span>`)}${w.fin ? `<button class="gris" data-a="stopfin">${L`Finir sans continuer`}</button>` : ''}</section></div>`;
+  const rangs = `<div class="rangs">${l.slice(0, p).map(rang).join('')}<div class="rang ici"><div><b>${titre}</b></div><em>${a.done && !w.fin ? L`En correction` : w.retour ? L`En avance` : L`En cours`}</em></div>${l.slice(p + 1).map(rang).join('')}</div>`;
+  const fixe = `<section class="panneau fixe"><div class="pt"><b>${titre}</b><span>${w.fin ? L`Max de reps` : L`Objectif : ${butTxt(z, id, o.i)}`}</span></div>${msg}${w.fin ? `<div class="saisie">${charge(w.buf.kg, id)}${compte('reps', w.buf.reps)}</div>` : saisie(id, uPlace(z, id), z, w.buf, '')}${a.done && !w.fin ? `<button class="gros" data-a="valider">${L`Enregistrer la correction`}</button>` : bouton(w.fin ? fs.valider : `<span id="rec">${etiq()}</span>`)}${w.fin ? `<button class="gris" data-a="stopfin">${L`Finir sans continuer`}</button>` : ''}</section>`;
+  return { rangs, fixe, nb, fs };
+}
+function pSet() {
+  const w = W(), o = w.cur, z = slotW(o.s), sl = w.slots[o.s], id = exId(o.s, o.x, o.i), e = EX[id], h = echauffe(o.s), vue = vueCote(z, id);
+  const sv = w.slots[o.s + 1], suite = sv ? `<button class="ens" data-a="slot" data-v="${o.s + 1}"><span>${L`Ensuite`}${DP}<b>${EX[sv.alt].n}</b></span>${ico.sui}</button>` : '';
+  const fini = `<button class="lien fin" data-a="finir">${L`Terminer la séance`}</button>`;
+  const chips = z.alt.length > 1 && !w.fin && sl.data[0].some((q) => !q.done) ? btnVar(z.k, sl.alt, 'ouvrirw') : '';
+  if (h && !h.list) return `<div class="scr sol" data-s="${o.s}" data-ex="${id}" data-m="w0">${entete(e.n, L`Échauffement`)}${visuel(id, L`Première fois`, L`Donne la charge que tu vises. L’app calcule tes montées.`, chips)}<div class="rangs"></div><div class="bas"><button class="gris" data-a="passerech">${L`Passer l’échauffement`}</button></div>${fini}<section class="panneau fixe"><div class="pt"><b>${L`Charge visée`}</b><span>${L`Série ${1}`}, ${deA(plage(z, 0))} ${L`reps`}</span></div>${repere(id, 0, z)}${charge(w.buf.kg, id)}<button class="gros" data-a="valider">${L`Préparer l’échauffement`}</button></section></div>`;
+  if (h) {
+    const j = h.list.findIndex((q) => !q.done);
+    const rg = (q, i) => `<div class="rang">${q.done ? ico.ok : '<i class="rond"></i>'}<div><b>${L`Montée ${i + 1}`}</b></div><strong>${fmtKg(q.kg)} kg × ${q.reps}</strong></div>`;
+    return `<div class="scr sol" data-s="${o.s}" data-ex="${id}" data-m="w1">${entete(e.n, L`Échauffement avant ta série 1 à ${fmtKg(h.cible)} kg`)}${visuel(id, L`Monte en charge`, L`Reps explosives, sans forcer. Ces séries ne comptent pas dans tes progrès.`, chips)}<div class="rangs">${h.list.slice(0, j).map(rg).join('')}<div class="rang ici"><i class="rond"></i><div><b>${L`Montée ${j + 1}`}</b></div><em>${L`En cours`}</em></div>${h.list.slice(j + 1).map((q, i) => rg(q, i + j + 1)).join('')}</div><div class="bas"><button class="gris" data-a="passerech">${L`Passer à la série 1`}</button></div>${fini}<section class="panneau fixe"><div class="pt"><b>${L`Montée ${j + 1} sur ${h.list.length}`}</b><span>${unite(e)}</span></div><div class="saisie">${charge(w.buf.kg, id)}${compte('reps', w.buf.reps)}</div>${bouton(L`Valider l’échauffement ${j + 1}`)}</section></div>`;
+  }
+  const { rangs, fixe, nb, fs } = blocsSet();
+  return `<div class="scr sol" data-s="${o.s}" data-ex="${id}" data-g="${vue}" data-m="${w.fin ? 'fin' : 'set'}">${entete(e.n, [noteDe(z, id), ...consigne(z, id)].filter(Boolean).join('. '))}${w.fin && fs.avec ? visuel(fs.avec, EX[fs.avec].m, unite(e)) : visuel(id, e.m, unite(e), chips, vue)}<p id="dit" class="vh" role="status"></p>${rangs}${w.fin ? '' : `${passees(id, z)}<div class="deux bas2"><button class="gris" data-a="plus">${L`Ajouter une série`}</button><button class="gris" data-a="moins" ${nb < 2 ? 'disabled' : ''}>${L`Retirer une série`}</button></div>`}${suite}${fini}${fixe}</div>`;
+}
+function majSet() {
+  if (V.p !== 'set' || !W()) return dessiner(false);
+  const w = W(), o = w.cur, z = slotW(o.s), sl = w.slots[o.s], id = exId(o.s, o.x, o.i), e = EX[id], h = echauffe(o.s), vue = h ? '' : vueCote(z, id);
+  const mode = h ? (h.list ? 'w1' : 'w0') : (w.fin ? 'fin' : 'set');
+  const chips = z.alt.length > 1 && !w.fin && sl.data[0].some((q) => !q.done);
+  const scr = $('#app .scr.sol'), rg = scr && scr.querySelector('.rangs'), fx = scr && scr.querySelector('.panneau.fixe');
+  if (!scr || !fx || scr.dataset.s !== String(o.s) || scr.dataset.ex !== id || (scr.dataset.g || '') !== vue || scr.dataset.m !== mode || !!scr.querySelector('.vis .var') !== chips) return dessiner(false);
+  desarmer();
+  garderFocus(() => {
+    if (mode === 'w1') {
+      const j = h.list.findIndex((q) => !q.done);
+      fx.outerHTML = `<section class="panneau fixe"><div class="pt"><b>${L`Montée ${j + 1} sur ${h.list.length}`}</b><span>${unite(e)}</span></div><div class="saisie">${charge(w.buf.kg, id)}${compte('reps', w.buf.reps)}</div>${bouton(L`Valider l’échauffement ${j + 1}`)}</section>`;
+    } else if (mode === 'set' || mode === 'fin') {
+      const b = blocsSet();
+      if (rg) rg.outerHTML = b.rangs;
+      const bm = scr.querySelector('.bas2 [data-a="moins"]'); if (bm) bm.disabled = b.nb < 2;
+      fx.outerHTML = b.fixe;
+    }
+  });
+  proposerAide3D(); battre();
 }
 function msgRepos(r) {
   const z = slotW(r.s), a = serie(r), id = exId(r.s, r.x, r.i), c = EX[id].c, [, hi] = plage(z, r.i), sets = W().slots[r.s].data[r.x].filter((q, i) => q.done && exId(r.s, r.x, i) === id);
@@ -504,15 +556,27 @@ const TOUR = 1068.2;
 const enGrand = (t) => t.replace(/^([\d.,]+ kg) (.+)$/, '$1 <small>$2</small>');
 /* la taille suit la partie écrite en grand : « 102,5 kg » est plus long que « 40 kg » */
 const taille = (t) => { const g = (/^[\d.,]+ kg(?= )/.exec(t) || [t])[0].length; return g > 14 ? ' class="long tres"' : g > 7 ? ' class="long"' : ''; };
+function blocRest() {
+  const w = W(), f = w.rest.ref, z = f.s == null ? null : slotW(f.s);
+  if (f.s == null) return '';
+  if (V.corr) return `<section class="corr"><div class="pt"><b>${z.ss ? L`Corriger ${EX[exId(f.s, f.x, f.i)].n.toLowerCase() + ' ' + (f.i + 1)}` : L`Corriger la série ${f.i + 1}`}</b><span>${butTxt(z, exId(f.s, f.x, f.i), f.i)}</span></div>${saisie(exId(f.s, f.x, f.i), uSerie(EX[exId(f.s, f.x, f.i)], serie(f)), z, serie(f), 'c')}<div id="cm">${msgRepos(f)}</div><div class="cactions"><button class="gris" data-a="annulercorr">${L`Annuler`}</button><button class="gris" data-a="corr">${L`Enregistrer la correction`}</button></div></section>`;
+  if (f.warm) return '';
+  return `<section class="faite">${ico.ok}<div><b>${z.ss ? EX[exId(f.s, f.x, f.i)].n + ' ' + (f.i + 1) : exId(f.s, f.x, f.i) !== exId(w.cur.s, w.cur.x, w.cur.i) ? EX[exId(f.s, f.x, f.i)].n + ', ' + L`Série ${f.i + 1}`.toLowerCase() : L`Série ${f.i + 1}`}${DP}${faitTxt(exId(f.s, f.x, f.i), serie(f))}</b><div id="cm">${msgRepos(f)}</div></div><button class="lien" data-a="corr">${L`Corriger`}</button></section>`;
+}
 function pRest() {
   revenir();
-  const w = W(), r = w.rest, f = r.ref, [t, d, n, reps, kg] = prochain(), z = f.s == null ? null : slotW(f.s), sec = (r.end - Date.now()) / 1000, lib = f.s == null;
+  const w = W(), r = w.rest, f = r.ref, [t, d, n, reps, kg] = prochain(), lib = f.s == null;
   if (S.reg.son && !S.averti) { S.averti = 1; r.avert = 1; garder(); }
   return `<div class="scr repos${r.avert && S.reg.son ? ' avec-avis' : ''}"><header><button class="ret" data-a="voirseance" aria-label="${L`Voir la séance`}">${ico.ret}</button><div><h1 id="pt">${L`Pause`}</h1><p>${L`Depuis`} <b id="dps"></b></p></div><button class="tout" data-a="plan">${L`Voir tout`}</button></header>
   <div class="cad"><svg viewBox="0 0 360 360" aria-hidden="true"><circle class="fond" cx="180" cy="180" r="154"/><circle cx="180" cy="180" r="170" class="piste"/><circle id="arc" cx="180" cy="180" r="170" stroke-dasharray="${TOUR}" transform="rotate(-90 180 180)"/></svg><b id="tps" role="timer"></b></div><div class="cadr"><button class="gris" data-a="sec" data-v="-15" aria-label="${L`15 secondes de moins`}">− 15 s</button><button class="gris" data-a="sec" data-v="15" aria-label="${L`15 secondes de plus`}">+ 15 s</button></div>
-  ${lib ? '' : V.corr ? `<section class="corr"><div class="pt"><b>${z.ss ? L`Corriger ${EX[exId(f.s, f.x, f.i)].n.toLowerCase() + ' ' + (f.i + 1)}` : L`Corriger la série ${f.i + 1}`}</b><span>${butTxt(z, exId(f.s, f.x, f.i), f.i)}</span></div>${saisie(exId(f.s, f.x, f.i), uSerie(EX[exId(f.s, f.x, f.i)], serie(f)), z, serie(f), 'c')}<div id="cm">${msgRepos(f)}</div><div class="cactions"><button class="gris" data-a="annulercorr">${L`Annuler`}</button><button class="gris" data-a="corr">${L`Enregistrer la correction`}</button></div></section>` : f.warm ? '' : `<section class="faite">${ico.ok}<div><b>${z.ss ? EX[exId(f.s, f.x, f.i)].n + ' ' + (f.i + 1) : exId(f.s, f.x, f.i) !== exId(w.cur.s, w.cur.x, w.cur.i) ? EX[exId(f.s, f.x, f.i)].n + ', ' + L`Série ${f.i + 1}`.toLowerCase() : L`Série ${f.i + 1}`}${DP}${faitTxt(exId(f.s, f.x, f.i), serie(f))}</b><div id="cm">${msgRepos(f)}</div></div><button class="lien" data-a="corr">${L`Corriger`}</button></section>`}
+  ${blocRest()}
   <section class="panneau suite"><div class="pt"><span>${!lib && f.s !== w.cur.s ? `<b class="neuf">${L`Nouvel exercice`}</b>` : L`Ensuite, ${t.toLowerCase()}`}</span>${reps ? `<b>${reps}</b>` : ''}</div><h2>${n}</h2><div class="sv"><strong id="sk"${taille(kg || d)}>${enGrand(kg || d)}</strong>${anim(exId(w.cur.s, w.cur.x, w.cur.i), '', vueCote(slotW(w.cur.s), exId(w.cur.s, w.cur.x, w.cur.i)))}</div></section>
   <div class="bas colle">${r.avert && S.reg.son ? `<p class="avert">${L`Garde l’écran allumé : téléphone verrouillé, l’alarme ne sonne pas.`}</p>` : ''}<button class="gros" data-a="finpause">${L`Fin de pause, je commence`}</button></div></div>`;
+}
+function majRest() {
+  const el = V.p === 'rest' && W() && W().rest && $('#app .repos .corr, #app .repos .faite');
+  if (!el) return dessiner(false);
+  garderFocus(() => { el.outerHTML = blocRest(); });
 }
 function pPlan() {
   const w = W(), z = sea(w.sid), tot = w.slots.reduce((a, sl) => a + sl.data.reduce((b, d) => b + d.length, 0), 0), h = echauffe(w.cur.s);
@@ -602,15 +666,47 @@ function pHist() {
   ${c && c !== 'aide' && l.length > 1 ? `<p class="aide sous">${L`En rouge, ce que tu as gagné depuis la séance d’avant.`}</p>` : ''}<div class="tab"><div class="th"><span>${L`Séance`}</span>${cases((i) => `<span>${L`Série ${i + 1}`}</span>`)}</div>${!c ? '' : `<div class="tp"><span>${L`Prochaine`}</span>${d0 ? cases((i) => cs[i] ? `<span class="${cs[i].up ? 'u' : ''}">${cs[i].up ? '↑ ' : ''}${kgCourt(c, cs[i].kg)}${sansKg(c) ? '' : ' kg'}</span>` : '<span></span>') : `<span style="grid-column:2/-1">${L`À choisir`}</span>`}</div>`}${vues.map((q) => `<button class="tr" data-a="bilan" data-v="${q.i}"><span>${jourC(q.t)}</span>${cases((i) => `<span>${cel(q.s[i])}</span>`)}</button>`).join('')}</div>${pts.length > nl ? `<button class="gris suite2" data-a="suiteH" data-v="nl" data-i="12">${L`Voir la suite`}</button>` : ''}
   <h2>${L`Séances`}</h2>${S.hist.map((h, i) => [h, i]).reverse().slice(0, nm).map(([h, i]) => `<button class="se" data-a="bilan" data-v="${i}"><b>${nomH(h)}</b><span>${jourC(h.t)}, ${duree(h.dur)}</span>${ico.sui}</button>`).join('')}${S.hist.length > nm ? `<button class="gris suite2" data-a="suiteH" data-v="nm" data-i="40">${L`Voir la suite`}</button>` : ''}</div>${nav('hist')}</div>`;
 }
+const swReg = (k, n) => `<button class="opt" role="switch" aria-checked="${S.reg[k]}" data-a="bascule" data-v="${k}"><span>${n}</span><i class="sw"><i></i></i></button>`;
+const aideReg = () => L`Téléphone verrouillé, l’alarme ne peut pas sonner : garde l’écran allumé. Il s’éteint quand même après 10 minutes sans toucher.` + (S.reg.fort ? ' ' + L`En mode silencieux, l’alarme peut couper ta musique un instant.` : '');
+const btnEssaiReg = () => `<button class="gris" data-a="essai">${L`Tester l’alarme`}</button>`;
+const swFortReg = () => swReg('fort', L`Sonner même en mode silencieux`);
 function pReg() {
   const g = S.reg, st = (k, n) => `<div class="opt"><span>${n}</span><button class="pm" data-a="pas" data-k="${k}" data-v="-1" aria-label="${L`Diminuer, ${n}`}">−</button><b>${k === 'aide' ? '−' : '+'}${fmtKg(g[k])} kg</b><button class="pm" data-a="pas" data-k="${k}" data-v="1" aria-label="${L`Augmenter, ${n}`}">+</button></div>`;
-  const sw = (k, n) => `<button class="opt" role="switch" aria-checked="${g[k]}" data-a="bascule" data-v="${k}"><span>${n}</span><i class="sw"><i></i></i></button>`;
   return `<div class="scr"><div class="page"><h1>${L`Paramètres`}</h1><label class="txt">${L`Ton prénom`}<input id="nom" type="text" maxlength="20" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" value="${g.nom}"></label><p class="aide">${L`Il s’affiche sur l’accueil.`}</p><h2>${L`Langue`}</h2><div role="radiogroup" aria-label="${L`Langue`}">${Object.entries(LANGUES).map(([k, t]) => `<button class="rad" role="radio" lang="${k}" aria-checked="${LANGUE === k}" data-a="langue" data-v="${k}"><i></i><span>${t}</span></button>`).join('')}</div><h2>${L`Personnage des images`}</h2><div class="deux">${[['h', L`Homme`], ['f', L`Femme`]].map((q) => `<button class="perso" data-a="sexe" data-v="${q[0]}" aria-pressed="${g.sexe === q[0]}"><img src="img/squat_${q[0]}.webp" alt=""><span>${q[1]}</span></button>`).join('')}</div>
-  <h2>${L`Quand l’objectif est atteint`}</h2>${st('barre', L`Barre, disques ou lest`)}${st('haltere', L`Par haltère`)}${st('machine', L`Machine à poids`)}${st('aide', L`Aide aux tractions`)}<h2>${L`Ton poids`}</h2><p class="aide">${L`Il sert à calculer les tractions lestées et assistées.`}</p>${champ('poids', g.poids ? fmtKg(g.poids) : '')}<h2>${L`Pendant la séance`}</h2>${sw('ech', L`Séries d’échauffement`)}${sw('son', L`Alarme en fin de pause`)}${g.son ? sw('fort', L`Sonner même en mode silencieux`) : ''}${sw('eveil', L`Garder l’écran allumé`)}<p class="aide sous">${L`Téléphone verrouillé, l’alarme ne peut pas sonner : garde l’écran allumé. Il s’éteint quand même après 10 minutes sans toucher.`}${g.fort ? ' ' + L`En mode silencieux, l’alarme peut couper ta musique un instant.` : ''}</p>${g.son ? `<button class="gris" data-a="essai">${L`Tester l’alarme`}</button>` : ''}
+  <h2>${L`Quand l’objectif est atteint`}</h2>${st('barre', L`Barre, disques ou lest`)}${st('haltere', L`Par haltère`)}${st('machine', L`Machine à poids`)}${st('aide', L`Aide aux tractions`)}<h2>${L`Ton poids`}</h2><p class="aide">${L`Il sert à calculer les tractions lestées et assistées.`}</p>${champ('poids', g.poids ? fmtKg(g.poids) : '')}<h2>${L`Pendant la séance`}</h2>${swReg('ech', L`Séries d’échauffement`)}${swReg('son', L`Alarme en fin de pause`)}${g.son ? swFortReg() : ''}${swReg('eveil', L`Garder l’écran allumé`)}<p class="aide sous">${aideReg()}</p>${g.son ? btnEssaiReg() : ''}
   <h2>${L`Sauvegarde`}</h2><p class="aide">${L`Un seul fichier garde tous tes programmes, tes charges, ta progression et tes réglages. Restaure-le ici si tu changes d’appareil ou si tu réinstalles l’app.`}</p><p class="aide">${etatSauv()}</p><div class="deux"><button class="gris" data-a="exporter">${L`Sauvegarder`}</button><button class="gris" data-a="importer">${L`Restaurer`}</button></div><button class="lien fin" data-a="nouveautes">${L`Version ${VERSION}`}, ${min1(L`Nouveautés`)}</button></div>${nav('reg')}</div>`;
 }
+function majReg() {
+  const page = V.p === 'reg' && $('#app .page'); if (!page) return dessiner(false);
+  const g = S.reg;
+  page.querySelectorAll('[data-a="sexe"]').forEach((b) => b.setAttribute('aria-pressed', String(g.sexe === b.dataset.v)));
+  for (const k of ['barre', 'haltere', 'machine', 'aide']) {
+    const b = page.querySelector(`[data-a="pas"][data-k="${k}"]`), v = b && b.closest('.opt').querySelector('b');
+    if (v) v.textContent = (k === 'aide' ? '−' : '+') + fmtKg(g[k]) + ' kg';
+  }
+  const son = page.querySelector('[data-a="bascule"][data-v="son"]'), aide = page.querySelector('.aide.sous');
+  for (const k of ['ech', 'son', 'eveil']) { const b = page.querySelector(`[data-a="bascule"][data-v="${k}"]`); if (b) b.setAttribute('aria-checked', String(g[k])); }
+  const fort = page.querySelector('[data-a="bascule"][data-v="fort"]');
+  if (g.son && !fort && son) son.insertAdjacentHTML('afterend', swFortReg());
+  else if (!g.son && fort) fort.remove();
+  else if (g.son && fort) fort.setAttribute('aria-checked', String(g.fort));
+  if (aide) aide.textContent = aideReg();
+  const essai = page.querySelector('[data-a="essai"]');
+  if (g.son && !essai && aide) aide.insertAdjacentHTML('afterend', btnEssaiReg());
+  else if (!g.son && essai) essai.remove();
+}
 /* ce qui distingue un écran d'un autre : s'il change, on anime le passage */
-let AFF = null;
+let AFF = null, SIG_VIS = '';
+function sigVis() {
+  const e = streak(), w = W();
+  return [new Date().toDateString(), e.semaines, e.faites, e.prevues, e.protegee ? 1 : 0, e.debut ? 1 : 0, e.pct, e.mouvement, w ? w.sid + ':' + w.t + ':' + (w.rest ? 1 : 0) : '', rappel() ? 1 : 0, S.exp, S.pose, S.prog].join('|');
+}
+const proposerAide3D = () => Aide3D.proposer(premiereSerie() ? $('.vis .an') : null, W() && W().t, L`Astuce : fais glisser un doigt sur le personnage pour le voir sous un autre angle.`, calme);
+function garderFocus(fn) {
+  const f = document.activeElement, choix = f && f.closest('#app') && f.dataset.a ? { ...f.dataset, gros: f.matches('.gros') } : null;
+  fn();
+  if (choix && (!document.activeElement || !document.activeElement.isConnected || document.activeElement === document.body)) viser(false, choix);
+}
 function ecran() { const w = W(), p = V.p, sid = p === 'voir' ? V.v : V.s ? V.s + (V.k || '') : p === 'bilan' ? S.hist[V.i].sid : ['set', 'rest', 'plan'].includes(p) ? w.sid : null, s = p === 'set' ? w.cur.s : 0; return { p, sid, s, neuf: V.neuf, carte: V.carte, k: [p, sid, s, V.id || '', p === 'bilan' ? V.i : ''].join() }; }
 function dessiner(...haut0) {
   if (FIGE) { FIGE.suite = haut0; return; } const [haut] = haut0;
@@ -622,8 +718,9 @@ function dessiner(...haut0) {
   const avant = AFF, ici = ecran(); AFF = ici; const f = document.activeElement, choix = f && f.closest('#app') && f.dataset.a ? { ...f.dataset, gros: f.matches('.gros') } : null;
   const bouger = avant && avant.k !== ici.k && haut !== false && !calme ? passage(avant, ici) : null;
   $('#app').innerHTML = p(); animer(); viser(avant && avant.k !== ici.k, choix); if (haut !== false) window.scrollTo(0, 0);
-  Aide3D.proposer(premiereSerie() ? $('.vis .an') : null, W() && W().t, L`Astuce : fais glisser un doigt sur le personnage pour le voir sous un autre angle.`, calme);
-  Defile.poser(); teinter();
+  proposerAide3D();
+  Defile.poser(true); teinter();
+  if (['acc', 'home', 'reg'].includes(V.p)) SIG_VIS = sigVis();
   battre(); if (bouger) bouger();
   if (finBlocs) finBlocs(); if (bouger && ici.neuf) finBlocs = blocs();
 }
@@ -668,7 +765,7 @@ function veiller() { const v = !!(W() && S.reg.eveil && Date.now() - touche < 6e
 document.addEventListener('pointerdown', () => { touche = Date.now(); veiller(); }, true);
 setInterval(() => { battre(); veiller(); }, 250);
 setInterval(() => { if (!document.hidden) oubliee(); }, 5000);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { const i = V.but === 'imp' || ['import', 'apercu'].includes(V.p); if (attente || i || S.ou) { S.ou = i ? Date.now() : 0; garder(); } } else { battre(); if (['acc', 'home', 'reg'].includes(V.p) && !M) dessiner(false); oubliee(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { const i = V.but === 'imp' || ['import', 'apercu'].includes(V.p); if (attente || i || S.ou) { S.ou = i ? Date.now() : 0; garder(); } } else { battre(); if (['acc', 'home', 'reg'].includes(V.p) && !M && sigVis() !== SIG_VIS) dessiner(false); oubliee(); } });
 
 /* ---------- Actions ---------- */
 /* borne des − et + : des reps, ou des secondes pour un exercice tenu */
@@ -680,8 +777,8 @@ const A = Object.assign({}, ACTIONS_E, {
   reprendre() { V = { p: W().rest ? 'rest' : 'set' }; dessiner(); oubliee(); },
   reprise() { fermer(); repartir(); },
   oubfin() { fermer(); terminer(); },
-  corr() { V.corr = !V.corr; if (V.corr) { const a = serie(W().rest.ref); V.avant = { kg: a.kg, reps: a.reps }; for (const k of ['sec', 'm', 'int']) if (a[k] != null) V.avant[k] = a[k]; } dessiner(false); if (V.corr) { const c = $('.corr'); if (c) c.scrollIntoView({ block: 'center' }); } },
-  annulercorr() { const a = serie(W().rest.ref); for (const k of ['sec', 'm', 'int', 'plus']) delete a[k]; Object.assign(a, V.avant); corrige(); V.corr = false; dessiner(false); },
+  corr() { V.corr = !V.corr; if (V.corr) { const a = serie(W().rest.ref); V.avant = { kg: a.kg, reps: a.reps }; for (const k of ['sec', 'm', 'int']) if (a[k] != null) V.avant[k] = a[k]; } majRest(); if (V.corr) { const c = $('.corr'); if (c) c.scrollIntoView({ block: 'center' }); } },
+  annulercorr() { const a = serie(W().rest.ref); for (const k of ['sec', 'm', 'int', 'plus']) delete a[k]; Object.assign(a, V.avant); corrige(); V.corr = false; majRest(); },
   ckilos(v) { secouer(); const f = W().rest.ref, a = serie(f), c = EX[exId(f.s, f.x, f.i)].c, n = Math.min(999, Math.max(0, r2(a.kg + v * pas(c, S.reg)))); if (n === a.kg || n <= 0 && !zero(c)) return; a.kg = n; accepter($('#ckg')); $('#ckg').value = fmtKg(n); corrige(); },
   versrepos() { V = { p: 'rest' }; dessiner(); },
   voirseance() { V = { p: 'set' }; dessiner(); },
@@ -700,9 +797,9 @@ const A = Object.assign({}, ACTIONS_E, {
   /* rien juste après un + ou un −, ni quand le clavier vient de faire bouger l'écran */
   serie(v, b) {
     if (Date.now() - secousse < 600) return secouer(); if (!arme || arme.el !== b || Date.now() - arme.le > 4000) return armer(b); desarmer();
-    const w = W(), o = { s: w.cur.s, x: +b.dataset.x, i: +v }, r = w.retour && w.retour.cur; if (r && pareille(r, o)) revenir(); else ouvrirSerie(o); garder(); dessiner(false);
+    const w = W(), o = { s: w.cur.s, x: +b.dataset.x, i: +v }, r = w.retour && w.retour.cur; if (r && pareille(r, o)) revenir(); else ouvrirSerie(o); garder(); majSet();
   },
-  annulserie() { revenir(); garder(); dessiner(false); },
+  annulserie() { revenir(); garder(); majSet(); },
   kilos(v) {
     secouer(); const f = $('#kg'), o = W().cur, k = lireKg(W().buf.kg); if (k == null) return f.focus(); /* case vide : rien à augmenter, on tape la charge */
     const n = Math.min(999, Math.max(0, r2(k + v * pas(EX[exId(o.s, o.x, o.i)].c, S.reg)))); if (n === k) return;
@@ -715,12 +812,12 @@ const A = Object.assign({}, ACTIONS_E, {
   noter() { noterAussi(''); }, cnoter() { noterAussi('c'); }, hnoter() { noterAussi('h'); },
   stopfin() { apres(); },
   passerech() { const w = W(), sl = w.slots[w.cur.s]; sl.warm = Object.assign(sl.warm || {}, { fini: true }); remplir(); if (w.rest) alarme(); garder(); dessiner(); },
-  plus() { const w = W(), sl = w.slots[w.cur.s]; sl.data.forEach((d) => d.push({ done: false })); if (serie(w.cur).done) aller({ s: w.cur.s, x: 0, i: sl.data[0].length - 1 }); garder(); dessiner(false); },
-  moins() { const w = W(), sl = w.slots[w.cur.s], n = sl.data[0].length; if (n < 2) return; const f = () => { sl.data.forEach((d) => d.pop()); if (w.rest && w.rest.ref.s != null && w.rest.ref.s === w.cur.s && w.rest.ref.i >= n - 1) w.rest.ref = { libre: true }; if (w.cur.i >= n - 1) { const o = ordre(sl); const q = o.find((y) => !sl.data[y.x][y.i].done); const nx = q ? Object.assign({ s: w.cur.s }, q) : suivante(w.slots, w.cur.s, 0, n - 2) || Object.assign({ s: w.cur.s }, o[o.length - 1]); aller(nx); } garder(); dessiner(false); }; if (sl.data.some((d) => d[n - 1].done)) return ouvrir({ t: L`Retirer la série ${n} ?`, p: L`Elle est déjà validée. Son poids et ses reps seront effacés.`, ok: L`Retirer la série`, fn: f }); f(); },
+  plus() { const w = W(), sl = w.slots[w.cur.s]; sl.data.forEach((d) => d.push({ done: false })); if (serie(w.cur).done) aller({ s: w.cur.s, x: 0, i: sl.data[0].length - 1 }); garder(); majSet(); },
+  moins() { const w = W(), sl = w.slots[w.cur.s], n = sl.data[0].length; if (n < 2) return; const f = () => { sl.data.forEach((d) => d.pop()); if (w.rest && w.rest.ref.s != null && w.rest.ref.s === w.cur.s && w.rest.ref.i >= n - 1) w.rest.ref = { libre: true }; if (w.cur.i >= n - 1) { const o = ordre(sl); const q = o.find((y) => !sl.data[y.x][y.i].done); const nx = q ? Object.assign({ s: w.cur.s }, q) : suivante(w.slots, w.cur.s, 0, n - 2) || Object.assign({ s: w.cur.s }, o[o.length - 1]); aller(nx); } garder(); majSet(); }; if (sl.data.some((d) => d[n - 1].done)) return ouvrir({ t: L`Retirer la série ${n} ?`, p: L`Elle est déjà validée. Son poids et ses reps seront effacés.`, ok: L`Retirer la série`, fn: f }); f(); },
   finir() { const n = reste(); ouvrir({ t: L`Terminer la séance ?`, p: n ? L`Il reste ${plur(n, 'série')}. Seules les séries validées seront gardées.` : L`Toutes les séries sont faites.`, ok: L`Terminer et enregistrer`, alt: L`Abandonner sans rien garder`, no: L`Continuer la séance`, fn: terminer, falt: () => { const f = () => { Pont.stop(); S.w = null; V = { p: DEPART }; garder(); dessiner(); }, k = W().slots.reduce((t, sl) => t + sl.data.reduce((u, d) => u + d.filter((q) => q.done).length, 0), 0); if (!k) return f(); ouvrir({ t: L`Tout effacer ?`, p: k > 1 ? L`Tes ${k} séries validées seront perdues.` : L`Ta série validée sera perdue.`, ok: L`Effacer la séance`, no: L`Continuer la séance`, fn: f }); } }); },
   sec(v) { const r = W().rest; r.end = v > 0 ? Math.max(Date.now(), r.end) + v * 1000 : Math.max(Date.now(), r.end + v * 1000); r.total = Math.max(r.total, (r.end - Date.now()) / 1000); alarme(); garder(); battre(); },
   finpause() { finPause(Date.now()); },
-  commencer() { const w = W(); w.deb = Date.now(); Pont.serie(); garder(); dessiner(false); },
+  commencer() { const w = W(); w.deb = Date.now(); Pont.serie(); garder(); majSet(); },
   essai() { Pont.essai(S.reg.fort); }, pose() { S.pose = 1; garder(); dessiner(false); },
   suiteH(v, b) { V[v] = (V[v] || +b.dataset.i) + +b.dataset.i; dessiner(false); },
   bilan(v) { V = { p: 'bilan', i: +v }; dessiner(); },
@@ -732,9 +829,9 @@ const A = Object.assign({}, ACTIONS_E, {
   suppr(v) { ouvrir({ t: L`Supprimer cette séance ?`, p: L`Ses charges ne compteront plus dans ton historique ni dans les suggestions. C’est définitif.`, ok: L`Supprimer`, fn: () => { S.hist.splice(+v, 1); garder(); V = { p: 'hist' }; dessiner(); } }); },
   /* les textes sont choisis au chargement de la page ; ceux que la personne a tapés ne changent pas */
   langue(v) { if (v === LANGUE) return; S.reg.langue = v; if (S.w) S.w.langue = 1; garder(); location.reload(); },
-  sexe(v) { S.reg.sexe = v; garder(); dessiner(false); Pont.horsLigne(v); },
-  pas(v, b) { const k = b.dataset.k; S.reg[k] = Math.min(20, Math.max(.5, r2(S.reg[k] + v * .5))); garder(); dessiner(false); },
-  bascule(v) { S.reg[v] = !S.reg[v]; garder(); dessiner(false); },
+  sexe(v) { S.reg.sexe = v; garder(); majReg(); Pont.horsLigne(v); },
+  pas(v, b) { const k = b.dataset.k; S.reg[k] = Math.min(20, Math.max(.5, r2(S.reg[k] + v * .5))); garder(); majReg(); },
+  bascule(v) { S.reg[v] = !S.reg[v]; garder(); majReg(); },
   plustard() { S.plus = Date.now(); garder(); dessiner(false); },
   exporter() { const t = JSON.stringify({ app: 'gym-ready', version: 2, hist: S.hist, reg: S.reg, exos: S.exos, progs: S.progs, prog: S.prog, alts: S.alts }), n = 'gym-ready-' + new Date().toLocaleDateString('sv') + '.json'; Pont.exporter(n, t); },
   importer() { Pont.importer(); },

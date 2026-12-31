@@ -64,7 +64,7 @@ function passage(a, b) {
     else if (g === 'descend') { duree = 260; bouge(f, [{ transform: 'none' }, { transform: `translateY(${H}px)` }], duree, { easing: 'cubic-bezier(.4,0,.7,.6)' }); }
     else if (g === 'avance' || g === 'ouvre') { bouge(app, [{ transform: 'translateX(100%)' }, { transform: 'none' }], duree); bouge(f, [{ transform: 'none' }, { transform: 'translateX(-25%)' }], duree); }
     else { bouge(f, [{ transform: 'none' }, { transform: 'translateX(100%)' }], duree); bouge(app, [{ transform: 'translateX(-25%)' }, { transform: 'none' }], duree); }
-    const fin = () => { if (arreter !== fin) return; arreter = null; clearTimeout(m); L.forEach((n) => n.cancel()); f.remove(); if (vol) vol.remove(); if (nom) nom.remove(); caches.forEach((x) => { x.style.visibility = ''; }); if (but) but.style.visibility = ''; app.classList.remove('dessus', 'dessous'); document.documentElement.classList.remove('passe'); animer(); };
+    const fin = () => { if (arreter !== fin) return; arreter = null; clearTimeout(m); L.forEach((n) => n.cancel()); f.remove(); if (vol) vol.remove(); if (nom) nom.remove(); caches.forEach((x) => { x.style.visibility = ''; }); if (but) but.style.visibility = ''; app.classList.remove('dessus', 'dessous'); document.documentElement.classList.remove('passe'); if (typeof animePret !== 'function' || !animePret()) animer(); };
     const m = setTimeout(fin, duree + (g === 'monte' ? 200 : 20)); arreter = fin;
   };
 }
