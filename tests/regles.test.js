@@ -165,3 +165,72 @@ test('durée tapée : un chiffre après la virgule est une fraction de minute, d
 });
 
 test('« Tapis incliné » propose la marche inclinée sur tapis en premier', () => { for (const n of ['Tapis incliné', 'Marche inclinée', 'Incline treadmill']) { const q = I.reconnaitre(n); ok.equal(q.id || q.sug[0], 'tapis_incl', n); } });
+
+test('démarrage : scripts différés, polices woff2 extraites avec font-display: swap, feuilles secondaires asynchrones', () => {
+  const html = lire('index.html'), sansNoscript = html.replace(/<noscript>[\s\S]*?<\/noscript>/g, '');
+  const scripts = [...sansNoscript.matchAll(/<script\b[^>]*\bsrc="([^"]+)"[^>]*>/g)];
+  ok.equal(scripts.length, 26);
+  for (const m of scripts) {
+    ok.match(m[0], /^<script src="[^"]+"[^>]*\bdefer\b/, m[0]);
+  }
+  const liens = [...sansNoscript.matchAll(/<link\b[^>]*rel="stylesheet"[^>]*>/g)];
+  const bloquants = liens.filter((m) => !/\bmedia="print"/.test(m[0]));
+  const differees = liens.filter((m) => /\bmedia="print"/.test(m[0]));
+  ok.equal(bloquants.length, 6);
+  const tailleBloquante = bloquants.reduce((s, m) => s + fs.statSync(path.join(R, /href="([^"]+)"/.exec(m[0])[1])).size, 0);
+  ok.ok(tailleBloquante < 55000, 'CSS bloquants trop lourds : ' + tailleBloquante);
+  const nomsDifferees = differees.map((m) => /href="([^"]+)"/.exec(m[0])[1]).sort();
+  ok.deepEqual(nomsDifferees, ['aide3d.css', 'anim3d.css', 'fin.css']);
+  for (const m of differees) ok.match(m[0], /onload="this\.media='all'"/, m[0]);
+  const noscript = /<noscript>([\s\S]*?)<\/noscript>/.exec(html);
+  ok.ok(noscript, 'fallback <noscript> absent');
+  for (const f of nomsDifferees) ok.ok(noscript[1].includes(`href="${f}"`), 'noscript sans ' + f);
+
+  const police = lire('police.css');
+  ok.ok(!/data:font\/woff2/.test(police), 'data:font/woff2 encore présent dans police.css');
+  const regles = [...police.matchAll(/@font-face\{([^}]+)\}/g)];
+  ok.equal(regles.length, 5);
+  const sw = lire('sw.js'), fichiers = eval(/FICHIERS = (\[.*?\]);/s.exec(sw)[1]);
+  for (const [, corps] of regles) {
+    ok.match(corps, /font-display:\s*swap/, corps);
+    const u = /url\("([^"]+)"\)/.exec(corps);
+    ok.ok(u && u[1].startsWith('fonts/') && u[1].endsWith('.woff2'), corps);
+    const buf = fs.readFileSync(path.join(R, u[1]));
+    ok.equal(buf.toString('ascii', 0, 4), 'wOF2', u[1]);
+    ok.ok(fichiers.includes(u[1]), u[1] + ' absent de FICHIERS dans sw.js');
+  }
+});
+
+test('service worker : installation par lots de 6 avec cache par défaut', async () => {
+  const vm = require('vm'), sw = lire('sw.js'), fichiers = eval(/FICHIERS = (\[.*?\]);/s.exec(sw)[1]);
+  ok.ok(!/cache:\s*'reload'/.test(sw), 'cache: reload encore présent dans sw.js');
+  let actifs = 0, maxActifs = 0, skip = false;
+  const misEnCache = new Set(), optionsCache = new Set(), listeners = {};
+  const ctx = vm.createContext({
+    self: {
+      addEventListener: (t, fn) => { listeners[t] = fn; },
+      skipWaiting: async () => { skip = true; },
+      clients: { claim: async () => {} }
+    },
+    caches: {
+      open: async () => ({ put: async (f) => { misEnCache.add(f); } }),
+      keys: async () => []
+    },
+    fetch: async (f, opts) => {
+      actifs++; if (actifs > maxActifs) maxActifs = actifs;
+      optionsCache.add(opts && opts.cache);
+      await new Promise((r) => setTimeout(r, 2));
+      actifs--;
+      return { ok: true };
+    },
+    Promise, Array, Error, URL, location: { href: 'https://example.test/', origin: 'https://example.test' }
+  });
+  vm.runInContext(sw, ctx, { filename: 'sw.js' });
+  let attente;
+  listeners.install({ waitUntil: (p) => { attente = p; } });
+  await attente;
+  ok.ok(maxActifs > 1 && maxActifs <= 6, 'concurrence attendue <= 6, obtenu ' + maxActifs);
+  ok.deepEqual([...optionsCache], ['default']);
+  ok.equal(misEnCache.size, fichiers.length);
+  ok.ok(skip);
+});
