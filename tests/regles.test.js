@@ -165,3 +165,95 @@ test('durée tapée : un chiffre après la virgule est une fraction de minute, d
 });
 
 test('« Tapis incliné » propose la marche inclinée sur tapis en premier', () => { for (const n of ['Tapis incliné', 'Marche inclinée', 'Incline treadmill']) { const q = I.reconnaitre(n); ok.equal(q.id || q.sug[0], 'tapis_incl', n); } });
+
+test('charge effective : chaque catégorie de matériel et exclusions', () => {
+  const g = { ...L.REGLAGES, poids: 80 };
+  ok.equal(L.chargeEff('barre', 100, g), 100);
+  ok.equal(L.chargeEff('haltere', 24, g), 24);
+  ok.equal(L.chargeEff('machine', 65, g), 65);
+  ok.equal(L.chargeEff('disques', 120, g), 120);
+  ok.equal(L.chargeEff('total', 90, g), 90);
+  ok.equal(L.chargeEff('kb', 20, g), 20);
+  ok.equal(L.chargeEff('disques_cote', 40, g), 80);
+  ok.equal(L.chargeEff('lest', 15, g), 95);
+  ok.equal(L.chargeEff('lest', 0, g), 80);
+  ok.equal(L.chargeEff('lest', 10, { ...L.REGLAGES, poids: 0 }), 85); /* 75 kg par défaut */
+  ok.equal(L.chargeEff('aide', 20, g), 60);
+  ok.equal(L.chargeEff('aide', 95, g), 0);
+  ok.equal(L.chargeEff('elastique', 4, g), 0);
+  ok.equal(L.chargeEff('hauteur', 60, g), 0);
+  ok.equal(L.chargeEff(null, 50, g), 0);
+});
+
+test('1RM estimé (Epley) : 1 rep, plusieurs reps, plafond à 30 reps et unités exclues', () => {
+  ok.equal(L.e1rm(100, 1), 100);
+  ok.equal(L.e1rm(100, 6), 120);
+  ok.equal(L.e1rm(100, 30), 200);
+  ok.equal(L.e1rm(100, 50), 200); /* plafonné à 30 reps */
+  ok.equal(L.e1rm(0, 10), 0);
+  ok.equal(L.e1rm(100, 0), 0);
+  const g = { ...L.REGLAGES, poids: 80 };
+  ok.equal(L.e1rmSerie({ c: 'disques_cote' }, { kg: 50, reps: 6 }, g), 120);
+  ok.equal(L.e1rmSerie({ c: 'elastique' }, { kg: 3, reps: 10 }, g), 0);
+  ok.equal(L.e1rmSerie({ c: 'hauteur' }, { kg: 60, reps: 10 }, g), 0);
+  ok.equal(L.e1rmSerie({ c: 'barre' }, { kg: 60, reps: 45, u: 's' }, g), 0);
+  ok.equal(L.e1rmSerie({ c: 'lest', d: 1 }, { kg: 10, reps: 45 }, g), 0);
+});
+
+test('volume exercice et tonnage séance : inclut les dégressives, exclut élastique/hauteur/non-reps', () => {
+  const g = { ...L.REGLAGES, poids: 80 };
+  const X = {
+    couche: { c: 'barre' },
+    presse: { c: 'disques_cote' },
+    dips: { c: 'lest' },
+    band: { c: 'elastique' },
+    box: { c: 'hauteur' },
+    planche: { c: 'lest', d: 1 }
+  };
+  /* 80*8 + 80*8 + drop(60*6 + 40*10) = 640 + 640 + 360 + 400 = 2040 */
+  ok.equal(L.volumeExo(X.couche, [{ kg: 80, reps: 8 }, { kg: 80, reps: 8, d: [{ kg: 60, reps: 6 }, { kg: 40, reps: 10 }] }], g), 2040);
+  /* disques_cote: 40*2 * 10 = 800 */
+  ok.equal(L.volumeExo(X.presse, [{ kg: 40, reps: 10 }], g), 800);
+  /* lest: (80+10)*8 = 720 */
+  ok.equal(L.volumeExo(X.dips, [{ kg: 10, reps: 8 }], g), 720);
+  ok.equal(L.volumeExo(X.band, [{ kg: 3, reps: 12 }], g), 0);
+  ok.equal(L.volumeExo(X.box, [{ kg: 60, reps: 10 }], g), 0);
+  ok.equal(L.volumeExo(X.planche, [{ kg: 10, reps: 60 }], g), 0);
+  const h = {
+    ex: [
+      { id: 'couche', s: [{ kg: 80, reps: 8, d: [{ kg: 60, reps: 6 }] }] },
+      { id: 'presse', s: [{ kg: 40, reps: 10 }] },
+      { id: 'band', s: [{ kg: 3, reps: 15 }] }
+    ]
+  };
+  ok.equal(L.tonnageSeance(h, X, g), 1800); /* 640 + 360 + 800 */
+});
+
+test('détection de records (PR) : première séance exclue, comparaisons antérieures, aides et corrections rétroactives', () => {
+  const g = { ...L.REGLAGES, poids: 80 };
+  const X = { couche: { c: 'barre' }, aide_tr: { c: 'aide' } };
+  const h1 = { sid: 's1', t: 1000, ex: [{ id: 'couche', s: [{ kg: 80, reps: 8 }] }, { id: 'aide_tr', s: [{ kg: 20, reps: 8 }] }] };
+  const h2 = { sid: 's1', t: 2000, ex: [{ id: 'couche', s: [{ kg: 85, reps: 6 }, { kg: 80, reps: 10 }] }, { id: 'aide_tr', s: [{ kg: 15, reps: 8 }] }] };
+  const hist = [h1, h2];
+  /* Première séance : jamais de PR */
+  ok.deepEqual(L.prsSeance(h1, hist, X, g), { total: 0, parExo: [[], []] });
+  ok.deepEqual(L.prsSerie('couche', { kg: 100, reps: 5 }, [], X.couche, g), []);
+  /* Deuxième séance : 85x6 bat kg (85>80) et e1rm (102>101.33) mais pas vol (510<640) ; 80x10 bat e1rm (106.67) et vol (800>640) */
+  ok.deepEqual(L.prsSerie('couche', h2.ex[0].s[0], [h1], X.couche, g), ['kg', 'e1rm']);
+  ok.deepEqual(L.prsSerie('couche', h2.ex[0].s[1], [h1], X.couche, g), ['e1rm', 'vol']);
+  /* Exercice assisté : 15 kg d'aide -> 65 kg effectifs > 60 kg -> PR kg, e1rm, vol */
+  ok.deepEqual(L.prsSerie('aide_tr', h2.ex[1].s[0], [h1], X.aide_tr, g), ['kg', 'e1rm', 'vol']);
+  ok.deepEqual(L.prsSeance(h2, hist, X, g), { total: 6, parExo: [['kg', 'e1rm', 'vol'], ['kg', 'e1rm', 'vol']] });
+  /* Correction rétroactive : on augmente h1 à 90x10, h2 ne bat plus aucun record sur couche */
+  h1.ex[0].s[0] = { kg: 90, reps: 10 };
+  ok.deepEqual(L.prsSeance(h2, hist, X, g).parExo[0], []);
+  /* Records tout temps et filtre de période */
+  const recs = L.recordsExo('couche', hist, X.couche, g);
+  ok.equal(recs.kg.v, 90); ok.equal(recs.kg.brut, 90); ok.equal(recs.e1rm.v, 120); ok.equal(recs.vol.v, 900);
+  const J = 864e5, now = 500 * J;
+  const pts = Array.from({ length: 15 }, (_, i) => ({ t: now - (14 - i) * 30 * J }));
+  ok.equal(L.filtrerPeriode(pts, '10', now).length, 10);
+  ok.equal(L.filtrerPeriode(pts, '3m', now).length, 4); /* 0, 30, 60, 90 jours */
+  ok.equal(L.filtrerPeriode(pts, '1y', now).length, 13);
+  ok.equal(L.filtrerPeriode(pts, 'all', now).length, 15);
+});

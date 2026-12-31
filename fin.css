@@ -8,12 +8,13 @@
 .ef-barre{--g:2;position:relative;align-self:center;width:calc(131px*var(--g));height:calc(84px*var(--g));margin:26px 0 24px}
 .ef-barre canvas{position:absolute;left:calc(-39px*var(--g));top:calc(-44px*var(--g));width:calc(208px*var(--g));height:calc(148px*var(--g));max-width:none;pointer-events:none;image-rendering:pixelated}
 .ef-textes,.ef .gros{position:relative}.ef p{margin:0}
-.ef-sem,.ef-streak{display:flex;align-items:baseline;gap:8px;padding:10px 0;border-top:1px solid var(--trait)}
-.ef-sem span,.ef-streak span{margin-right:auto;font-weight:650}
+.ef-sem,.ef-streak,.ef-pr{display:flex;align-items:baseline;gap:8px;padding:10px 0;border-top:1px solid var(--trait)}
+.ef-sem span,.ef-streak span,.ef-pr span{margin-right:auto;font-weight:650}
 .ef-sem b{font:900 22px/1.2 var(--l);letter-spacing:-.045em}
 .ef-streak strong{font:900 44px/1 var(--l);letter-spacing:-.06em}.ef-streak b{font-size:16px;font-weight:700}
+.ef-pr strong{font:900 28px/1 var(--l);letter-spacing:-.05em;color:var(--ca)}.ef-pr b{font-size:15px;font-weight:700;color:var(--ca)}
 .ef .ef-suite{color:var(--gris);line-height:1.4;padding:10px 0 18px;border-top:1px solid var(--trait)}
-.gagne .ef-streak strong{animation:ef-gagne .4s cubic-bezier(.2,.8,.2,1)}.fait:not(.gagne) .ef-sem b{animation:ef-gagne .3s cubic-bezier(.2,.8,.2,1)}
+.gagne .ef-streak strong{animation:ef-gagne .4s cubic-bezier(.2,.8,.2,1)}.fait:not(.gagne) .ef-sem b,.fait .ef-pr strong{animation:ef-gagne .3s cubic-bezier(.2,.8,.2,1)}
 @keyframes ef-entre{from{opacity:0;transform:translateY(24px)}}@keyframes ef-voile{from{opacity:0}}@keyframes ef-gagne{from{transform:scale(1.35)}}
 /* très gros texte ou écran très bas : l'encart défile */
 @media(max-height:480px){.encart-fin{overflow:hidden auto}}

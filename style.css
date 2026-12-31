@@ -149,3 +149,20 @@ i.pt{width:16px;height:16px;border-radius:50%;background:var(--c);flex:none}
 .vol{position:fixed;z-index:3;pointer-events:none}.voile{pointer-events:none}
 #modale{animation:voile .2s}#modale .feuille{animation:feuille .28s cubic-bezier(.2,.8,.2,1)}
 @keyframes voile{from{opacity:0}}@keyframes feuille{from{transform:translateY(100%)}}
+/* badges PR, carte records et filtres d'historique */
+.prs{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.pr{display:inline-flex;align-items:center;font-style:normal;font-size:12px;font-weight:800;line-height:1.1;padding:3px 7px;border-radius:4px;background:var(--c);color:var(--ct);letter-spacing:.01em;white-space:nowrap}
+.rang .prs{margin-top:4px}.faite .prs{margin-top:4px}.bl .prs{margin-top:5px}
+.pr-card{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px;padding:12px;border-radius:8px;background:var(--cl)}
+.pr-card div{min-width:0}.pr-card span{display:block;font-size:12px;font-weight:600;color:var(--gris);line-height:1.2}.pr-card b{display:block;margin-top:3px;font-family:var(--l);font-size:clamp(14px,4vw,16.5px);font-weight:900;letter-spacing:-.045em;line-height:1.15;white-space:nowrap}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin-top:12px}
+.seg button{min-height:40px;padding:4px 8px;border:2px solid var(--trait);border-radius:6px;background:var(--fond);color:var(--texte);font-size:14px;font-weight:700;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--texte);border-color:var(--texte);color:var(--fond)}
+.seg.seg-p{margin-top:8px;display:flex;gap:6px}.seg.seg-p button{flex:1 1 auto;font-size:13.5px;padding:4px 8px}
+.graph .grille-g{stroke:var(--trait);stroke-width:1;stroke-dasharray:3 3}
+.graph .axe-y{font-size:12px;font-weight:600;fill:var(--gris)}
+.graph .aire-g{fill:var(--cl);opacity:.75}
+.graph .ligne-g{fill:none;stroke:var(--pile);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.graph .pr-pt{fill:var(--c);stroke:var(--fond);stroke-width:2}
+.pr-dot-leg{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);vertical-align:-1px;margin-right:6px}
+@media(max-width:374px){.pr-card{padding:10px 8px;gap:6px}.pr-card b{font-size:16px}.seg button{font-size:13px}}

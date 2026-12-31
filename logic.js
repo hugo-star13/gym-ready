@@ -158,7 +158,138 @@ function parMuscle(ex, travail){ const o = {}; for (const e of ex) { const t = t
 function apresSeance(hist){ const l = PRG().SEANCES; const d = hist.filter((h) => l.some((s) => s.id === h.sid)).pop(), i = d ? l.findIndex((s) => s.id === d.sid) : -1; return i < 0 ? null : l[(i + 1) % l.length].id; }
 /* remise en ordre d'un ancien historique, propre au programme */
 const ranger = (hist) => { const p = PRG().PROGRAMME; return p.ranger ? p.ranger(hist) : hist; };
+/* ---------- Suivi de charge : charge effective, 1RM estimé (Epley), volume et records ---------- */
+const aAnalytique = (e, u) => !!e && !!e.c && !sansKg(e.c) && (u || uniteSimple(e)) === 'reps';
+const estPondere = (e, q) => !!q && aAnalytique(e, uSerie(e, q)) && q.reps > 0;
+function chargeEff(c, kg, g){
+  if (!c || sansKg(c)) return 0;
+  const k = Math.max(0, kg || 0);
+  if (c === 'disques_cote') return k > 0 ? r2(k * 2) : 0;
+  if (c === 'lest') return r2(corps(g || REGLAGES) + k);
+  if (c === 'aide') return Math.max(0, r2(corps(g || REGLAGES) - k));
+  return k > 0 ? r2(k) : 0;
+}
+function e1rm(load, reps){
+  if (!(load > 0) || !(reps > 0)) return 0;
+  if (reps === 1) return r2(load);
+  return r2(load * (1 + Math.min(reps, 30) / 30));
+}
+function e1rmSerie(e, q, g){
+  if (!estPondere(e, q)) return 0;
+  return e1rm(chargeEff(e.c, q.kg, g), q.reps);
+}
+function volumeSerie(e, q, g){
+  if (!estPondere(e, q)) return 0;
+  return r2(chargeEff(e.c, q.kg, g) * q.reps);
+}
+function volumeExo(e, sets, g){
+  if (!e || !e.c || sansKg(e.c) || !Array.isArray(sets)) return 0;
+  let tot = 0;
+  for (const q of sets) {
+    if (!q || uSerie(e, q) !== 'reps') continue;
+    if (q.reps > 0) tot += chargeEff(e.c, q.kg, g) * q.reps;
+    if (Array.isArray(q.d)) for (const d of q.d) if (d && d.reps > 0) tot += chargeEff(e.c, d.kg, g) * d.reps;
+  }
+  return r2(tot);
+}
+function tonnageSeance(h, X, g){
+  if (!h || !Array.isArray(h.ex)) return 0;
+  let tot = 0;
+  for (const ex of h.ex) tot += volumeExo(X[ex.id], ex.s, g);
+  return r2(tot);
+}
+/* meilleurs chiffres sur les séances strictement antérieures à avantT (toutes si avantT est absent) */
+function recordsAvant(id, hist, e, g, avantT){
+  const r = { n: 0, kg: 0, e1rm: 0, vol: 0 };
+  if (!e || !e.c || sansKg(e.c) || !Array.isArray(hist)) return r;
+  for (const h of hist) {
+    if (avantT != null && !(h.t < avantT)) continue;
+    const ex = h.ex && h.ex.find((x) => x.id === id);
+    if (!ex || !Array.isArray(ex.s)) continue;
+    let vu = false;
+    for (const q of ex.s) {
+      if (!estPondere(e, q)) continue;
+      for (const s of [q, ...(q.d || [])]) {
+        if (!s || !(s.reps > 0)) continue;
+        const load = chargeEff(e.c, s.kg, g);
+        if (!(load > 0)) continue;
+        vu = true;
+        if (load > r.kg) r.kg = load;
+        const e1 = e1rm(load, s.reps); if (e1 > r.e1rm) r.e1rm = e1;
+        const vol = r2(load * s.reps); if (vol > r.vol) r.vol = vol;
+      }
+    }
+    if (vu) r.n++;
+  }
+  return r;
+}
+function prsSerie(id, q, hist, e, g, avantT){
+  if (!estPondere(e, q)) return [];
+  const av = recordsAvant(id, hist, e, g, avantT);
+  if (!av.n) return [];
+  let kg = false, e1 = false, vol = false;
+  for (const s of [q, ...(q.d || [])]) {
+    if (!s || !(s.reps > 0)) continue;
+    const load = chargeEff(e.c, s.kg, g);
+    if (!(load > 0)) continue;
+    if (load > av.kg) kg = true;
+    if (e1rm(load, s.reps) > av.e1rm) e1 = true;
+    if (r2(load * s.reps) > av.vol) vol = true;
+  }
+  return [kg && 'kg', e1 && 'e1rm', vol && 'vol'].filter(Boolean);
+}
+function prsExo(id, sets, hist, e, g, avantT){
+  if (!e || !e.c || sansKg(e.c) || !Array.isArray(sets)) return [];
+  const av = recordsAvant(id, hist, e, g, avantT);
+  if (!av.n) return [];
+  let kg = false, e1 = false, vol = false;
+  for (const q of sets) {
+    if (!estPondere(e, q)) continue;
+    for (const s of [q, ...(q.d || [])]) {
+      if (!s || !(s.reps > 0)) continue;
+      const load = chargeEff(e.c, s.kg, g);
+      if (!(load > 0)) continue;
+      if (load > av.kg) kg = true;
+      if (e1rm(load, s.reps) > av.e1rm) e1 = true;
+      if (r2(load * s.reps) > av.vol) vol = true;
+    }
+  }
+  return [kg && 'kg', e1 && 'e1rm', vol && 'vol'].filter(Boolean);
+}
+function prsSeance(h, hist, X, g){
+  if (!h || !Array.isArray(h.ex)) return { total: 0, parExo: [] };
+  const avant = Array.isArray(hist) ? hist.filter((x) => x !== h && x.t < h.t) : [];
+  const parExo = h.ex.map((ex) => prsExo(ex.id, ex.s, avant, X[ex.id], g));
+  return { total: parExo.reduce((a, l) => a + l.length, 0), parExo };
+}
+function recordsExo(id, hist, e, g){
+  if (!e || !e.c || sansKg(e.c) || !Array.isArray(hist)) return null;
+  let kg = null, e1 = null, vol = null;
+  for (const h of hist) {
+    const ex = h.ex && h.ex.find((x) => x.id === id);
+    if (!ex || !Array.isArray(ex.s)) continue;
+    for (const q of ex.s) {
+      if (!estPondere(e, q)) continue;
+      for (const s of [q, ...(q.d || [])]) {
+        if (!s || !(s.reps > 0)) continue;
+        const load = chargeEff(e.c, s.kg, g);
+        if (!(load > 0)) continue;
+        if (!kg || load > kg.v) kg = { v: load, brut: s.kg, t: h.t };
+        const m1 = e1rm(load, s.reps); if (!e1 || m1 > e1.v) e1 = { v: m1, t: h.t };
+        const mv = r2(load * s.reps); if (!vol || mv > vol.v) vol = { v: mv, t: h.t };
+      }
+    }
+  }
+  return kg ? { kg, e1rm: e1, vol } : null;
+}
+function filtrerPeriode(pts, periode, now = Date.now()){
+  if (!Array.isArray(pts)) return [];
+  if (periode === '10') return pts.slice(-10);
+  if (periode === '3m') return pts.filter((p) => p.t >= now - 90 * 864e5);
+  if (periode === '1y') return pts.filter((p) => p.t >= now - 365 * 864e5);
+  return pts;
+}
 function EXR(){ return typeof EX !== 'undefined' ? EX : require('./data.js').EX; }
 const PGS = () => typeof lireProgrammes !== 'undefined' ? { lireProgrammes, propre } : require('./programmes.js');
 function PRG(){ return typeof SEANCES !== 'undefined' ? { SEANCES, PROGRAMME } : require('./programmes.js'); }
-if (typeof module !== 'undefined') module.exports = { sansKg, uniteSimple, uSerie, vueSerie, monte, allureFaite, enKm, dureeTxt, distTxt, valTxt, niveauTxt, pasValeur, lireDuree, migrer, migrerSeance, REGLAGES, lireKg, fmtKg, disques, corps, monter, plage, seuil, memeObjectif, montees, classeOk, conseil, depart, baisse, suspect, ordre, suivante, lireSauvegarde, parMuscle, apresSeance, ranger, direEcarts };
+if (typeof module !== 'undefined') module.exports = { sansKg, uniteSimple, uSerie, vueSerie, monte, allureFaite, enKm, dureeTxt, distTxt, valTxt, niveauTxt, pasValeur, lireDuree, migrer, migrerSeance, REGLAGES, lireKg, fmtKg, disques, corps, monter, plage, seuil, memeObjectif, montees, classeOk, conseil, depart, baisse, suspect, ordre, suivante, lireSauvegarde, parMuscle, apresSeance, ranger, direEcarts, aAnalytique, estPondere, chargeEff, e1rm, e1rmSerie, volumeSerie, volumeExo, tonnageSeance, recordsAvant, prsSerie, prsExo, prsSeance, recordsExo, filtrerPeriode };
