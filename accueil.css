@@ -8,6 +8,7 @@ nav{grid-template-columns:repeat(4,minmax(0,1fr))}
 .pro1{padding:12px 20px 4px}.pro1 .h{display:grid;width:100%;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;text-align:left;margin-bottom:10px}.pro1 .h strong{display:block;font:900 28px/1.1 var(--l);letter-spacing:-.045em;margin:4px 0 6px;overflow-wrap:anywhere}
 .pro1 img{width:var(--w,88px);height:var(--w,88px);margin:calc((88px - var(--w,88px))/2)}.rien1{margin:4px 0 14px;font-weight:550}
 .autre{display:block;width:100%;min-height:48px;font-size:16px;font-weight:650;text-align:center;text-decoration:underline;text-underline-offset:3px;color:var(--texte)}
+.liens2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 @media(min-height:760px){.reg1{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:12px 20px 8px}.reg1>div:first-child{display:grid;grid-template-columns:auto 1fr;column-gap:14px}.reg1 h2{grid-column:1/-1}.reg1 strong{grid-row:2/4;margin:6px 0 0}.reg1 b{align-self:end}.reg1 .cadre{flex:1;height:auto;min-height:180px}}
 @media(max-height:759px){.sema{padding-block:2px}.pro1{padding-top:8px}.pro1 .h{margin-bottom:8px}}
 .reg1 .cadre{position:relative}.perso-s{position:absolute;inset:0;margin:auto}.pro1 .h>img{position:relative;top:-6px}

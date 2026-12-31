@@ -53,3 +53,12 @@ html{touch-action:manipulation}
 .feuille h3{font-size:17px;font-weight:750;margin-top:4px}.feuille ul{line-height:1.45;margin:0 0 8px;padding-left:20px}.feuille ul li{list-style:disc}
 .puces{display:flex;flex-wrap:wrap;gap:6px;padding:10px 0 4px}.puces button{flex:1;min-width:48px;min-height:44px;border:2px solid var(--texte);border-radius:4px;font-weight:700}.puces button[aria-pressed=true]{background:var(--texte);color:var(--fond)}
 .coche{display:grid;place-items:center;width:28px;height:28px;margin-left:auto;border:2px solid var(--texte);border-radius:4px;color:transparent;flex:none}[aria-pressed=true] .coche{background:var(--c);border-color:var(--c);color:var(--ct)}.bas .aide{margin:0 0 8px}
+/* programmes prêts à l'emploi et séance libre */
+.pile-b{display:flex;flex-direction:column;gap:10px}
+.prog-bar{display:flex;align-items:stretch;border-bottom:1px solid var(--trait);flex:none}.prog-bar .prog{border-bottom:0;flex:1;min-width:0}
+.prog-q{flex:none;padding:6px 16px;border-left:1px solid var(--trait);font-weight:700;color:var(--ca);white-space:nowrap}
+.mod-carte{padding:16px 0;border-bottom:1px solid var(--trait)}.mod-carte:first-child{padding-top:4px}.mod-carte:last-child{border-bottom:0}
+.mod-tete{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.mod-tete b{font-size:20px;font-weight:800;line-height:1.15}.mod-tete em{font-style:normal;font-size:14px;font-weight:700;padding:3px 8px;background:var(--cl);color:var(--ca);border-radius:4px;white-space:nowrap}
+.mod-desc{color:var(--gris);margin:6px 0 10px;line-height:1.35}
+.mod-liste{list-style:none;margin:0 0 14px;padding:0;display:flex;flex-direction:column;gap:6px;font-size:15px;line-height:1.35;color:var(--gris)}.mod-liste strong{color:var(--texte);font-weight:700}
+.mod-carte .deux .gros,.mod-carte .deux .gris{min-height:48px;font-size:16px}

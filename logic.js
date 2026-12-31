@@ -116,7 +116,7 @@ function lireSauvegarde(txt){
       const s = e.s.map((q) => serie(q, X[e.id])).filter(Boolean); if (s.length) ex.push({ id:e.id, k:/^\w{1,20}$/.test(e.k) ? String(e.k) : '', ...(Array.isArray(e.o) && e.o.length === 2 && e.o.every((v) => num(v, 1, 200000)) ? { o:e.o } : {}), s });
     }
     if (!ex.length) { E.seances++; continue; }
-    const y = { sid:h.sid, n:PGS().propre(h.n, 18) || L`Séance importée`, t:h.t, dur: temps(h.dur, 1e6) ? h.dur : 0 }; for (const k of ['tw','tp']) if (temps(h[k], 1e6)) y[k] = h[k]; if (num(h.pv, 1, 7)) y.pv = Math.round(h.pv); y.ex = ex; if (/^[a-z0-9]{2,20}$/.test(h.pg)) y.pg = h.pg; if (h.f === 2) y.f = 2; hist.push(y);
+    const y = { sid:h.sid, n:PGS().propre(h.n, 18) || L`Séance importée`, t:h.t, dur: temps(h.dur, 1e6) ? h.dur : 0 }; for (const k of ['tw','tp']) if (temps(h[k], 1e6)) y[k] = h[k]; if (num(h.pv, 1, 7)) y.pv = Math.round(h.pv); y.ex = ex; if (/^[a-z0-9]{2,20}$/.test(h.pg)) y.pg = h.pg; if (h.libre) y.libre = 1; if (h.f === 2) y.f = 2; hist.push(y);
   }
   const g = Object.assign({}, REGLAGES), q = o.reg || {}, reg = (k, ok) => { if (ok) g[k] = q[k]; else if (q[k] != null && q[k] !== REGLAGES[k]) E.reglages++; };
   reg('sexe', q.sexe === 'f' || q.sexe === 'h'); for (const k of ['barre','haltere','machine','aide']) reg(k, num(q[k], .5, 20)); reg('poids', num(q.poids, 30, 250)); g.nom = PGS().propre(q.nom, 20); for (const k of ['ech','son','fort','eveil']) reg(k, typeof q[k] === 'boolean');
