@@ -12,6 +12,7 @@ const Defile = (() => {
   const reduit = matchMedia('(prefers-reduced-motion:reduce)');
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   let minuterie = 0, bloque = () => false, memo = { rangs: {}, lieu: '', main: false, tour: -1 }, doigt = null, avaler = 0;
+  const precharges = new Set();
   /* le dessin est posé en bas de son image quand la pose est basse : remonté d'après centre.js (fabriqué par centrer.py), sur l'image, pas sur .df-f qui glisse */
   const dy = {}; if (typeof CENTRE !== 'undefined') for (const [n, l] of Object.entries(CENTRE)) for (const k of l.split(' ')) dy[k] = -n / 110;
   const haut = (u) => { const n = dy[u.split('/').pop().replace(/\.\w+([?#].*)?$/, '')]; return n ? ` style="transform:translateY(calc(var(--df,110px)*${n.toFixed(4)}))"` : ''; };
@@ -42,7 +43,7 @@ const Defile = (() => {
   /* termine le mouvement depuis la position x : jusqu'au voisin (va), ou retour */
   function terminer(e, v, x, va, duree) {
     const l = liste(e), o = { duration: reduit.matches ? 0 : duree, easing: COURBE_D, fill: 'both' }, t = (n) => ({ transform: n }), px = `translateX(${x}px)`, pv = `translateX(calc(${v.s * 100}% + ${x}px))`;
-    if (va) { memo.rangs[e.dataset.ex] = (rang(e) + v.s + l.length) % l.length; marquer(e); }
+    if (va) { memo.rangs[e.dataset.ex] = (rang(e) + v.s + l.length) % l.length; e._rang = memo.rangs[e.dataset.ex]; marquer(e); }
     const a = v.vieux.animate([t(px), t(va ? `translateX(${-v.s * 100}%)` : 'translateX(0)')], o), n = v.neuf.animate([t(pv), t(va ? 'translateX(0)' : `translateX(${v.s * 100}%)`)], o);
     e._fin = () => { e._fin = null; a.onfinish = null; a.cancel(); n.cancel(); (va ? v.vieux : v.neuf).remove(); (va ? v.neuf : v.vieux).style.transform = ''; };
     a.onfinish = () => { if (e._fin) e._fin(); };
@@ -98,20 +99,34 @@ const Defile = (() => {
     ev.preventDefault(); main(); finir(e); terminer(e, voisin(e, s), 0, true, LACHE);
   });
   /* image en pixels de 110 × 110 : un nombre entier de points d'écran par pixel */
-  const caler = () => document.querySelectorAll('.defile').forEach((e) => { const d = devicePixelRatio || 1; const max = e.dataset.t === 'max', n = max ? Math.floor(Math.min(e.clientWidth, e.clientHeight) * d / 110 + .01) : Math.round(e.dataset.t * d / 110); e.style.setProperty('--df', Math.max(1, n) * 110 / d + 'px'); });
+  function mesurer() {
+    const d = devicePixelRatio || 1, out = [];
+    document.querySelectorAll('.defile').forEach((e) => {
+      if (e.closest && e.closest('[inert]')) return;
+      const max = e.dataset.t === 'max', n = max ? Math.floor(Math.min(e.clientWidth, e.clientHeight) * d / 110 + .01) : Math.round(e.dataset.t * d / 110);
+      out.push([e, Math.max(1, n) * 110 / d + 'px']);
+    });
+    return out;
+  }
+  function appliquer(m) {
+    for (const [e, v] of m) if (e.style.getPropertyValue('--df') !== v) e.style.setProperty('--df', v);
+  }
+  const caler = () => appliquer(mesurer());
   /* à appeler après CHAQUE dessin, de TOUS les écrans : un autre écran, avec ou sans encart, relance le défilement au retour.
      La même séance reprend à l'exercice où elle en était ; redessinée sur place, elle reste arrêtée si le doigt l'a arrêtée */
-  function poser() {
-    doigt = null; caler(); clearTimeout(minuterie); const l = encarts(), lieu = l.map((e) => e.dataset.t).join();
+  function poser(dejaCale) {
+    doigt = null; if (dejaCale !== true) caler(); clearTimeout(minuterie); const l = encarts(), lieu = l.map((e) => e.dataset.t).join();
     if (memo.lieu !== lieu) { memo.lieu = lieu; memo.main = false; memo.tour = -1; } /* écran quitté, ou autre écran */
     for (const e of l) {
-      e.innerHTML = face(liste(e)[rang(e)]); e._fin = null; marquer(e);
+      const r = rang(e), cur = liste(e)[r], aff = e._rang == null ? 0 : e._rang, im = !e._fin && e.children.length === 1 ? e.querySelector('.df-f > img') : null;
+      if (aff !== r || !im || im.getAttribute('src') !== cur.img) { finir(e); e.innerHTML = face(cur); e._fin = null; }
+      e._rang = r; marquer(e);
       const b = e.closest('button'); if (b) b.setAttribute('aria-keyshortcuts', 'ArrowLeft ArrowRight');
-      for (const x of liste(e)) new Image().src = x.img;
+      for (const x of liste(e)) if (!precharges.has(x.img)) { precharges.add(x.img); new Image().src = x.img; }
     }
     if (l.length) relancer();
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) memo.main = false; relancer(); }); /* app remise au premier plan */
-  reduit.addEventListener('change', poser); addEventListener('resize', caler);
-  return { html, poser, regler: (o) => { if (o.bloque) bloque = o.bloque; } };
+  reduit.addEventListener('change', () => poser()); addEventListener('resize', caler);
+  return { html, poser, mesurer, appliquer, regler: (o) => { if (o.bloque) bloque = o.bloque; } };
 })();

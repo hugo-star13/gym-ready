@@ -75,16 +75,25 @@ function copieE(q) {
   if (!enReps(q) || !seanceE().places.some((x) => x !== q && enReps(x))) return '';
   return COPIE && COPIE.z === seanceE() && COPIE.de === q.k ? noteCopie() : `<button class="lien fin" data-a="copiereglage">${L`Mêmes réglages pour toute la séance`}</button>`;
 }
-function pPlaceE() {
-  const q = placeE(), e = EX[q.id], u = uniteDe(e, q.u), sw = (c, t) => `<button class="opt" role="switch" aria-checked="${!!q[c]}" data-a="optE" data-v="${c}"><span>${t}</span><i class="sw"><i></i></i></button>`;
-  return `<div class="scr">${tete(e.n, seanceE().n)}<div class="edit"><div class="vis"><button class="nu" data-a="tech" data-v="${q.id}" aria-label="${L`Voir la technique, ${e.n}`}">${anim(q.id)}</button><div><b>${e.m}</b><button class="outil" data-a="changerE">${L`Changer d’exercice`}</button>${e.perso ? `<button class="outil" data-a="editexo" data-v="${q.id}">${L`Modifier sa fiche`}</button>` : ''}</div></div>
-  ${cibles(e).length > 1 ? radios(L`Objectif en`, 'uniteE', ['reps', 's', 'm', 'cal'].filter((x) => cibles(e).includes(x)).map((x) => [x, UNITES[x]]), u) : ''}${u === 'reps' && e.ct ? radios(jambe(q.id) ? L`Jambes` : L`Bras`, 'coteE', [...(e.ct === 'libre' ? [['', L`Les deux en même temps`]] : []), [e.ct === 'libre' ? 'un_cote' : '', unCoteTxt(q.id)], ['alterne', L`En alternant à chaque rep`]], e.ct !== 'libre' && q.cote !== 'alterne' ? '' : q.cote || '') : ''}
+function corpsPlaceE(q) {
+  const e = EX[q.id], u = uniteDe(e, q.u), sw = (c, t) => `<button class="opt" role="switch" aria-checked="${!!q[c]}" data-a="optE" data-v="${c}"><span>${t}</span><i class="sw"><i></i></i></button>`;
+  return `${cibles(e).length > 1 ? radios(L`Objectif en`, 'uniteE', ['reps', 's', 'm', 'cal'].filter((x) => cibles(e).includes(x)).map((x) => [x, UNITES[x]]), u) : ''}${u === 'reps' && e.ct ? radios(jambe(q.id) ? L`Jambes` : L`Bras`, 'coteE', [...(e.ct === 'libre' ? [['', L`Les deux en même temps`]] : []), [e.ct === 'libre' ? 'un_cote' : '', unCoteTxt(q.id)], ['alterne', L`En alternant à chaque rep`]], e.ct !== 'libre' && q.cote !== 'alterne' ? '' : q.cote || '') : ''}
   <h2>${titreSeries(sorte(u, e, q.id))}</h2>${reglageSeries(q)}
   ${e.al && u !== 'cal' ? `<h2>${L`Allure visée, facultative`}</h2>${rang(L`Par kilomètre`, 'alE', 5, `<input data-c="allure" inputmode="decimal" maxlength="5" enterkeyhint="done" autocomplete="off" aria-label="${L`Allure visée, minutes et secondes par kilomètre`}" placeholder="${L`Aucune`}" value="${q.al ? mmss(q.al) : ''}">`, L`Allure : 5 secondes de moins`, L`Allure : 5 secondes de plus`)}` : ''}${e.ms === 'cardio' ? `<h2>${L`Intensité visée, facultative`}</h2>${rang(L`De 0 à 10`, 'intE', 1, q.int == null ? L`Aucune` : q.int + '/10', L`Intensité : moins`, L`Intensité : plus`)}` : ''}
   <h2>${L`Pause après chaque série`}</h2>${rang(L`Durée`, 'reposE', 15, texteRepos(q.r), L`15 secondes de moins`, L`15 secondes de plus`)}${q.pb && u === 'reps' ? rang(L`En bas de chaque rep`, 'pbE', 1, q.pb + '\u00a0s', L`Une seconde de moins en bas`, L`Une seconde de plus en bas`) : ''}${copieE(q)}
   ${sansKg(e.c) ? `<h2>${e.c === 'elastique' ? L`Élastique` : L`Hauteur de la caisse`}</h2><p class="aide">${e.c === 'elastique' ? L`Tu choisis son niveau pendant la séance, de « Très léger » à « Très fort ». L’app reprend le dernier utilisé.` : L`Tu choisis la hauteur pendant la séance, par pas de 5 cm. L’app reprend la dernière utilisée.`}</p>${rang(L`Première séance`, 'kg0E', e.c === 'elastique' ? 1 : 5, !q.kg0 ? L`Au choix` : e.c === 'elastique' ? niveauTxt(q.kg0) : q.kg0 + '\u00a0cm', e.c === 'elastique' ? L`Élastique moins fort` : L`5 centimètres de moins`, e.c === 'elastique' ? L`Élastique plus fort` : L`5 centimètres de plus`)}` : monte(e, u) ? radios(L`Charge`, 'modeE', Object.entries(MODES).map(([k, t]) => [k, t[0]]), q.mode) : ''}
   <h2>${L`Options`}</h2>${u === 'reps' && e.c && !sansKg(e.c) ? sw('warm', L`Séries d’échauffement avant`) + (q.ss ? '' : sw('fin', L`Dégressive après la dernière série`)) : ''}<button class="opt" data-a="${q.ss ? 'ssoff' : 'sson'}"><span>${q.ss ? L`Superset : ${EX[q.ss].n}` : L`Enchaîner un deuxième exercice`}</span>${q.ss ? `<u>${L`Retirer`}</u>` : ico.sui}</button>
-  <label class="txt" style="margin-top:20px">${L`Note, facultative`}<input data-c="note" maxlength="60" autocomplete="off" enterkeyhint="done" value="${q.note}"></label><button class="lien fin" data-a="supplace">${L`Retirer de la séance`}</button></div><div class="bas colle"><button class="gros" data-a="remonter">${L`Terminé`}</button></div></div>`;
+  <label class="txt" style="margin-top:20px">${L`Note, facultative`}<input data-c="note" maxlength="60" autocomplete="off" enterkeyhint="done" value="${q.note}"></label><button class="lien fin" data-a="supplace">${L`Retirer de la séance`}</button>`;
+}
+function pPlaceE() {
+  const q = placeE(), e = EX[q.id];
+  return `<div class="scr">${tete(e.n, seanceE().n)}<div class="edit"><div class="vis"><button class="nu" data-a="tech" data-v="${q.id}" aria-label="${L`Voir la technique, ${e.n}`}">${anim(q.id)}</button><div><b>${e.m}</b><button class="outil" data-a="changerE">${L`Changer d’exercice`}</button>${e.perso ? `<button class="outil" data-a="editexo" data-v="${q.id}">${L`Modifier sa fiche`}</button>` : ''}</div></div>
+  ${corpsPlaceE(q)}</div><div class="bas colle"><button class="gros" data-a="remonter">${L`Terminé`}</button></div></div>`;
+}
+function majPlaceE() {
+  const vis = V.p === 'placeE' && $('#app .edit .vis');
+  if (!vis) return dessiner(false);
+  garderFocus(() => { while (vis.nextSibling) vis.nextSibling.remove(); vis.insertAdjacentHTML('afterend', corpsPlaceE(placeE())); });
 }
 /* choix d'un exercice : recherche sans accents, filtre par muscle */
 const plat = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').replace(/ł/g, 'l').replace(/[^a-z0-9]+/g, ' ');
@@ -144,7 +153,7 @@ const ACTIONS_E = { ...ACTIONS_I,
   finiS() { COPIE = null; if (CREE === V.id && PROGRAMME.id === V.id) { CREE = ''; V = { p: 'acc' }; } else V = { p: 'prog', id: V.id }; dessiner(); },
   supseance() { const z = seanceE(), f = () => { const p = prog(V.id); p.seances = p.seances.filter((q) => q !== z); maj2(); V = { p: 'prog', id: V.id }; dessiner(); }; if (!z.places.length) return f(); ouvrir({ t: L`Supprimer « ${z.n} » ?`, p: L`Elle disparaît du programme. Tes séances déjà faites restent dans l’historique.`, ok: L`Supprimer`, fn: f }); },
   deplacer(v, b) { feuilleDeplacer(b.dataset.g, v); }, bouge(v, b) { const g = b.dataset.g, i = listeE(g).findIndex((q) => (g === 'seanceE' ? q.id : q.k) === v); deplacerE(g, i, i + +b.dataset.s); feuilleDeplacer(g, v); },
-  ajplace() { V = { p: 'choix', id: V.id, s: V.s, sel: [] }; dessiner(); }, changerE() { V = { p: 'choix', id: V.id, s: V.s, k: V.k }; dessiner(); }, sson() { V = { p: 'choix', id: V.id, s: V.s, k: V.k, but: 'ss' }; dessiner(); }, ssoff() { placeE().ss = ''; maj2(); dessiner(false); },
+  ajplace() { V = { p: 'choix', id: V.id, s: V.s, sel: [] }; dessiner(); }, changerE() { V = { p: 'choix', id: V.id, s: V.s, k: V.k }; dessiner(); }, sson() { V = { p: 'choix', id: V.id, s: V.s, k: V.k, but: 'ss' }; dessiner(); }, ssoff() { placeE().ss = ''; maj2(); majPlaceE(); },
   prendreE(v, b) {
     if (V.sel) {
       const i = V.sel.indexOf(v); if (i >= 0) V.sel.splice(i, 1); else if (placesLibres() > 0) V.sel.push(v); else return;
@@ -159,24 +168,24 @@ const ACTIONS_E = { ...ACTIONS_I,
   },
   ajsel() { const z = seanceE(); /* un cardio se fait en général d'une traite : une seule série */
     for (const id of V.sel) { const e = EX[id]; z.places.push({ k: neufId('k'), id, s: (e.ms === 'cardio' ? [0] : [0, 0, 0]).map(() => plageDe(id)), r: 90, mode: 'class', note: '', warm: !z.places.length && uniteDe(e) === 'reps' && e.c && e.c !== 'lest' && !sansKg(e.c) ? 1 : 0, fin: '', ss: '' }); } maj2(); V = { p: 'seanceE', id: V.id, s: V.s }; dessiner(); },
-  plageE(v) { const q = placeE(), x = v.split('-').map(Number); q.s = q.s.map(() => x.slice()); maj2(); dessiner(false); }, detailE() { V.det = 1; dessiner(false); },
-  serieE(v) { const s = placeE().s; if (+v > 0) s.push(s[s.length - 1].slice()); else s.pop(); maj2(); dessiner(false); },
-  reposE(v) { const q = placeE(); q.r = Math.min(600, Math.max(0, q.r + +v)); maj2(); dessiner(false); },
-  modeE(v) { placeE().mode = v; maj2(); dessiner(false); },
+  plageE(v) { const q = placeE(), x = v.split('-').map(Number); q.s = q.s.map(() => x.slice()); maj2(); majPlaceE(); }, detailE() { V.det = 1; majPlaceE(); },
+  serieE(v) { const s = placeE().s; if (+v > 0) s.push(s[s.length - 1].slice()); else s.pop(); maj2(); majPlaceE(); },
+  reposE(v) { const q = placeE(); q.r = Math.min(600, Math.max(0, q.r + +v)); maj2(); majPlaceE(); },
+  modeE(v) { placeE().mode = v; maj2(); majPlaceE(); },
   /* un autre objectif : les séries repartent sur une valeur de cette unité, ce qui ne s'y applique pas s'efface */
   uniteE(v) {
     const q = placeE(), e = EX[q.id]; if (v === uniteDe(e, q.u)) return;
     if (v === cibles(e)[0]) delete q.u; else q.u = v; q.s = q.s.map(() => objectifDefaut(e, v).slice()); if (v === 'cal') delete q.al;
     if (v !== 'reps') { delete q.cote; delete q.pb; Object.assign(q, { fin: '', warm: 0, mode: 'class' }); }
-    if (q.ss && !memeCompte(q.id, q.ss, q.u)) q.ss = ''; V.det = 0; maj2(); dessiner(false);
+    if (q.ss && !memeCompte(q.id, q.ss, q.u)) q.ss = ''; V.det = 0; maj2(); majPlaceE();
   },
-  coteE(v) { const q = placeE(); if (v) q.cote = v; else delete q.cote; maj2(); dessiner(false); },
-  kg0E(v) { const q = placeE(), c = EX[q.id].c, pas1 = c === 'elastique' ? 1 : 5, n = !q.kg0 ? +v > 0 ? c === 'elastique' ? 3 : 40 : 0 : q.kg0 + +v; if (n < pas1) delete q.kg0; else q.kg0 = Math.min(KG0[c], n); maj2(); dessiner(false); },
-  copiereglage() { const q = placeE(), cibles_ = seanceE().places.filter((x) => x !== q && enReps(x)); COPIE = { z: seanceE(), de: q.k, apres: reglage(q), avant: cibles_.map((x) => [x.k, reglage(x)]) }; for (const x of cibles_) { x.s = q.s.map((s) => s.slice()); x.r = q.r; } maj2(); dessiner(false); },
-  annulcopie() { if (COPIE) for (const [k, avant] of COPIE.avant) { const x = COPIE.z.places.find((p) => p.k === k); if (x && reglage(x) === COPIE.apres) [x.s, x.r] = JSON.parse(avant); } COPIE = null; maj2(); dessiner(false); },
-  intE(v) { const q = placeE(), n = q.int == null ? +v > 0 ? 5 : null : q.int + +v; if (n == null || n < 0) delete q.int; else q.int = Math.min(10, n); maj2(); dessiner(false); },
-  alE(v) { const q = placeE(), n = q.al ? q.al + +v : +v > 0 ? 360 : 0; if (n < ALLURE[0]) delete q.al; else q.al = Math.min(ALLURE[1], n); maj2(); dessiner(false); },
-  pbE(v) { const q = placeE(), n = (q.pb || 0) + +v; if (n < 1) delete q.pb; else q.pb = Math.min(10, n); maj2(); dessiner(false); }, optE(v) { const q = placeE(); q[v] = q[v] ? '' : v === 'fin' ? 'drop' : 1; maj2(); dessiner(false); },
+  coteE(v) { const q = placeE(); if (v) q.cote = v; else delete q.cote; maj2(); majPlaceE(); },
+  kg0E(v) { const q = placeE(), c = EX[q.id].c, pas1 = c === 'elastique' ? 1 : 5, n = !q.kg0 ? +v > 0 ? c === 'elastique' ? 3 : 40 : 0 : q.kg0 + +v; if (n < pas1) delete q.kg0; else q.kg0 = Math.min(KG0[c], n); maj2(); majPlaceE(); },
+  copiereglage() { const q = placeE(), cibles_ = seanceE().places.filter((x) => x !== q && enReps(x)); COPIE = { z: seanceE(), de: q.k, apres: reglage(q), avant: cibles_.map((x) => [x.k, reglage(x)]) }; for (const x of cibles_) { x.s = q.s.map((s) => s.slice()); x.r = q.r; } maj2(); majPlaceE(); },
+  annulcopie() { if (COPIE) for (const [k, avant] of COPIE.avant) { const x = COPIE.z.places.find((p) => p.k === k); if (x && reglage(x) === COPIE.apres) [x.s, x.r] = JSON.parse(avant); } COPIE = null; maj2(); if (V.p === 'placeE') majPlaceE(); else dessiner(false); },
+  intE(v) { const q = placeE(), n = q.int == null ? +v > 0 ? 5 : null : q.int + +v; if (n == null || n < 0) delete q.int; else q.int = Math.min(10, n); maj2(); majPlaceE(); },
+  alE(v) { const q = placeE(), n = q.al ? q.al + +v : +v > 0 ? 360 : 0; if (n < ALLURE[0]) delete q.al; else q.al = Math.min(ALLURE[1], n); maj2(); majPlaceE(); },
+  pbE(v) { const q = placeE(), n = (q.pb || 0) + +v; if (n < 1) delete q.pb; else q.pb = Math.min(10, n); maj2(); majPlaceE(); }, optE(v) { const q = placeE(); q[v] = q[v] ? '' : v === 'fin' ? 'drop' : 1; maj2(); majPlaceE(); },
   supplace() { const z = seanceE(), q = placeE(); ouvrir({ t: L`Retirer cet exercice ?`, p: L`${EX[q.id].n} ne sera plus dans cette séance. Ton historique ne change pas.`, ok: L`Retirer`, fn: () => { z.places = z.places.filter((x) => x !== q); maj2(); V = { p: 'seanceE', id: V.id, s: V.s }; dessiner(); } }); },
   editexo: ficheExo,
   gardexo(id) {
