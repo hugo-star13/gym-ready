@@ -158,7 +158,79 @@ function parMuscle(ex, travail){ const o = {}; for (const e of ex) { const t = t
 function apresSeance(hist){ const l = PRG().SEANCES; const d = hist.filter((h) => l.some((s) => s.id === h.sid)).pop(), i = d ? l.findIndex((s) => s.id === d.sid) : -1; return i < 0 ? null : l[(i + 1) % l.length].id; }
 /* remise en ordre d'un ancien historique, propre au programme */
 const ranger = (hist) => { const p = PRG().PROGRAMME; return p.ranger ? p.ranger(hist) : hist; };
+/* ---------- Modifications pendant une séance ---------- */
+function remapperIndice(idx, de, vers){
+  if (idx == null || de === vers) return idx;
+  if (idx === de) return vers;
+  if (de < vers) return idx > de && idx <= vers ? idx - 1 : idx;
+  return idx >= vers && idx < de ? idx + 1 : idx;
+}
+function deplacerDansSeance(w, de, vers){
+  if (!w || !w.slots || de === vers || de < 0 || vers < 0 || de >= w.slots.length || vers >= w.slots.length) return false;
+  w.def.slots.splice(vers, 0, w.def.slots.splice(de, 1)[0]);
+  w.slots.splice(vers, 0, w.slots.splice(de, 1)[0]);
+  if (w.cur) w.cur.s = remapperIndice(w.cur.s, de, vers);
+  if (w.retour && w.retour.cur) w.retour.cur.s = remapperIndice(w.retour.cur.s, de, vers);
+  if (w.rest && w.rest.ref && w.rest.ref.s != null) w.rest.ref.s = remapperIndice(w.rest.ref.s, de, vers);
+  w.mod = 1;
+  return true;
+}
+function retirerDansSeance(w, s){
+  if (!w || !w.slots || w.slots.length <= 1 || s < 0 || s >= w.slots.length) return { ok: false, changeCur: false };
+  w.def.slots.splice(s, 1);
+  w.slots.splice(s, 1);
+  w.mod = 1;
+  if (w.rest && w.rest.ref && w.rest.ref.s != null) {
+    if (w.rest.ref.s === s) w.rest.ref = { libre: true };
+    else if (w.rest.ref.s > s) w.rest.ref.s -= 1;
+  }
+  if (w.retour && w.retour.cur) {
+    if (w.retour.cur.s === s) delete w.retour;
+    else if (w.retour.cur.s > s) w.retour.cur.s -= 1;
+  }
+  let changeCur = false;
+  if (w.cur) {
+    if (w.cur.s > s) {
+      w.cur.s -= 1;
+    } else if (w.cur.s === s) {
+      changeCur = true;
+      w.fin = false;
+      delete w.retour;
+      const debut = Math.min(s, w.slots.length - 1);
+      let cible = null;
+      for (let off = 0; off < w.slots.length && !cible; off++) {
+        const idx = (debut + off) % w.slots.length;
+        const q = ordre(w.slots[idx]).find((y) => !w.slots[idx].data[y.x][y.i].done);
+        if (q) cible = { s: idx, x: q.x, i: q.i };
+      }
+      w.cur = cible || { s: debut, x: 0, i: 0 };
+    }
+  }
+  return { ok: true, changeCur };
+}
+function synchroniserPlaces(places, w, X, modes, plus, neufIdFn){
+  const notesMode = Object.values(modes).map((m) => m[1]);
+  return w.def.slots.map((z, i) => {
+    const sl = w.slots[i];
+    const ancien = places.find((p) => p.k === z.k);
+    const memeExo = ancien && (ancien.id === sl.alt || (X[ancien.id] && (X[ancien.id].alt || []).includes(sl.alt)));
+    if (memeExo) return ancien;
+    const place = {
+      k: ancien ? neufIdFn('k') : z.k,
+      id: sl.alt,
+      s: z.s.map((x) => x.slice()),
+      r: z.r,
+      mode: z.mode || 'class',
+      note: notesMode.includes(z.note) ? '' : (z.note || ''),
+      warm: z.warm ? 1 : 0,
+      fin: z.fin === 'drop' ? 'drop' : '',
+      ss: z.ss || ''
+    };
+    for (const c of plus) if (z[c] != null) place[c] = z[c];
+    return place;
+  });
+}
 function EXR(){ return typeof EX !== 'undefined' ? EX : require('./data.js').EX; }
 const PGS = () => typeof lireProgrammes !== 'undefined' ? { lireProgrammes, propre } : require('./programmes.js');
 function PRG(){ return typeof SEANCES !== 'undefined' ? { SEANCES, PROGRAMME } : require('./programmes.js'); }
-if (typeof module !== 'undefined') module.exports = { sansKg, uniteSimple, uSerie, vueSerie, monte, allureFaite, enKm, dureeTxt, distTxt, valTxt, niveauTxt, pasValeur, lireDuree, migrer, migrerSeance, REGLAGES, lireKg, fmtKg, disques, corps, monter, plage, seuil, memeObjectif, montees, classeOk, conseil, depart, baisse, suspect, ordre, suivante, lireSauvegarde, parMuscle, apresSeance, ranger, direEcarts };
+if (typeof module !== 'undefined') module.exports = { sansKg, uniteSimple, uSerie, vueSerie, monte, allureFaite, enKm, dureeTxt, distTxt, valTxt, niveauTxt, pasValeur, lireDuree, migrer, migrerSeance, REGLAGES, lireKg, fmtKg, disques, corps, monter, plage, seuil, memeObjectif, montees, classeOk, conseil, depart, baisse, suspect, ordre, suivante, lireSauvegarde, parMuscle, apresSeance, ranger, direEcarts, remapperIndice, deplacerDansSeance, retirerDansSeance, synchroniserPlaces };
