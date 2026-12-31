@@ -607,6 +607,7 @@ t: {
 "Écris des kilomètres (2,5).":"Wpisz kilometry (2,5).",
 "Écris un nombre entier de calories.":"Wpisz pełną liczbę kalorii.",
 "Écris une allure par kilomètre, entre 1:30 et 30:00 (4:30).":"Wpisz tempo na kilometr, od 1:30 do 30:00 (4:30).",
+"Écris un nom d’exercice.":"Wpisz nazwę ćwiczenia.",
 "Allure visée, minutes et secondes par kilomètre":"Tempo docelowe, minuty i sekundy na kilometr",
 "Première séance":"Pierwszy trening",
 "Au choix":"Do wyboru",
