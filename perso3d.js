@@ -23,8 +23,12 @@ const Perso3D = (() => {
   const SEUILS = /*SEUILS*/{"sol":[0.0,0.0,0.085,0.085,0.085,0.655,0.885],"bas":[0.075,0.075,1.225],"peau":[0.075,0.445,1.005],"haut":[0.075,0.305,0.965],"cheveux":[0.075,0.485],"coussin":[0.085,0.415,1.195,1.655,9.0,9.0,9.0],"cadre":[0.085,0.085,0.085,0.375,1.245,1.655,1.655],"noir":[0.085,0.085,1.195,9.0],"acier":[0.0,0.0,0.0,0.085,0.955,1.025,1.655]}/*FIN*/;
   const PAL = [NOIR], BASE = {}; for (const k in TONS) { BASE[k] = PAL.length; PAL.push(...TONS[k]); }
   const FAM = [null, { base: BASE.peau, s: SEUILS.peau }, { base: BASE.haut, s: SEUILS.haut }, { base: BASE.bas, s: SEUILS.bas }, { base: BASE.cheveux, s: SEUILS.cheveux }, { base: BASE.gris, s: SEUILS.sol }];
-  const octets = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer;
+  const octets = (s) => {
+    if (typeof Uint8Array.fromBase64 === 'function') { const u = Uint8Array.fromBase64(s); return u.byteOffset === 0 && u.byteLength === u.buffer.byteLength ? u.buffer : u.slice().buffer; }
+    const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer;
+  };
   const reels = (s, e) => { const a = new Int16Array(octets(s)), f = new Float32Array(a.length); for (let i = 0; i < a.length; i++) f[i] = a[i] / 32767 * e; return f; };
+  const normales = (s) => { const b = new Int8Array(octets(s)), f = new Float32Array(b.length); for (let i = 0; i < b.length; i++) f[i] = b[i] / 127; return f; };
 
   const SOMMET = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
@@ -147,7 +151,7 @@ void main() {
     const corps = {}, scenes = new Map(), attente = {};
     const COTES = 10, TOURS = 16;
     function preparerCorps(J) {
-      const L = []; for (const n in J.peaux) { const m = J.peaux[n], b = new Int8Array(octets(m.N)); L.push({ P: reels(m.P, J.echelle), R: reels(m.R, J.echelle), N: Float32Array.from(b, (v) => v / 127), I: new Uint16Array(octets(m.I)), O: new Uint8Array(octets(m.B)), W: new Uint8Array(octets(m.W)), lab: new Uint8Array(octets(m.lab)), genre: n === 'maillot' ? 1 : n === 'chauss' ? 2 : 0 }); }
+      const L = []; for (const n in J.peaux) { const m = J.peaux[n]; L.push({ P: reels(m.P, J.echelle), R: reels(m.R, J.echelle), N: normales(m.N), I: new Uint16Array(octets(m.I)), O: new Uint8Array(octets(m.B)), W: new Uint8Array(octets(m.W)), lab: new Uint8Array(octets(m.lab)), genre: n === 'maillot' ? 1 : n === 'chauss' ? 2 : 0 }); }
       const n = J.os.length, C = { m: maillage(L), n, par: J.par, H: J.H, pose: new Float32Array(n * 8), D: Array.from({ length: n }, () => [0, 0, 0, 1]), h: Array.from({ length: n }, () => [0, 0, 0]), tete: J.os.indexOf('head') };
       const I = []; for (let k = 0; k < TOURS - 1; k++) for (let i = 0; i < COTES; i++) { const a = k * COTES + i, b = k * COTES + (i + 1) % COTES; I.push(a, b, b + COTES, a, b + COTES, a + COTES); }
       const z = new Float32Array(TOURS * COTES * 3); C.queue = maillage([{ P: z, N: z, I, os: C.tete, num: 3 }], true); return C;
@@ -156,7 +160,7 @@ void main() {
     function preparerScene(J) {
       const L = [], S = { J, regles: {}, cables: {}, n: J.n, nt: J.trajets.length + 1 }; const [mx, my, cy] = J.sol, s = sol([mx, my]); for (let i = 0; i < s[0].length; i += 3) { s[0][i + 1] += cy; s[0][i + 2] -= .03; } L.push({ P: s[0], N: s[1], I: s[2], os: 0, num: SOL });
       J.pieces.forEach(([mat, f, M, tr], k) => {
-        const num = MATERIEL + k; let P, N, I; if (f[0] === 'b') [P, N, I] = pave(f); else if (f[0] === 'c') [P, N, I] = cylindre(f); else { P = reels(f[2], f[1]); N = Float32Array.from(new Int8Array(octets(f[3])), (v) => v / 127); I = new Uint16Array(octets(f[4])); }
+        const num = MATERIEL + k; let P, N, I; if (f[0] === 'b') [P, N, I] = pave(f); else if (f[0] === 'c') [P, N, I] = cylindre(f); else { P = reels(f[2], f[1]); N = normales(f[3]); I = new Uint16Array(octets(f[4])); }
         if (tr < 0 || !J.trajets[tr][0]) { /* position de départ appliquée une fois pour toutes ; normales par la matrice des cofacteurs */
           const a = M.slice(0, 3), b = M.slice(4, 7), c = M.slice(8, 11), x = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], A = x(b, c), B = x(c, a), C = x(a, b), P2 = [], N2 = [];
           for (let i = 0; i < P.length; i += 3) { P2.push(...versM(M, [P[i], P[i + 1], P[i + 2]])); const n = [N[i], N[i + 1], N[i + 2]], q = [A, B, C].map((r) => r[0] * n[0] + r[1] * n[1] + r[2] * n[2]), l = Math.hypot(...q) || 1; N2.push(q[0] / l, q[1] / l, q[2] / l); } P = P2; N = N2;
@@ -247,6 +251,6 @@ void main() {
     const info = (exo, sexe) => { const S = scenes.get(cle(exo, sexe)); return S ? { images: S.n, boucle: !!S.J.boucle, duree: S.J.duree, tire: !!S.J.tire, nom: S.J.nom } : null; };
     return { charger, dessiner, info, pret: (exo, sexe) => vivant && scenes.has(cle(exo, sexe)) && !!corps[sexe], get vivant() { return vivant; }, essai: { I, F, E, bord, scenes } };
   }
-  return { creer, TAILLE: T };
+  return { creer, TAILLE: T, essai: { octets, reels, normales } };
 })();
 if (typeof module !== 'undefined') module.exports = Perso3D;
