@@ -61,4 +61,4 @@ function lireProgrammes(o) {
   }
   return { progs, exos };
 }
-if (typeof module !== 'undefined') module.exports = { JOURS, LIM, MODES, CIBLES, cibles, uniteDe, BORNES, objectifDefaut, KG0, ALLURE, allureTxt, neufId, SEANCES, PROGRAMME, propre, compiler, installerProgrammes, copierProgramme, lireProgrammes, get TOUTES() { return TOUTES; } };
+if (typeof module !== 'undefined') module.exports = { JOURS, LIM, MODES, CIBLES, cibles, uniteDe, BORNES, objectifDefaut, KG0, ALLURE, allureTxt, neufId, SEANCES, PROGRAMME, propre, memeCompte, compiler, installerProgrammes, copierProgramme, lireProgrammes, get TOUTES() { return TOUTES; } };

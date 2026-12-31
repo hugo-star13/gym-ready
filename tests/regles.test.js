@@ -44,7 +44,7 @@ test('catalogue : charge connue, muscles nommés, nom unique', () => {
 });
 
 /* ---------- Import d'un programme préparé avec un outil d'IA ---------- */
-Object.assign(global, { propre: P.propre, JOURS: P.JOURS, LIM: P.LIM, neufId: P.neufId, cibles: P.cibles, uniteDe: P.uniteDe, BORNES: P.BORNES, objectifDefaut: P.objectifDefaut, KG0: P.KG0, ALLURE: P.ALLURE, allureTxt: P.allureTxt }); const I = require('../import.js');
+Object.assign(global, { propre: P.propre, JOURS: P.JOURS, LIM: P.LIM, neufId: P.neufId, cibles: P.cibles, uniteDe: P.uniteDe, BORNES: P.BORNES, objectifDefaut: P.objectifDefaut, KG0: P.KG0, ALLURE: P.ALLURE, allureTxt: P.allureTxt, memeCompte: P.memeCompte, plier: require('../recherche.js').plier }); const I = require('../import.js');
 const ex = (nom, plus) => Object.assign({ nom, texte_origine: '', unite: 'reps', series: [{ min: 8, max: 12 }, { min: 8, max: 12 }], pause: 90, charge: 'meme', echauffement: false, degressive: false, superset: null, note: '' }, plus);
 const progI = (exercices, plus) => Object.assign({ format: I.FORMAT, version: 1, nom: 'Test', seances: [{ nom: 'Haut', jour: 'lundi', exercices }], remarques: [] }, plus);
 test('texte pour l’outil d’IA : exemple reconnu, taille raisonnable, exemple importable', () => {

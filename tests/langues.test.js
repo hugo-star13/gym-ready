@@ -19,7 +19,7 @@ for (const [k, p] of Object.entries(AUTRES)) {
   test(k + ' : mots accordés', () => { const l = new Set(CODE.flatMap((f) => [...lire(f).matchAll(/plur\((?:[^,()]|\([^()]*\))+?, '([^']+)'/g)].map((m) => m[1]))); ok.ok(l.size > 8); for (const m of l) ok.equal(D.p[m].length, k === 'pl' ? 3 : 2, m); });
   test(k + ' : noms, consignes, muscles et matériel', () => {
     const a = json(FR, 'EX'), b = json(p, 'EX'), n = new Set(); ok.equal(D.c.length, new Set(Object.values(a).flatMap((e) => e.t)).size);
-    for (const id in a) { ok.equal(b[id].fr, a[id].n); ok.equal(b[id].t.length, a[id].t.length, id); ok.ok(b[id].t.every((t, i) => t && t !== a[id].t[i]), id); ok.ok(!/[<>"`&]/.test(b[id].n + b[id].t.join('') + b[id].m + b[id].o), id); const q = p(`platI(${JSON.stringify(b[id].n)})`); ok.ok(!n.has(q), q); n.add(q); if (a[id].v) ok.ok(D.v[a[id].v], id); if (!json(FR, `CATALOGUE['${id}'].n || 0`)) ok.ok(D.m[a[id].m], a[id].m); }
+    for (const id in a) { ok.equal(b[id].fr, a[id].n); ok.equal(b[id].t.length, a[id].t.length, id); ok.ok(b[id].t.every((t, i) => t && t !== a[id].t[i]), id); ok.ok(!/[<>"`&]/.test(b[id].n + b[id].t.join('') + b[id].m + b[id].o), id); const q = p(`plier(${JSON.stringify(b[id].n)})`); ok.ok(!n.has(q), q); n.add(q); if (a[id].v) ok.ok(D.v[a[id].v], id); if (!json(FR, `CATALOGUE['${id}'].n || 0`)) ok.ok(D.m[a[id].m], a[id].m); }
     ok.equal(json(p, 'Object.keys(MUSCLES_TOUS).map((l) => Object.keys(MUSCLES_TOUS[l]).sort().join())').filter((x, i, l) => l.indexOf(x) === i).length, 1);
   });
   test(k + ' : texte pour l’outil d’IA', () => {

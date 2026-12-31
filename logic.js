@@ -93,9 +93,9 @@ function lireSauvegarde(txt){
   const E = { seances:0, exos:Object.create(null), series:0, temps:0, reglages:0 }, plus = (l, k) => { l[k] = (l[k] || 0) + 1; };
   const temps = (v, m) => { if (num(v, 0, m)) return true; if (v != null) E.temps++; return false; };
   const X = Object.assign({}, EXR(), PGS().lireProgrammes(o).exos), hist = [], sidOk = (v) => typeof v === 'string' && /^\w{1,20}$/.test(v);
-  const BORNE = { reps: 600, s: 86400, m: 200000, cal: 20000 };
+  const bornes = PGS().BORNES;
   const serie = (x, e) => {
-    const u = x && Object.prototype.hasOwnProperty.call(BORNE, x.u) ? x.u : uniteSimple(e), max = u === 'reps' ? 600 : BORNE[u];
+    const u = x && Object.prototype.hasOwnProperty.call(bornes, x.u) ? x.u : uniteSimple(e), max = bornes[u];
     if (!x || !num(x.kg,0,999) || !num(x.reps,0,max)) { E.series++; return null; }
     const y = { kg:x.kg, reps:Math.round(x.reps) };
     if (u !== uniteSimple(e)) y.u = u;
@@ -159,6 +159,6 @@ function apresSeance(hist){ const l = PRG().SEANCES; const d = hist.filter((h) =
 /* remise en ordre d'un ancien historique, propre au programme */
 const ranger = (hist) => { const p = PRG().PROGRAMME; return p.ranger ? p.ranger(hist) : hist; };
 function EXR(){ return typeof EX !== 'undefined' ? EX : require('./data.js').EX; }
-const PGS = () => typeof lireProgrammes !== 'undefined' ? { lireProgrammes, propre } : require('./programmes.js');
+const PGS = () => typeof lireProgrammes !== 'undefined' ? { lireProgrammes, propre, BORNES } : require('./programmes.js');
 function PRG(){ return typeof SEANCES !== 'undefined' ? { SEANCES, PROGRAMME } : require('./programmes.js'); }
 if (typeof module !== 'undefined') module.exports = { sansKg, uniteSimple, uSerie, vueSerie, monte, allureFaite, enKm, dureeTxt, distTxt, valTxt, niveauTxt, pasValeur, lireDuree, migrer, migrerSeance, REGLAGES, lireKg, fmtKg, disques, corps, monter, plage, seuil, memeObjectif, montees, classeOk, conseil, depart, baisse, suspect, ordre, suivante, lireSauvegarde, parMuscle, apresSeance, ranger, direEcarts };
