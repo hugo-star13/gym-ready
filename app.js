@@ -5,7 +5,7 @@ const VERSION = '0.1.9', CLE = 'gym-ready';
 let abime = '';
 function charger() { let t = null; try { t = localStorage.getItem(CLE); } catch (e) {} try { return JSON.parse(t) || {}; } catch (e) { abime = t; try { localStorage.setItem(CLE + '-abime', t); } catch (x) {} return {}; } }
 /* pendant la saisie on attend la fin de la frappe : chaque écriture réécrit tout l'historique */
-let attente = 0;
+let attente = 0, progSale = true;
 const garderBientot = () => { clearTimeout(attente); attente = setTimeout(garder, 400); };
 function garder() { clearTimeout(attente); attente = 0; noterProg(); const t = JSON.stringify(S); try { localStorage.setItem(CLE, t); plein = false; } catch (e) { if (!plein) { plein = true; ouvrir({ t: L`Enregistrement impossible`, p: L`Le téléphone refuse d’enregistrer. Ne ferme pas l’app, et exporte ton historique depuis les paramètres.`, ok: L`Compris`, no: L`Fermer` }); } } }
 let plein = false;
@@ -162,7 +162,7 @@ function dernierIci(id, z) { const m = sien(z); return dernier(id, (e) => e.k ==
 /* dernière fois dans un autre programme, si elle est plus récente qu'ici : une information, jamais la charge proposée */
 function ailleurs(id, z) { const m = sien(z), a = dernier(id, (e, h) => !m(e, h)), d = a && dernier(id, m); return a && !(d && d.t >= a.t) ? a : null; }
 /* chaque séance garde le programme où elle a été faite, même si la séance en est retirée plus tard */
-function noterProg() { for (const h of S.hist) if (!h.pg) { const p = progDe(h); if (p) h.pg = p; } }
+function noterProg() { if (!progSale) return; progSale = false; for (const h of S.hist) if (!h.pg) { const p = progDe(h); if (p) h.pg = p; } }
 function chercher(ici) {
   let o = null;
   for (let i = S.hist.length - 1; i >= 0; i--) {
@@ -336,7 +336,7 @@ function terminer(fete = true) {
   if (oubli) w.tp = Math.max(0, (w.tp || 0) - (w.ap || 0)); else if (w.rest) w.tp = (w.tp || 0) + borne(Date.now() - w.rest.deb, PAUSE_MAX); else travail();
   const ex = []; w.slots.forEach((sl, s) => sl.data.forEach((d, x) => { const par = {}; d.forEach((q, i) => { if (!q.done) return; const id = exId(s, x, i), l = par[id] = par[id] || [], note = (m) => sansKg(EX[id].c) ? { kg: 0, lv: m.kg, reps: m.reps } : { kg: m.kg, reps: m.reps }, y = note(q); for (const k of ['u', 'sec', 'm', 'int']) if (q[k] != null) y[k] = q[k]; if (l.length !== i) y.i = i; if (q.d && q.d.length) y.d = q.d.map(note); if (q.w != null) y.w = q.w; if (q.p != null) y.p = q.p; l.push(y); }); Object.keys(par).forEach((id) => ex.push({ id, k: sl.k, o: plage(w.def.slots[s], 0), s: par[id] })); }));
   const nom = w.def.n; S.w = null; if (!ex.length) { V = { p: DEPART }; garder(); return dessiner(); }
-  const h = { sid: w.sid, n: nom, t: w.t, dur: Math.round(ecoule(w, oubli ? der : Date.now()) / 1000), tw: Math.round(w.tw || 0), tp: Math.round(w.tp || 0), pv: prevuesDe(w.sid) || undefined, ex, f: 2 }; S.hist.push(h); ranger(S.hist); garder();
+  const h = { sid: w.sid, n: nom, t: w.t, dur: Math.round(ecoule(w, oubli ? der : Date.now()) / 1000), tw: Math.round(w.tw || 0), tp: Math.round(w.tp || 0), pv: prevuesDe(w.sid) || undefined, ex, f: 2 }; S.hist.push(h); ranger(S.hist); progSale = true; garder();
   /* le streak à l'heure de début : une séance finie après minuit le dimanche compte dans sa semaine */
   V = { p: 'bilan', i: S.hist.indexOf(h), neuf: true, fete: fete && { avant: streak(S.hist.filter((x) => x !== h), w.t), apres: streak(S.hist, w.t) } }; dessiner();
 }
@@ -498,7 +498,7 @@ function msgRepos(r) {
   return `<p class="msg">${L`Même charge la prochaine fois, vise ${hi + ' ' + UN(id)}`}</p>`;
 }
 /* après une correction, la charge de la série suivante peut changer */
-function corrige() { $('#cm').innerHTML = msgRepos(W().rest.ref); remplir(); const [, d, , , kg] = prochain(), e = $('#sk'); if (e) { e.innerHTML = enGrand(kg || d); e.className = /long( tres)?/.exec(taille(kg || d))?.[0] || ''; } garder(); }
+function corrige() { $('#cm').innerHTML = msgRepos(W().rest.ref); remplir(); const [, d, , , kg] = prochain(), e = $('#sk'); if (e) { e.innerHTML = enGrand(kg || d); e.className = /long( tres)?/.exec(taille(kg || d))?.[0] || ''; } garderBientot(); }
 const TOUR = 1068.2;
 /* « 40 kg par côté » en grand déborderait : « par côté » passe dessous, en petit */
 const enGrand = (t) => t.replace(/^([\d.,]+ kg) (.+)$/, '$1 <small>$2</small>');
@@ -669,6 +669,7 @@ document.addEventListener('pointerdown', () => { touche = Date.now(); veiller();
 setInterval(() => { battre(); veiller(); }, 250);
 setInterval(() => { if (!document.hidden) oubliee(); }, 5000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { const i = V.but === 'imp' || ['import', 'apercu'].includes(V.p); if (attente || i || S.ou) { S.ou = i ? Date.now() : 0; garder(); } } else { battre(); if (['acc', 'home', 'reg'].includes(V.p) && !M) dessiner(false); oubliee(); } });
+window.addEventListener('pagehide', () => { if (attente) garder(); });
 
 /* ---------- Actions ---------- */
 /* borne des − et + : des reps, ou des secondes pour un exercice tenu */
@@ -718,7 +719,7 @@ const A = Object.assign({}, ACTIONS_E, {
   plus() { const w = W(), sl = w.slots[w.cur.s]; sl.data.forEach((d) => d.push({ done: false })); if (serie(w.cur).done) aller({ s: w.cur.s, x: 0, i: sl.data[0].length - 1 }); garder(); dessiner(false); },
   moins() { const w = W(), sl = w.slots[w.cur.s], n = sl.data[0].length; if (n < 2) return; const f = () => { sl.data.forEach((d) => d.pop()); if (w.rest && w.rest.ref.s != null && w.rest.ref.s === w.cur.s && w.rest.ref.i >= n - 1) w.rest.ref = { libre: true }; if (w.cur.i >= n - 1) { const o = ordre(sl); const q = o.find((y) => !sl.data[y.x][y.i].done); const nx = q ? Object.assign({ s: w.cur.s }, q) : suivante(w.slots, w.cur.s, 0, n - 2) || Object.assign({ s: w.cur.s }, o[o.length - 1]); aller(nx); } garder(); dessiner(false); }; if (sl.data.some((d) => d[n - 1].done)) return ouvrir({ t: L`Retirer la série ${n} ?`, p: L`Elle est déjà validée. Son poids et ses reps seront effacés.`, ok: L`Retirer la série`, fn: f }); f(); },
   finir() { const n = reste(); ouvrir({ t: L`Terminer la séance ?`, p: n ? L`Il reste ${plur(n, 'série')}. Seules les séries validées seront gardées.` : L`Toutes les séries sont faites.`, ok: L`Terminer et enregistrer`, alt: L`Abandonner sans rien garder`, no: L`Continuer la séance`, fn: terminer, falt: () => { const f = () => { Pont.stop(); S.w = null; V = { p: DEPART }; garder(); dessiner(); }, k = W().slots.reduce((t, sl) => t + sl.data.reduce((u, d) => u + d.filter((q) => q.done).length, 0), 0); if (!k) return f(); ouvrir({ t: L`Tout effacer ?`, p: k > 1 ? L`Tes ${k} séries validées seront perdues.` : L`Ta série validée sera perdue.`, ok: L`Effacer la séance`, no: L`Continuer la séance`, fn: f }); } }); },
-  sec(v) { const r = W().rest; r.end = v > 0 ? Math.max(Date.now(), r.end) + v * 1000 : Math.max(Date.now(), r.end + v * 1000); r.total = Math.max(r.total, (r.end - Date.now()) / 1000); alarme(); garder(); battre(); },
+  sec(v) { const r = W().rest; r.end = v > 0 ? Math.max(Date.now(), r.end) + v * 1000 : Math.max(Date.now(), r.end + v * 1000); r.total = Math.max(r.total, (r.end - Date.now()) / 1000); alarme(); garderBientot(); battre(); },
   finpause() { finPause(Date.now()); },
   commencer() { const w = W(); w.deb = Date.now(); Pont.serie(); garder(); dessiner(false); },
   essai() { Pont.essai(S.reg.fort); }, pose() { S.pose = 1; garder(); dessiner(false); },
@@ -732,9 +733,9 @@ const A = Object.assign({}, ACTIONS_E, {
   suppr(v) { ouvrir({ t: L`Supprimer cette séance ?`, p: L`Ses charges ne compteront plus dans ton historique ni dans les suggestions. C’est définitif.`, ok: L`Supprimer`, fn: () => { S.hist.splice(+v, 1); garder(); V = { p: 'hist' }; dessiner(); } }); },
   /* les textes sont choisis au chargement de la page ; ceux que la personne a tapés ne changent pas */
   langue(v) { if (v === LANGUE) return; S.reg.langue = v; if (S.w) S.w.langue = 1; garder(); location.reload(); },
-  sexe(v) { S.reg.sexe = v; garder(); dessiner(false); Pont.horsLigne(v); },
-  pas(v, b) { const k = b.dataset.k; S.reg[k] = Math.min(20, Math.max(.5, r2(S.reg[k] + v * .5))); garder(); dessiner(false); },
-  bascule(v) { S.reg[v] = !S.reg[v]; garder(); dessiner(false); },
+  sexe(v) { S.reg.sexe = v; garderBientot(); dessiner(false); Pont.horsLigne(v); },
+  pas(v, b) { const k = b.dataset.k; S.reg[k] = Math.min(20, Math.max(.5, r2(S.reg[k] + v * .5))); garderBientot(); dessiner(false); },
+  bascule(v) { S.reg[v] = !S.reg[v]; garderBientot(); dessiner(false); },
   plustard() { S.plus = Date.now(); garder(); dessiner(false); },
   exporter() { const t = JSON.stringify({ app: 'gym-ready', version: 2, hist: S.hist, reg: S.reg, exos: S.exos, progs: S.progs, prog: S.prog, alts: S.alts }), n = 'gym-ready-' + new Date().toLocaleDateString('sv') + '.json'; Pont.exporter(n, t); },
   importer() { Pont.importer(); },
@@ -749,7 +750,7 @@ window.recuFichier = (t) => {
   const quoi = [nh ? plur(nh, 'séance') : '', np ? plur(np, 'programme') : ''].filter(Boolean).join(' ' + L`et` + ' ');
   ouvrir({ t: L`Restaurer ${quoi} ?`, p: [nh && S.hist.length ? L`L’historique du fichier remplace le tien (${plur(S.hist.length, 'séance')}).` : '', np && S.progs.length ? L`Tes autres programmes restent.` : '', av].filter(Boolean).join(' ') || L`Le contenu du fichier sera ajouté à l’app.`, ok: L`Restaurer`, fn: () => {
     const neuf = !S.hist.length && !S.progs.length;
-    if (nh || neuf) { const nom = o.reg.nom || S.reg.nom; S.hist = o.hist; S.reg = S.reg.langue ? { ...o.reg, langue: S.reg.langue } : o.reg; S.reg.nom = nom; } Object.assign(S.exos, q.exos); installerExos(); for (const p of q.progs) { const i = S.progs.findIndex((x) => x.id === p.id); if (i < 0) S.progs.push(p); else S.progs[i] = p; }
+    if (nh || neuf) { const nom = o.reg.nom || S.reg.nom; S.hist = o.hist; progSale = true; S.reg = S.reg.langue ? { ...o.reg, langue: S.reg.langue } : o.reg; S.reg.nom = nom; } Object.assign(S.exos, q.exos); installerExos(); for (const p of q.progs) { const i = S.progs.findIndex((x) => x.id === p.id); if (i < 0) S.progs.push(p); else S.progs[i] = p; }
     if (brut.prog && prog(brut.prog)) S.prog = brut.prog; for (const [k, v] of Object.entries(brut.alts && typeof brut.alts === 'object' ? brut.alts : {})) if (/^\w{1,20}$/.test(k) && Object.prototype.hasOwnProperty.call(EX, v)) S.alts[k] = v;
     maj2(); if (neuf) S.exp = Date.now(); garder(); V = { p: nh ? 'hist' : 'progs' }; dessiner(); } });
 };
@@ -775,7 +776,7 @@ document.addEventListener('input', (e) => {
     majAllure(p, x); return suivre(p);
   }
   const v = t.value.replace(/[.,]/, DEC).replace(DEC === ',' ? /[^0-9,]/g : /[^0-9.]/g, ''); if (v !== t.value) t.value = v; accepter(t); const kg = lireKg(v);
-  if (t.id === 'poids') { S.reg.poids = kg >= 30 && kg <= 250 ? kg : 0; garder(); return; }
+  if (t.id === 'poids') { S.reg.poids = kg >= 30 && kg <= 250 ? kg : 0; garderBientot(); return; }
   if (t.id === 'hkg') { if (CH) { CH.l[CH.j].kg = kg; majLigne(); } return; }
   if (t.id === 'ckg') { const f = W().rest.ref, c = EX[exId(f.s, f.x, f.i)].c; if (kg != null && (kg > 0 || zero(c)) && !suspect(kg, avantCorr, c)) { serie(f).kg = kg; corrige(); } return; }
   const w = W(); w.buf.kg = v; const o = w.cur, h = echauffe(o.s);

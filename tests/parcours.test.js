@@ -95,3 +95,219 @@ test('alerte de charge restée ouverte 48 h : « Oui » ne valide pas, la questi
     ok.deepEqual(erreurs, []); await c.close();
   }
 });
+
+async function espionnerSauvegarde(g) {
+  await g.evaluate(() => {
+    window.__writes = 0;
+    const orig = Storage.prototype.setItem;
+    if (!window.__origSetItem) {
+      window.__origSetItem = orig;
+      Storage.prototype.setItem = function (k, v) {
+        if (k === 'gym-ready') window.__writes++;
+        return orig.call(this, k, v);
+      };
+    }
+  });
+  return {
+    raz: () => g.evaluate(() => { window.__writes = 0; }),
+    nb: () => g.evaluate(() => window.__writes)
+  };
+}
+
+test('saisies et boutons rapides : 5 actions en rafale ne font qu’une écriture après 400 ms', async (t) => {
+  if (saute) return t.skip(saute);
+  const { c, g, appui, lire, demarrer, serie, erreurs } = await ouvrirApp();
+  const esp = await espionnerSauvegarde(g);
+  await g.clock.pauseAt(new Date('2026-12-21T10:01:00Z'));
+  const rafale = async (fn, msg) => {
+    await esp.raz();
+    await fn();
+    ok.equal(await esp.nb(), 0, `${msg} ne doit pas écrire avant 400 ms`);
+    await g.clock.runFor(400);
+    ok.equal(await esp.nb(), 1, `${msg} doit regrouper en 1 écriture`);
+  };
+
+  /* Paramètres : #poids, pas, bascule, sexe */
+  for (let i = 0; i < 3 && !await g.locator('[data-a=nav]').count(); i++) await appui('.ret');
+  await appui('[data-a=nav][data-v=reg]');
+  await rafale(async () => {
+    for (const val of ['7', '72', '72,', '72,5', '73']) {
+      await g.locator('#poids').fill(val);
+      await g.clock.runFor(50);
+    }
+  }, '#poids');
+  ok.equal((await lire()).reg.poids, 73);
+
+  await rafale(async () => {
+    for (let i = 0; i < 5; i++) {
+      await g.locator('[data-a=pas][data-k=barre][data-v="1"]').click();
+      await g.clock.runFor(50);
+    }
+  }, 'pas');
+  ok.equal((await lire()).reg.barre, 5);
+
+  await rafale(async () => {
+    for (let i = 0; i < 5; i++) {
+      await g.locator('[data-a=bascule][data-v=ech]').click();
+      await g.clock.runFor(50);
+    }
+  }, 'bascule');
+  ok.equal((await lire()).reg.ech, false);
+
+  await rafale(async () => {
+    for (const s of ['f', 'h', 'f', 'h', 'f']) {
+      await g.locator(`[data-a=sexe][data-v=${s}]`).click();
+      await g.clock.runFor(50);
+    }
+  }, 'sexe');
+  ok.equal((await lire()).reg.sexe, 'f');
+
+  /* Éditeur de programme : reposE, serieE, optE */
+  await appui('[data-a=nav][data-v=home]');
+  await appui('[data-a=progs]');
+  await appui('[data-a=prog]');
+  await appui('[data-a=seanceE]');
+  await appui('[data-a=placeE]');
+
+  await rafale(async () => {
+    for (let i = 0; i < 5; i++) {
+      await g.locator('[data-a=reposE][data-v="15"]').click();
+      await g.clock.runFor(50);
+    }
+  }, 'reposE');
+  ok.equal((await lire()).progs[0].seances[0].places[0].r, 135);
+
+  await rafale(async () => {
+    for (let i = 0; i < 5; i++) {
+      await g.locator('[data-a=serieE][data-v="1"]').click();
+      await g.clock.runFor(50);
+    }
+  }, 'serieE');
+  ok.equal((await lire()).progs[0].seances[0].places[0].s.length, 8);
+
+  await rafale(async () => {
+    for (let i = 0; i < 5; i++) {
+      await g.locator('[data-a=optE][data-v=warm]').click();
+      await g.clock.runFor(50);
+    }
+  }, 'optE');
+
+  /* Pause : ±15s (sec) et corrections (ckilos, creps, #ckg) */
+  await appui('.ret');
+  await demarrer();
+  await serie(40);
+  const finAvant = (await lire()).w.rest.end;
+
+  await rafale(async () => {
+    for (let i = 0; i < 5; i++) {
+      await g.locator('[data-a=sec][data-v="15"]').click();
+      await g.clock.runFor(50);
+    }
+  }, 'sec');
+  ok.equal((await lire()).w.rest.end, finAvant + 75000);
+
+  await appui('[data-a=corr]');
+  await rafale(async () => {
+    for (let i = 0; i < 5; i++) {
+      await g.locator('[data-a=ckilos][data-v="1"]').click();
+      await g.clock.runFor(50);
+    }
+  }, 'ckilos');
+  ok.equal((await lire()).w.slots[0].data[0][0].kg, 65);
+
+  await rafale(async () => {
+    for (let i = 0; i < 5; i++) {
+      await g.locator('[data-a=creps][data-v="1"]').click();
+      await g.clock.runFor(50);
+    }
+  }, 'creps');
+  ok.equal((await lire()).w.slots[0].data[0][0].reps, 13);
+
+  await rafale(async () => {
+    for (const val of ['6', '61', '62', '63', '64']) {
+      await g.locator('#ckg').fill(val);
+      await g.clock.runFor(50);
+    }
+  }, '#ckg');
+  ok.equal((await lire()).w.slots[0].data[0][0].kg, 64);
+
+  ok.deepEqual(erreurs, []); await c.close();
+});
+
+test('utiliser(), recuFichier(), pagehide et visibilitychange écrivent une seule fois et vident le délai', async (t) => {
+  if (saute) return t.skip(saute);
+  const { c, g, appui, lire, demarrer, serie, erreurs } = await ouvrirApp();
+  const esp = await espionnerSauvegarde(g);
+  await g.clock.pauseAt(new Date('2026-12-21T10:01:00Z'));
+
+  /* utiliser() : 1 seule écriture synchrone */
+  await appui('[data-a=copierprog]');
+  await esp.raz();
+  await g.locator('[data-a=utiliser]').click();
+  ok.equal(await esp.nb(), 1, 'utiliser() doit écrire exactement une fois');
+  await g.clock.runFor(500);
+  ok.equal(await esp.nb(), 1, 'utiliser() ne doit pas laisser de timer en attente');
+
+  /* recuFichier() : 1 seule écriture synchrone et noterProg() marque h.pg */
+  const etat = await lire();
+  const sid = etat.progs[0].seances[0].id, pl = etat.progs[0].seances[0].places[0];
+  const sauvegarde = JSON.stringify({
+    app: 'gym-ready',
+    version: 2,
+    hist: [{ sid, n: 'Haut', t: Date.parse('2026-12-20T10:00:00Z'), dur: 1800, tw: 600, tp: 600, ex: [{ id: pl.id, k: pl.k, o: [8, 12], s: [{ kg: 50, reps: 10 }] }], f: 2 }],
+    reg: etat.reg,
+    exos: etat.exos,
+    progs: etat.progs,
+    prog: etat.prog,
+    alts: etat.alts
+  });
+  await g.evaluate((txt) => window.recuFichier(txt), sauvegarde);
+  await esp.raz();
+  await g.locator('#modale [data-a=mok]').click();
+  ok.equal(await esp.nb(), 1, 'recuFichier() doit écrire exactement une fois');
+  await g.clock.runFor(500);
+  ok.equal(await esp.nb(), 1, 'recuFichier() ne doit pas laisser de timer en attente');
+  ok.equal((await lire()).hist[0].pg, etat.progs[0].id, 'noterProg() doit noter h.pg après recuFichier()');
+
+  /* pagehide vide immédiatement une écriture en attente */
+  await appui('[data-a=nav][data-v=reg]');
+  await esp.raz();
+  await g.locator('#poids').fill('81');
+  ok.equal(await esp.nb(), 0);
+  await g.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  ok.equal(await esp.nb(), 1, 'pagehide doit enregistrer immédiatement');
+  ok.equal((await lire()).reg.poids, 81);
+  await g.clock.runFor(500);
+  ok.equal(await esp.nb(), 1, 'aucune seconde écriture après pagehide');
+
+  /* visibilitychange (hidden) vide immédiatement et pagehide ensuite ne réécrit pas */
+  await esp.raz();
+  await g.locator('#poids').fill('82');
+  ok.equal(await esp.nb(), 0);
+  await g.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  ok.equal(await esp.nb(), 1, 'visibilitychange doit enregistrer immédiatement');
+  ok.equal((await lire()).reg.poids, 82);
+  await g.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  ok.equal(await esp.nb(), 1, 'pagehide après visibilitychange ne doit pas réécrire');
+  await g.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+
+  /* Action jalon (finPause) annule le délai en attente et écrit une fois */
+  await demarrer();
+  await serie(40);
+  await esp.raz();
+  await g.locator('[data-a=sec][data-v="15"]').click();
+  ok.equal(await esp.nb(), 0);
+  await g.locator('[data-a=finpause]').click();
+  ok.equal(await esp.nb(), 1, 'finPause doit annuler le délai et écrire une fois');
+  await g.clock.runFor(500);
+  ok.equal(await esp.nb(), 1);
+
+  ok.deepEqual(erreurs, []); await c.close();
+});
+
