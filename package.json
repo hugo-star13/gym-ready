@@ -1,0 +1,23 @@
+{
+  "name": "gym-ready",
+  "private": true,
+  "description": "Dev-only linting, formatting, and pre-commit tooling for Gym ready (zero runtime dependencies, no build step).",
+  "scripts": {
+    "lint": "biome lint .",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "test": "node --test tests/*.test.js",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "husky": "9.1.7",
+    "lint-staged": "17.7.1"
+  },
+  "lint-staged": {
+    "*.{js,css,json}": [
+      "biome lint --no-errors-on-unmatched",
+      "biome format --no-errors-on-unmatched"
+    ]
+  }
+}

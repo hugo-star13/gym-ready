@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# OS metadata
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Editor swap and backup files
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+
+# Logs and temporary test/coverage outputs
+*.log
+npm-debug.log*
+coverage/
+.nyc_output/
+test-results/
+playwright-report/
