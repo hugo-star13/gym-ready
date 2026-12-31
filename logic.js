@@ -85,14 +85,13 @@ function suivante(slots, s, x, i){
   const ap = all.slice(at + 1), ici = (o) => !o.done && o.s === s;
   return ap.find(ici) || all.find(ici) || ap.find((o) => !o.done) || all.find((o) => !o.done) || null;
 }
-/* vérifie et nettoie une sauvegarde importée ; ecarte = tout ce qui n'a pas pu être repris */
-function lireSauvegarde(txt){
-  let o; try { o = JSON.parse(txt); } catch (e) { return null; }
-  if (!o || typeof o !== 'object' || !Array.isArray(o.hist)) return null;
+/* vérifie et nettoie une sauvegarde (importée ou chargée au démarrage) ; ecarte = tout ce qui n'a pas pu être repris */
+function validerSauvegarde(o, opts = {}){
+  if (!o || typeof o !== 'object' || Array.isArray(o) || !Array.isArray(o.hist)) return null;
   const num = (v, a, b) => typeof v === 'number' && isFinite(v) && v >= a && v <= b, net = (v) => String(v).replace(/[^\w-]/g, '?').slice(0, 30);
   const E = { seances:0, exos:Object.create(null), series:0, temps:0, reglages:0 }, plus = (l, k) => { l[k] = (l[k] || 0) + 1; };
   const temps = (v, m) => { if (num(v, 0, m)) return true; if (v != null) E.temps++; return false; };
-  const X = Object.assign({}, EXR(), PGS().lireProgrammes(o).exos), hist = [], sidOk = (v) => typeof v === 'string' && /^\w{1,20}$/.test(v);
+  const X = Object.assign({}, EXR(), PGS().lireProgrammes(o, opts).exos), hist = [], sidOk = (v) => typeof v === 'string' && /^\w{1,20}$/.test(v);
   const BORNE = { reps: 600, s: 86400, m: 200000, cal: 20000 };
   const serie = (x, e) => {
     const u = x && Object.prototype.hasOwnProperty.call(BORNE, x.u) ? x.u : uniteSimple(e), max = u === 'reps' ? 600 : BORNE[u];
@@ -107,20 +106,53 @@ function lireSauvegarde(txt){
     return y;
   };
   for (const h of o.hist) {
-    if (!h || !num(h.t, 0, 4e12) || !Array.isArray(h.ex)) { E.seances++; continue; }
+    if (!h || typeof h !== 'object' || !num(h.t, 0, 4e12) || !Array.isArray(h.ex)) { E.seances++; continue; }
     if (!sidOk(h.sid)) { E.seances++; continue; }
     const ex = [];
     for (const e of h.ex) {
-      if (!e || !Array.isArray(e.s)) { E.series++; continue; }
-      if (!Object.prototype.hasOwnProperty.call(X, e.id)) { plus(E.exos, net(e.id)); continue; }
-      const s = e.s.map((q) => serie(q, X[e.id])).filter(Boolean); if (s.length) ex.push({ id:e.id, k:/^\w{1,20}$/.test(e.k) ? String(e.k) : '', ...(Array.isArray(e.o) && e.o.length === 2 && e.o.every((v) => num(v, 1, 200000)) ? { o:e.o } : {}), s });
+      if (!e || typeof e !== 'object' || !Array.isArray(e.s)) { E.series++; continue; }
+      const connu = Object.prototype.hasOwnProperty.call(X, e.id);
+      if (!connu && !(opts.garderRetires && typeof e.id === 'string' && /^\w{1,30}$/.test(e.id))) { plus(E.exos, net(e.id)); continue; }
+      const fiche = connu ? X[e.id] : { c: 'machine', d: 0 };
+      const s = e.s.map((q) => serie(q, fiche)).filter(Boolean); if (s.length) ex.push({ id:e.id, k:/^\w{1,20}$/.test(e.k) ? String(e.k) : '', ...(Array.isArray(e.o) && e.o.length === 2 && e.o.every((v) => num(v, 1, 200000)) ? { o:e.o } : {}), s });
     }
     if (!ex.length) { E.seances++; continue; }
     const y = { sid:h.sid, n:PGS().propre(h.n, 18) || L`Séance importée`, t:h.t, dur: temps(h.dur, 1e6) ? h.dur : 0 }; for (const k of ['tw','tp']) if (temps(h[k], 1e6)) y[k] = h[k]; if (num(h.pv, 1, 7)) y.pv = Math.round(h.pv); y.ex = ex; if (/^[a-z0-9]{2,20}$/.test(h.pg)) y.pg = h.pg; if (h.f === 2) y.f = 2; hist.push(y);
   }
-  const g = Object.assign({}, REGLAGES), q = o.reg || {}, reg = (k, ok) => { if (ok) g[k] = q[k]; else if (q[k] != null && q[k] !== REGLAGES[k]) E.reglages++; };
+  const g = Object.assign({}, REGLAGES), q = o.reg && typeof o.reg === 'object' && !Array.isArray(o.reg) ? o.reg : {}, reg = (k, ok) => { if (ok) g[k] = q[k]; else if (q[k] != null && q[k] !== REGLAGES[k]) E.reglages++; };
   reg('sexe', q.sexe === 'f' || q.sexe === 'h'); for (const k of ['barre','haltere','machine','aide']) reg(k, num(q[k], .5, 20)); reg('poids', num(q.poids, 30, 250)); g.nom = PGS().propre(q.nom, 20); for (const k of ['ech','son','fort','eveil']) reg(k, typeof q[k] === 'boolean');
   return { hist: ranger(migrer(hist, X).sort((a, b) => a.t - b.t)), reg: g, ecarte: E };
+}
+function lireSauvegarde(txt){
+  let o; try { o = JSON.parse(txt); } catch (e) { return null; }
+  return validerSauvegarde(o);
+}
+/* vérifie la structure minimale d'une séance en cours avant que le démarrage ne lise ses champs */
+function validerSeanceEnCours(w){
+  if (w == null) return true;
+  if (typeof w !== 'object' || Array.isArray(w)) return false;
+  if (typeof w.sid !== 'string' || !w.sid || typeof w.t !== 'number' || !isFinite(w.t)) return false;
+  if (!w.def || typeof w.def !== 'object' || Array.isArray(w.def) || !Array.isArray(w.def.slots) || !w.def.slots.length) return false;
+  if (!Array.isArray(w.slots) || w.slots.length !== w.def.slots.length) return false;
+  for (let i = 0; i < w.def.slots.length; i++) {
+    const q = w.def.slots[i], sl = w.slots[i];
+    if (!q || typeof q !== 'object' || !Array.isArray(q.alt) || !q.alt.length || !q.alt.every((id) => typeof id === 'string' && id)) return false;
+    if (q.ss != null && (typeof q.ss !== 'string' || !q.ss)) return false;
+    if (!Array.isArray(q.s) || !q.s.length || !q.s.every((r) => Array.isArray(r) && typeof r[0] === 'number' && isFinite(r[0]) && typeof r[1] === 'number' && isFinite(r[1]))) return false;
+    if (!sl || typeof sl !== 'object' || typeof sl.alt !== 'string' || !sl.alt) return false;
+    if (!Array.isArray(sl.data) || !sl.data.length || !sl.data.every((d) => Array.isArray(d) && d.length && d.every((x) => x && typeof x === 'object'))) return false;
+    if (q.ss && sl.data.length < 2) return false;
+  }
+  const c = w.cur;
+  if (!c || typeof c !== 'object' || !Number.isInteger(c.s) || c.s < 0 || c.s >= w.slots.length) return false;
+  if (!Number.isInteger(c.x) || c.x < 0 || c.x >= w.slots[c.s].data.length) return false;
+  if (!Number.isInteger(c.i) || c.i < 0 || c.i >= w.slots[c.s].data[c.x].length) return false;
+  if (w.rest != null) {
+    const r = w.rest;
+    if (typeof r !== 'object' || Array.isArray(r) || typeof r.end !== 'number' || !isFinite(r.end) || typeof r.total !== 'number' || !isFinite(r.total) || !r.ref || typeof r.ref !== 'object') return false;
+    if (r.ref.s != null && (!Number.isInteger(r.ref.s) || r.ref.s < 0 || r.ref.s >= w.slots.length || !Number.isInteger(r.ref.x) || r.ref.x < 0 || r.ref.x >= w.slots[r.ref.s].data.length || !Number.isInteger(r.ref.i) || r.ref.i < 0 || r.ref.i >= w.slots[r.ref.s].data[r.ref.x].length)) return false;
+  }
+  return true;
 }
 /* avant la 0.1.8, élastique et saut sur caisse se notaient en kilos : ces kilos sont mis de côté (kga), pour ne pas les lire comme un niveau ou des centimètres.
    f = 2 marque une séance écrite au nouveau format. */
@@ -161,4 +193,4 @@ const ranger = (hist) => { const p = PRG().PROGRAMME; return p.ranger ? p.ranger
 function EXR(){ return typeof EX !== 'undefined' ? EX : require('./data.js').EX; }
 const PGS = () => typeof lireProgrammes !== 'undefined' ? { lireProgrammes, propre } : require('./programmes.js');
 function PRG(){ return typeof SEANCES !== 'undefined' ? { SEANCES, PROGRAMME } : require('./programmes.js'); }
-if (typeof module !== 'undefined') module.exports = { sansKg, uniteSimple, uSerie, vueSerie, monte, allureFaite, enKm, dureeTxt, distTxt, valTxt, niveauTxt, pasValeur, lireDuree, migrer, migrerSeance, REGLAGES, lireKg, fmtKg, disques, corps, monter, plage, seuil, memeObjectif, montees, classeOk, conseil, depart, baisse, suspect, ordre, suivante, lireSauvegarde, parMuscle, apresSeance, ranger, direEcarts };
+if (typeof module !== 'undefined') module.exports = { sansKg, uniteSimple, uSerie, vueSerie, monte, allureFaite, enKm, dureeTxt, distTxt, valTxt, niveauTxt, pasValeur, lireDuree, migrer, migrerSeance, REGLAGES, lireKg, fmtKg, disques, corps, monter, plage, seuil, memeObjectif, montees, classeOk, conseil, depart, baisse, suspect, ordre, suivante, validerSauvegarde, validerSeanceEnCours, lireSauvegarde, parMuscle, apresSeance, ranger, direEcarts };

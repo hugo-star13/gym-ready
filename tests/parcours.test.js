@@ -95,3 +95,35 @@ test('alerte de charge restée ouverte 48 h : « Oui » ne valide pas, la questi
     ok.deepEqual(erreurs, []); await c.close();
   }
 });
+
+test('données illisibles ou mal formées : écriture bloquée, copie en texte brut sans S.exp, confirmation avant remise à zéro', async (t) => {
+  if (saute) return t.skip(saute);
+  const brut = '{"hist":[{"sid":"s1"';
+  const c = await nav.newContext({ viewport: { width: 390, height: 844 }, locale: 'fr-FR', reducedMotion: 'reduce', serviceWorkers: 'block', acceptDownloads: true }), g = await c.newPage(), erreurs = [];
+  g.on('pageerror', (e) => erreurs.push(e.message));
+  await g.addInitScript((v) => { localStorage.setItem('gym-ready', v); }, brut);
+  await g.goto(`http://127.0.0.1:${serveur.address().port}/index.html`);
+  ok.match(await g.locator('#modale h2').innerText(), /Données illisibles/);
+  ok.equal(await g.evaluate(() => localStorage.getItem('gym-ready')), brut);
+  await g.evaluate(() => { window.__files = []; const F = window.File; window.File = function(parts, n, o) { window.__files.push({ n, type: o && o.type }); return new F(parts, n, o); }; });
+  const [dl] = await Promise.all([g.waitForEvent('download'), g.locator('#modale [data-a=recupcopie]').click()]);
+  ok.equal(dl.suggestedFilename(), 'gym-ready-copie.txt');
+  ok.equal(await g.evaluate(() => window.__files[0].type), 'text/plain');
+  ok.equal(await g.evaluate(() => S.exp), 0);
+  ok.equal(await g.evaluate(() => localStorage.getItem('gym-ready')), brut);
+  await g.locator('#modale [data-a=recupraz]').click();
+  await g.waitForTimeout(700);
+  await g.locator('#modale [data-a=mok]').click();
+  ok.deepEqual(JSON.parse(await g.evaluate(() => localStorage.getItem('gym-ready'))).hist, []);
+  ok.deepEqual(erreurs, []); await c.close();
+  for (const cas of ['{"hist":"corrupt"}', '{"progs":[null]}', '{"w":{"def":{}}}']) {
+    const c2 = await nav.newContext({ viewport: { width: 390, height: 844 }, locale: 'fr-FR', reducedMotion: 'reduce', serviceWorkers: 'block' }), g2 = await c2.newPage(), e2 = [];
+    g2.on('pageerror', (e) => e2.push(e.message));
+    await g2.addInitScript((v) => { localStorage.setItem('gym-ready', v); }, cas);
+    await g2.goto(`http://127.0.0.1:${serveur.address().port}/index.html`);
+    ok.match(await g2.locator('#modale h2').innerText(), /Données illisibles/);
+    ok.equal(await g2.evaluate(() => localStorage.getItem('gym-ready')), cas);
+    ok.deepEqual(e2, []); await c2.close();
+  }
+});
+

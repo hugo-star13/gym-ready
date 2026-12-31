@@ -165,3 +165,23 @@ test('durée tapée : un chiffre après la virgule est une fraction de minute, d
 });
 
 test('« Tapis incliné » propose la marche inclinée sur tapis en premier', () => { for (const n of ['Tapis incliné', 'Marche inclinée', 'Incline treadmill']) { const q = I.reconnaitre(n); ok.equal(q.id || q.sug[0], 'tapis_incl', n); } });
+
+test('validation au démarrage : formes corrompues refusées, exercices retirés gardés, séance en cours vérifiée', () => {
+  const G = require('../logic.js');
+  ok.equal(G.validerSauvegarde(null), null);
+  ok.equal(G.validerSauvegarde([]), null);
+  ok.equal(G.validerSauvegarde({ hist: 'corrupt' }), null);
+  const hRet = { hist: [{ sid: 's1', n: 'A', t: 1e12, dur: 60, ex: [{ id: 'ancien_exo', k: 'k1', s: [{ kg: 50, reps: 10 }] }] }], reg: { poids: 'bad', sexe: 'f' } };
+  ok.equal(G.validerSauvegarde(hRet).hist.length, 0);
+  const lu = G.validerSauvegarde(hRet, { garderRetires: true });
+  ok.equal(lu.hist.length, 1); ok.equal(lu.hist[0].ex[0].id, 'ancien_exo'); ok.equal(lu.reg.sexe, 'f'); ok.equal(lu.reg.poids, 0);
+  const pRet = { progs: [{ id: 'p1', n: 'P', seances: [{ id: 's1', n: 'A', places: [{ k: 'k1', id: 'ancien_exo', s: [[8, 12]], r: 60, mode: 'class' }] }] }] };
+  ok.equal(P.lireProgrammes(pRet).progs[0].seances[0].places.length, 0);
+  ok.equal(P.lireProgrammes(pRet, { garderRetires: true }).progs[0].seances[0].places.length, 1);
+  ok.equal(P.lireProgrammes({ progs: [null] }, { garderRetires: true }).progs.length, 0);
+  ok.equal(G.validerSeanceEnCours(null), true);
+  ok.equal(G.validerSeanceEnCours({ def: {} }), false);
+  ok.equal(G.validerSeanceEnCours({ sid: 's1', t: 1e12, def: { slots: [{ alt: ['squat'], s: [[8, 12]] }] }, slots: [{ alt: 'squat', data: [[{ done: false }]] }], cur: { s: 0, x: 0, i: 0 }, rest: null }), true);
+  ok.equal(G.validerSeanceEnCours({ sid: 's1', t: 1e12, def: { slots: [{ alt: ['squat'], s: [[8, 12]] }] }, slots: [{ alt: 'squat', data: [[{ done: false }]] }], cur: { s: 2, x: 0, i: 0 }, rest: null }), false);
+});
+
