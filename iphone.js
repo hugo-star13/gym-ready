@@ -6,7 +6,7 @@ const LOT = '13149f7a'; /* le même que dans sw.js */
 const Pont = window.Pont = (() => {
   const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
   const installee = () => !!navigator.standalone || matchMedia('(display-mode:standalone)').matches;
-  let son = null, minuteur = 0, boucle = 0, wake = null, veut = false;
+  let son = null, minuteur = 0, boucle = 0, wake = null, veut = false, sync = null, syncSexe = '', syncId = 0, syncAbort = null;
   /* mélange avec la musique ; « fort » passe outre le mode silencieux mais peut la couper le temps de l'alarme */
   const genre = (t) => { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch (e) {} };
   const reveiller = () => { try { son = son || new (window.AudioContext || window.webkitAudioContext)(); if (son.state !== 'running') son.resume().catch(() => {}); } catch (e) {} };
@@ -38,15 +38,66 @@ const Pont = window.Pont = (() => {
     },
     importer() { const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,.txt,application/json,text/plain'; f.hidden = true; document.body.append(f); f.onchange = () => { if (f.files[0]) f.files[0].text().then(recuFichier); f.remove(); }; f.addEventListener('cancel', () => f.remove()); f.click(); },
     /* garde toutes les images et la 3D du personnage choisi, environ 7 Mo à télécharger : les images du programme utilisé d'abord */
-    async horsLigne(sexe) {
-      if (!window.caches || !('serviceWorker' in navigator) || !/^http/.test(location.protocol)) return;
-      try { const nom = 'gym-ready-images-' + LOT, c = await caches.open(nom); let tout = true; const prog = [...new Set(SEANCES.flatMap((z) => z.slots.flatMap((q) => [...q.alt, ...(q.ss ? [q.ss] : [])])))];
-        const liste = []; for (let p = 1; p < 8; p++) for (let n = 0; n <= p; n++) liste.push(`barres/cycle-${n}-${p}.webp`);
-        for (const [d, l] of [['img', Object.keys(EX)], ['anim', new Set(['squat', 'couche', 'deadlift', ...prog, ...Object.keys(EX)])]]) for (const id of l) if (EX[id].a || d === 'img' && EX[id].fixe) liste.push(`${d}/${id}_${sexe}.webp`);
-        liste.push(`gestes3d/corps_${sexe}.js`, 'gestes3d/formes.js', ...Array.from({ length: 16 }, (_, i) => `gestes3d/${sexe}${i}.js`));
-        /* six à la fois : le personnage 3D de l'accueil ralentit un téléchargement fait fichier par fichier */
-        await Promise.all(Array.from({ length: 6 }, async () => { for (let u; (u = liste.shift());) if (!await c.match(u)) { let r = await fetch(u); if (!r.ok) { await new Promise((ok) => setTimeout(ok, 2000)); r = await fetch(u); } if (!r.ok) tout = false; else if (!await c.match(u)) await c.put(u, r); } }));
-        if (tout) for (const n of await caches.keys()) if (/^gym-ready-images-/.test(n) && n !== nom) await caches.delete(n); } catch (e) {}
+    horsLigne(sexe) {
+      if (!window.caches || !('serviceWorker' in navigator) || !/^http/.test(location.protocol)) return Promise.resolve();
+      if (sync && syncSexe === sexe) return sync;
+      if (syncAbort) { try { syncAbort.abort(); } catch (e) {} }
+      const id = ++syncId, ac = typeof AbortController === 'function' ? new AbortController() : null, signal = ac ? ac.signal : undefined;
+      let fini = false;
+      syncSexe = sexe; syncAbort = ac;
+      const p = (async () => {
+        try {
+          const nom = 'gym-ready-images-' + LOT, cle = 'gym-ready-images-ok-' + LOT + '-' + sexe;
+          let fait = false;
+          try { fait = localStorage.getItem(cle) === '1'; } catch (e) {}
+          if (fait) {
+            if (await caches.has(nom)) return;
+            try { localStorage.removeItem(cle); } catch (e) {}
+          }
+          if (id !== syncId) return;
+          const c = await caches.open(nom);
+          if (id !== syncId) return;
+          let tout = true;
+          const prog = [...new Set(SEANCES.flatMap((z) => z.slots.flatMap((q) => [...q.alt, ...(q.ss ? [q.ss] : [])])))];
+          const prio = new Set([...prog, 'squat', 'couche', 'deadlift']);
+          const reste = Object.keys(EX).filter((k) => !prio.has(k));
+          const liste = [];
+          for (let p = 1; p < 8; p++) for (let n = 0; n <= p; n++) liste.push(`barres/cycle-${n}-${p}.webp`);
+          for (const k of prio) if (EX[k]) { if (EX[k].a || EX[k].fixe) liste.push(`img/${k}_${sexe}.webp`); if (EX[k].a) liste.push(`anim/${k}_${sexe}.webp`); }
+          for (const k of reste) if (EX[k].a || EX[k].fixe) liste.push(`img/${k}_${sexe}.webp`);
+          for (const k of reste) if (EX[k].a) liste.push(`anim/${k}_${sexe}.webp`);
+          liste.push(`gestes3d/corps_${sexe}.js`, 'gestes3d/formes.js', ...Array.from({ length: 16 }, (_, i) => `gestes3d/${sexe}${i}.js`));
+          /* six à la fois : le personnage 3D de l'accueil ralentit un téléchargement fait fichier par fichier */
+          await Promise.all(Array.from({ length: 6 }, async () => {
+            for (let u; id === syncId && (u = liste.shift());) {
+              if (!await c.match(u)) {
+                if (id !== syncId) return;
+                let r = await fetch(u, signal ? { signal } : undefined);
+                if (!r.ok) {
+                  await new Promise((ok) => {
+                    const t = setTimeout(ok, 2000);
+                    if (signal) signal.addEventListener('abort', () => { clearTimeout(t); ok(); }, { once: true });
+                  });
+                  if (id !== syncId) return;
+                  r = await fetch(u, signal ? { signal } : undefined);
+                }
+                if (id !== syncId) return;
+                if (!r.ok) tout = false;
+                else if (!await c.match(u)) await c.put(u, r);
+              }
+            }
+          }));
+          if (tout && id === syncId) {
+            for (const n of await caches.keys()) if (/^gym-ready-images-/.test(n) && n !== nom) await caches.delete(n);
+            if (id === syncId) { try { localStorage.setItem(cle, '1'); } catch (e) {} }
+          }
+        } catch (e) {} finally {
+          fini = true;
+          if (syncId === id) { sync = null; syncSexe = ''; syncAbort = null; }
+        }
+      })();
+      if (!fini && syncId === id) sync = p;
+      return p;
     }
   };
 })();
