@@ -95,3 +95,28 @@ test('alerte de charge restée ouverte 48 h : « Oui » ne valide pas, la questi
     ok.deepEqual(erreurs, []); await c.close();
   }
 });
+
+test('correction pendant la pause : brouillon ignoré sans enregistrer, validé au clic, aperçu #cm visible', async (t) => {
+  if (saute) return t.skip(saute);
+  const { c, g, appui, lire, demarrer, serie, erreurs } = await ouvrirApp();
+  await demarrer(); await serie(40);
+  const avant = (await lire()).w.slots[0].data[0][0];
+  await appui('[data-a=corr]');
+  ok.notEqual(await g.evaluate(() => getComputedStyle(document.querySelector('#cm')).display), 'none');
+  await g.fill('#ckg', '45'); await appui('[data-a=creps][data-v="1"]');
+  ok.deepEqual((await lire()).w.slots[0].data[0][0], avant);
+  await appui('[data-a=annulercorr]');
+  ok.deepEqual((await lire()).w.slots[0].data[0][0], avant);
+  await appui('[data-a=corr]'); await g.fill('#ckg', ''); await g.locator('#ckg').blur();
+  ok.equal(await g.inputValue('#ckg'), '');
+  await appui('[data-a=corr]');
+  ok.equal(await g.locator('.corr').count(), 1); ok.equal(await g.locator('#refus').count(), 1);
+  ok.deepEqual((await lire()).w.slots[0].data[0][0], avant);
+  await g.fill('#ckg', '42,5'); await appui('[data-a=creps][data-v="1"]'); await appui('[data-a=corr]');
+  ok.equal(await g.locator('.corr').count(), 0);
+  const apres = (await lire()).w.slots[0].data[0][0];
+  ok.equal(apres.kg, 42.5); ok.equal(apres.reps, avant.reps + 1);
+  await appui('[data-a=corr]'); await g.fill('#ckg', '50'); await appui('[data-a=finpause]');
+  ok.equal((await lire()).w.slots[0].data[0][0].kg, 42.5);
+  ok.deepEqual(erreurs, []); await c.close();
+});

@@ -371,10 +371,10 @@ function saisie(id, u, z, q, p) {
 /* la série que les cases sont en train de modifier */
 function visee(p) {
   if (p === 'h') { const id = CH.id, q = CH.l[CH.j]; return { id, q, u: uSerie(EX[id], q), z: CH.z }; }
-  const o = p === 'c' ? W().rest.ref : W().cur, id = exId(o.s, o.x, o.i), z = slotW(o.s), q = p === 'c' ? serie(o) : W().buf;
+  const o = p === 'c' ? W().rest.ref : W().cur, id = exId(o.s, o.x, o.i), z = slotW(o.s), q = p === 'c' ? V.draft : W().buf;
   return { id, q, z, u: p === 'c' ? uSerie(EX[id], q) : uPlace(z, id) };
 }
-const suivre = (p) => { if (p === 'h') majLigne(); else if (p === 'c') corrige(); else { rec(); garderBientot(); } };
+const suivre = (p) => { if (p === 'h') majLigne(); else if (p === 'c') apercuCorr(); else { rec(); garderBientot(); } };
 const majAllure = (p, x) => { const a = $('#' + p + 'allure'); if (a) a.innerHTML = allureLigne(x.id, x.u, x.q); };
 /* − et + d'une valeur autre que les kilos et les reps */
 function valPas(p, b) {
@@ -488,17 +488,31 @@ function pSet() {
   const titre = w.fin ? fs.titre((a.d || []).length + 1) : nomS(o);
   return `<div class="scr sol">${entete(e.n, [noteDe(z, id), ...consigne(z, id)].filter(Boolean).join('. '))}${w.fin && fs.avec ? visuel(fs.avec, EX[fs.avec].m, unite(e)) : visuel(id, e.m, unite(e), chips, vueCote(z, id))}<p id="dit" class="vh" role="status"></p><div class="rangs">${l.slice(0, p).map(rang).join('')}<div class="rang ici"><div><b>${titre}</b></div><em>${a.done && !w.fin ? L`En correction` : w.retour ? L`En avance` : L`En cours`}</em></div>${l.slice(p + 1).map(rang).join('')}</div>${w.fin ? '' : `${passees(id, z)}<div class="deux bas2"><button class="gris" data-a="plus">${L`Ajouter une série`}</button><button class="gris" data-a="moins" ${nb < 2 ? 'disabled' : ''}>${L`Retirer une série`}</button></div>`}${suite}${fini}<section class="panneau fixe"><div class="pt"><b>${titre}</b><span>${w.fin ? L`Max de reps` : L`Objectif : ${butTxt(z, id, o.i)}`}</span></div>${msg}${w.fin ? `<div class="saisie">${charge(w.buf.kg, id)}${compte('reps', w.buf.reps)}</div>` : saisie(id, uPlace(z, id), z, w.buf, '')}${a.done && !w.fin ? `<button class="gros" data-a="valider">${L`Enregistrer la correction`}</button>` : bouton(w.fin ? fs.valider : `<span id="rec">${etiq()}</span>`)}${w.fin ? `<button class="gris" data-a="stopfin">${L`Finir sans continuer`}</button>` : ''}</section></div>`;
 }
-function msgRepos(r) {
-  const z = slotW(r.s), a = serie(r), id = exId(r.s, r.x, r.i), c = EX[id].c, [, hi] = plage(z, r.i), sets = W().slots[r.s].data[r.x].filter((q, i) => q.done && exId(r.s, r.x, i) === id);
-  if (!monte(EX[id], uPlace(z, id))) return '';
-  const n = z.mode === 'class' ? conseil(z, c, sets, 0, S.reg) : conseil(z, c, W().slots[r.s].data[r.x].slice(0, r.i + 1), r.i, S.reg);
+function msgRepos(r, q) {
+  const z = slotW(r.s), id = exId(r.s, r.x, r.i), c = EX[id].c, [, hi] = plage(z, r.i);
+  const brut = W().slots[r.s].data[r.x], liste = q ? brut.map((s, i) => i === r.i ? { ...s, ...q } : s) : brut, a = liste[r.i];
+  if (!monte(EX[id], uPlace(z, id)) || a.kg == null || (a.kg <= 0 && !zero(c)) || !(a.reps > 0)) return '';
+  const sets = liste.filter((s, i) => s.done && exId(r.s, r.x, i) === id);
+  const n = z.mode === 'class' ? conseil(z, c, sets, 0, S.reg) : conseil(z, c, liste.slice(0, r.i + 1), r.i, S.reg);
   if (n.up && c === 'aide' && !a.kg) return `<p class="msg fort">${ico.up(22)}${L`Tu n’as plus besoin d’aide : passe aux tractions sans machine`}</p>`;
   if (n.up) return `<p class="msg fort">${ico.up(22)}${L`Objectif atteint, ${kgTxt(c, n.kg)} la prochaine fois`}</p>`;
   if (z.mode === 'class') return `<p class="msg">${sets.length < z.s.length ? L`${seuil(z, r.i) + ' ' + UN(id)} ou plus à chaque série, et la charge monte` : L`Même charge la prochaine fois, vise ${seuil(z, r.i) + ' ' + UN(id)} partout`}</p>`;
   return `<p class="msg">${L`Même charge la prochaine fois, vise ${hi + ' ' + UN(id)}`}</p>`;
 }
+/* aperçu pendant la correction, sans toucher à la série ni enregistrer */
+function apercuCorr() { const m = $('#cm'); if (m && W() && W().rest && V.draft) m.innerHTML = msgRepos(W().rest.ref, V.draft); }
 /* après une correction, la charge de la série suivante peut changer */
-function corrige() { $('#cm').innerHTML = msgRepos(W().rest.ref); remplir(); const [, d, , , kg] = prochain(), e = $('#sk'); if (e) { e.innerHTML = enGrand(kg || d); e.className = /long( tres)?/.exec(taille(kg || d))?.[0] || ''; } garder(); }
+function corrige() { const m = $('#cm'); if (m) m.innerHTML = msgRepos(W().rest.ref); remplir(); const [, d, , , kg] = prochain(), e = $('#sk'); if (e) { e.innerHTML = enGrand(kg || d); e.className = /long( tres)?/.exec(taille(kg || d))?.[0] || ''; } garder(); }
+function enregistrerCorr(sur) {
+  if (!W() || !W().rest || !V.draft) return;
+  const f = W().rest.ref, a = serie(f), q = V.draft, id = exId(f.s, f.x, f.i), c = EX[id].c;
+  if (c && !sansKg(c) && !(q.kg != null && (q.kg > 0 || zero(c)))) { const i = $('#ckg'); if (i) { refuser(i, zero(c) ? L`Entre une charge, ou 0.` : L`Entre une charge au-dessus de 0 kg.`); i.focus(); visible(); } return; }
+  if (!(q.reps > 0)) { const i = $('#cv-reps'); if (i) { refuser(i, refusValeur(i, id)); i.focus(); visible(); } return; }
+  if (!sur && c && !sansKg(c) && q.kg !== a.kg && suspect(q.kg, a.kg, c)) return ouvrir({ inverse: 1, t: L`${fmtKg(q.kg)} kg, c’est bien ça ?`, p: L`Tu avais validé ${fmtKg(a.kg)} kg.`, ok: L`Oui, ${fmtKg(q.kg)} kg`, no: L`Corriger`, fn: () => enregistrerCorr(true), non: () => { const i = $('#ckg'); if (i) i.focus(); } });
+  if (c) a.kg = q.kg; a.reps = q.reps;
+  for (const k of ['sec', 'm', 'int']) if (q[k] != null) a[k] = q[k]; else delete a[k];
+  V.corr = false; delete V.draft; corrige(); alarme(); dessiner(false);
+}
 const TOUR = 1068.2;
 /* « 40 kg par côté » en grand déborderait : « par côté » passe dessous, en petit */
 const enGrand = (t) => t.replace(/^([\d.,]+ kg) (.+)$/, '$1 <small>$2</small>');
@@ -510,7 +524,7 @@ function pRest() {
   if (S.reg.son && !S.averti) { S.averti = 1; r.avert = 1; garder(); }
   return `<div class="scr repos${r.avert && S.reg.son ? ' avec-avis' : ''}"><header><button class="ret" data-a="voirseance" aria-label="${L`Voir la séance`}">${ico.ret}</button><div><h1 id="pt">${L`Pause`}</h1><p>${L`Depuis`} <b id="dps"></b></p></div><button class="tout" data-a="plan">${L`Voir tout`}</button></header>
   <div class="cad"><svg viewBox="0 0 360 360" aria-hidden="true"><circle class="fond" cx="180" cy="180" r="154"/><circle cx="180" cy="180" r="170" class="piste"/><circle id="arc" cx="180" cy="180" r="170" stroke-dasharray="${TOUR}" transform="rotate(-90 180 180)"/></svg><b id="tps" role="timer"></b></div><div class="cadr"><button class="gris" data-a="sec" data-v="-15" aria-label="${L`15 secondes de moins`}">− 15 s</button><button class="gris" data-a="sec" data-v="15" aria-label="${L`15 secondes de plus`}">+ 15 s</button></div>
-  ${lib ? '' : V.corr ? `<section class="corr"><div class="pt"><b>${z.ss ? L`Corriger ${EX[exId(f.s, f.x, f.i)].n.toLowerCase() + ' ' + (f.i + 1)}` : L`Corriger la série ${f.i + 1}`}</b><span>${butTxt(z, exId(f.s, f.x, f.i), f.i)}</span></div>${saisie(exId(f.s, f.x, f.i), uSerie(EX[exId(f.s, f.x, f.i)], serie(f)), z, serie(f), 'c')}<div id="cm">${msgRepos(f)}</div><div class="cactions"><button class="gris" data-a="annulercorr">${L`Annuler`}</button><button class="gris" data-a="corr">${L`Enregistrer la correction`}</button></div></section>` : f.warm ? '' : `<section class="faite">${ico.ok}<div><b>${z.ss ? EX[exId(f.s, f.x, f.i)].n + ' ' + (f.i + 1) : exId(f.s, f.x, f.i) !== exId(w.cur.s, w.cur.x, w.cur.i) ? EX[exId(f.s, f.x, f.i)].n + ', ' + L`Série ${f.i + 1}`.toLowerCase() : L`Série ${f.i + 1}`}${DP}${faitTxt(exId(f.s, f.x, f.i), serie(f))}</b><div id="cm">${msgRepos(f)}</div></div><button class="lien" data-a="corr">${L`Corriger`}</button></section>`}
+  ${lib ? '' : V.corr ? `<section class="corr"><div class="pt"><b>${z.ss ? L`Corriger ${EX[exId(f.s, f.x, f.i)].n.toLowerCase() + ' ' + (f.i + 1)}` : L`Corriger la série ${f.i + 1}`}</b><span>${butTxt(z, exId(f.s, f.x, f.i), f.i)}</span></div>${saisie(exId(f.s, f.x, f.i), uSerie(EX[exId(f.s, f.x, f.i)], V.draft), z, V.draft, 'c')}<div id="cm">${msgRepos(f, V.draft)}</div><div class="cactions"><button class="gris" data-a="annulercorr">${L`Annuler`}</button><button class="gris" data-a="corr">${L`Enregistrer la correction`}</button></div></section>` : f.warm ? '' : `<section class="faite">${ico.ok}<div><b>${z.ss ? EX[exId(f.s, f.x, f.i)].n + ' ' + (f.i + 1) : exId(f.s, f.x, f.i) !== exId(w.cur.s, w.cur.x, w.cur.i) ? EX[exId(f.s, f.x, f.i)].n + ', ' + L`Série ${f.i + 1}`.toLowerCase() : L`Série ${f.i + 1}`}${DP}${faitTxt(exId(f.s, f.x, f.i), serie(f))}</b><div id="cm">${msgRepos(f)}</div></div><button class="lien" data-a="corr">${L`Corriger`}</button></section>`}
   <section class="panneau suite"><div class="pt"><span>${!lib && f.s !== w.cur.s ? `<b class="neuf">${L`Nouvel exercice`}</b>` : L`Ensuite, ${t.toLowerCase()}`}</span>${reps ? `<b>${reps}</b>` : ''}</div><h2>${n}</h2><div class="sv"><strong id="sk"${taille(kg || d)}>${enGrand(kg || d)}</strong>${anim(exId(w.cur.s, w.cur.x, w.cur.i), '', vueCote(slotW(w.cur.s), exId(w.cur.s, w.cur.x, w.cur.i)))}</div></section>
   <div class="bas colle">${r.avert && S.reg.son ? `<p class="avert">${L`Garde l’écran allumé : téléphone verrouillé, l’alarme ne sonne pas.`}</p>` : ''}<button class="gros" data-a="finpause">${L`Fin de pause, je commence`}</button></div></div>`;
 }
@@ -680,9 +694,9 @@ const A = Object.assign({}, ACTIONS_E, {
   reprendre() { V = { p: W().rest ? 'rest' : 'set' }; dessiner(); oubliee(); },
   reprise() { fermer(); repartir(); },
   oubfin() { fermer(); terminer(); },
-  corr() { V.corr = !V.corr; if (V.corr) { const a = serie(W().rest.ref); V.avant = { kg: a.kg, reps: a.reps }; for (const k of ['sec', 'm', 'int']) if (a[k] != null) V.avant[k] = a[k]; } dessiner(false); if (V.corr) { const c = $('.corr'); if (c) c.scrollIntoView({ block: 'center' }); } },
-  annulercorr() { const a = serie(W().rest.ref); for (const k of ['sec', 'm', 'int', 'plus']) delete a[k]; Object.assign(a, V.avant); corrige(); V.corr = false; dessiner(false); },
-  ckilos(v) { secouer(); const f = W().rest.ref, a = serie(f), c = EX[exId(f.s, f.x, f.i)].c, n = Math.min(999, Math.max(0, r2(a.kg + v * pas(c, S.reg)))); if (n === a.kg || n <= 0 && !zero(c)) return; a.kg = n; accepter($('#ckg')); $('#ckg').value = fmtKg(n); corrige(); },
+  corr() { if (V.corr) return enregistrerCorr(); const a = serie(W().rest.ref); V.draft = { kg: a.kg, reps: a.reps }; for (const k of ['u', 'sec', 'm', 'int']) if (a[k] != null) V.draft[k] = a[k]; if (a.sec || a.m) V.draft.plus = true; V.corr = true; dessiner(false); const c = $('.corr'); if (c) c.scrollIntoView({ block: 'center' }); },
+  annulercorr() { V.corr = false; delete V.draft; dessiner(false); },
+  ckilos(v) { secouer(); const f = W().rest.ref, q = V.draft, c = EX[exId(f.s, f.x, f.i)].c, k = q.kg; if (k == null) return $('#ckg').focus(); const n = Math.min(999, Math.max(0, r2(k + v * pas(c, S.reg)))); if (n === k || n <= 0 && !zero(c)) return; q.kg = n; accepter($('#ckg')); $('#ckg').value = fmtKg(n); apercuCorr(); },
   versrepos() { V = { p: 'rest' }; dessiner(); },
   voirseance() { V = { p: 'set' }; dessiner(); },
   plan() { V = { p: 'plan' }; dessiner(); },
@@ -709,7 +723,7 @@ const A = Object.assign({}, ACTIONS_E, {
     accepter(f); f.value = W().buf.kg = fmtKg(n); if (!echauffe(o.s)) rec(); garderBientot();
   },
   reps(v) { secouer(); const b = W().buf; b.reps = Math.min(MAXR(''), Math.max(1, b.reps + +v)); $('#repsv').textContent = b.reps; $('#repsv').classList.toggle('cent', b.reps > 99); rec(); garderBientot(); },
-  creps(v) { secouer(); const f = W().rest.ref, a = serie(f); a.reps = Math.min(MAXR('c'), Math.max(1, a.reps + +v)); $('#crepsv').textContent = a.reps; $('#crepsv').classList.toggle('cent', a.reps > 99); corrige(); },
+  creps(v) { secouer(); const q = V.draft; q.reps = Math.min(MAXR('c'), Math.max(1, q.reps + +v)); $('#crepsv').textContent = q.reps; $('#crepsv').classList.toggle('cent', q.reps > 99); apercuCorr(); },
   valider() { avecCoche(); },
   val(v, b) { valPas('', b); }, cval(v, b) { valPas('c', b); }, hval(v, b) { valPas('h', b); },
   noter() { noterAussi(''); }, cnoter() { noterAussi('c'); }, hnoter() { noterAussi('h'); },
@@ -777,19 +791,10 @@ document.addEventListener('input', (e) => {
   const v = t.value.replace(/[.,]/, DEC).replace(DEC === ',' ? /[^0-9,]/g : /[^0-9.]/g, ''); if (v !== t.value) t.value = v; accepter(t); const kg = lireKg(v);
   if (t.id === 'poids') { S.reg.poids = kg >= 30 && kg <= 250 ? kg : 0; garder(); return; }
   if (t.id === 'hkg') { if (CH) { CH.l[CH.j].kg = kg; majLigne(); } return; }
-  if (t.id === 'ckg') { const f = W().rest.ref, c = EX[exId(f.s, f.x, f.i)].c; if (kg != null && (kg > 0 || zero(c)) && !suspect(kg, avantCorr, c)) { serie(f).kg = kg; corrige(); } return; }
+  if (t.id === 'ckg') { if (V.draft) { V.draft.kg = kg; apercuCorr(); } return; }
   const w = W(); w.buf.kg = v; const o = w.cur, h = echauffe(o.s);
   if (!h) rec();
   garderBientot();
-});
-/* correction pendant le repos : confirmation si la valeur paraît fausse */
-let avantCorr = 0;
-document.addEventListener('focusin', (e) => { if (e.target.id === 'ckg') avantCorr = serie(W().rest.ref).kg; });
-document.addEventListener('focusout', (e) => {
-  if (e.target.id !== 'ckg' || !W() || !W().rest) return; const f = W().rest.ref, c = EX[exId(f.s, f.x, f.i)].c, kg = lireKg(e.target.value), mettre = () => { const i = $('#ckg'); if (i) i.value = fmtKg(serie(f).kg); if ($('#cm')) { corrige(); alarme(); } };
-  if (kg == null || (kg <= 0 && !zero(c))) return mettre();
-  if (suspect(kg, avantCorr, c)) return ouvrir({ inverse: 1, t: L`${fmtKg(kg)} kg, c’est bien ça ?`, p: L`Tu avais validé ${fmtKg(avantCorr)} kg.`, ok: L`Oui, ${fmtKg(kg)} kg`, no: L`Corriger`, fn: () => { serie(f).kg = kg; mettre(); }, non: () => { const i = $('#ckg'); if (i) i.focus(); } });
-  serie(f).kg = kg; mettre();
 });
 document.addEventListener('change', (e) => { const t = e.target; if (t.id === 'poids' && t.value && !S.reg.poids) refuser(t, L`Entre un poids entre 30 et 250 kg. Celui-ci n’est pas enregistré.`); if (e.target.id === 'fx') { FX = e.target.value; dessiner(false); } });
 /* le clavier ne doit pas cacher le bouton de validation */

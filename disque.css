@@ -65,15 +65,15 @@ nav [aria-current]{color:var(--ca)}.opt>b{width:100px;font-size:18px}
 .repos .faite .lien{min-height:44px;font-size:15px;margin:0}
 .repos .cadr+.suite{margin-top:auto} /* pas de série faite à montrer (montée en charge) */
 .repos .bas{margin-top:0}
-@media (max-height:700px){.repos .cad{--d:min(62vw,27vh,340px);margin-top:6px}.repos .cadr{padding:6px 20px 0}.repos .faite{padding-block:9px}.repos .suite{padding:10px 20px}}
-@media (max-height:600px){.repos .cad{--d:min(50vw,21vh,340px)}.repos .faite .msg:not(.fort){display:none}}
+@media (max-height:700px){.repos .cad{--d:min(62vw,27vh,340px);margin-top:6px}.repos .cadr{padding:6px 20px 0}.repos .faite{padding-block:9px}.repos .corr{padding-block:8px;gap:6px}.repos .suite{padding:10px 20px}}
+@media (max-height:600px){.repos .cad{--d:min(50vw,21vh,340px)}.repos .faite .msg:not(.fort){display:none}.repos .corr .charge,.repos .corr .compte,.repos .corr .compte button{height:60px}.repos .corr .champ{height:54px}}
 /* un prénom long passe à la ligne au lieu de déborder */
 .tete h1.salut,.page h1.salut{white-space:normal;overflow-wrap:anywhere;min-width:0}
 /* pause : un titre long passe à la ligne au lieu de filer sous « Voir tout », et le nom de la série suivante laisse sa place au personnage */
 .repos h1{white-space:normal}:lang(pl) .repos h1{font-size:clamp(17px,4.9vw,23px)}
 .repos .suite h2{margin-right:106px;overflow-wrap:break-word;hyphens:auto}
-/* correction d'une série : Annuler à côté d'Enregistrer, le message de l'objectif se lit hors correction */
-.repos .corr #cm{display:none}.cactions{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px}.cactions .gris{width:auto;padding-inline:18px}.cactions [data-a=corr]{background:var(--texte);color:var(--fond)}
+/* correction d'une série : Annuler à côté d'Enregistrer, aperçu de l'objectif compact sous les champs */
+.repos .corr #cm:empty{margin-top:-9px}.repos .corr #cm .msg{font-size:13.5px;line-height:1.3;margin:0}.repos .corr #cm .msg svg{width:16px;height:16px}.repos .corr .faute{margin:0;font-size:14px}.cactions{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px}.cactions .gris{width:auto;padding-inline:18px}.cactions [data-a=corr]{background:var(--texte);color:var(--fond)}
 .repos .bas .avert{margin:0 0 8px;font-size:14px;font-weight:650;line-height:1.3;text-align:center}
 @media(max-height:700px){.repos.avec-avis .cad{--d:min(52vw,21vh,340px)}}
 /* corriger une séance terminée */
