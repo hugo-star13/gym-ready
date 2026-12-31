@@ -624,7 +624,9 @@ t: {
 "À l’accueil, les exercices de ta prochaine séance défilent : tu peux aussi les faire glisser du doigt, dans les deux sens.":"On the home screen, the exercises of your next workout scroll by: you can also swipe through them, both ways.",
 "L’écran Séances écrit tous les exercices de chaque séance.":"The Workouts screen lists every exercise of each workout.",
 "S’il n’y a qu’une séance, sa grande tuile fait défiler tous les exercices.":"If there is only one workout, its large tile scrolls through all its exercises.",
-"Le texte à copier pour l’IA liste tous les exercices de l’app et dit comment noter les charges.":"The text to copy for the AI lists every exercise in the app and says how to note weights."},
+"Le texte à copier pour l’IA liste tous les exercices de l’app et dit comment noter les charges.":"The text to copy for the AI lists every exercise in the app and says how to note weights.",
+"Changer de langue recharge l’app.":"Changing the language reloads the app.",
+"Appliquer la langue":"Apply language"},
 p: {
 "série":["set","sets"],
 "exercice":["exercise","exercises"],
