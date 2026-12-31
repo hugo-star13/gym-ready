@@ -165,3 +165,33 @@ test('durée tapée : un chiffre après la virgule est une fraction de minute, d
 });
 
 test('« Tapis incliné » propose la marche inclinée sur tapis en premier', () => { for (const n of ['Tapis incliné', 'Marche inclinée', 'Incline treadmill']) { const q = I.reconnaitre(n); ok.equal(q.id || q.sug[0], 'tapis_incl', n); } });
+
+test('import IA : temps linéaire sur les blocs non fermés et les allures surchargées, cas limites préservés', () => {
+  const j = JSON.stringify(progI([ex('Dips')])), j2 = JSON.stringify(progI([ex('Dips')], { nom: 'Deux' }));
+  ok.equal(I.lireReponse('```JSON\n' + j + '\n```').nom, 'Test');
+  ok.equal(I.lireReponse('```\n' + j + '\n```').nom, 'Test');
+  ok.equal(I.lireReponse('``````'), null);
+  ok.equal(I.lireReponse('`````` ' + j).nom, 'Test');
+  ok.equal(I.lireReponse('```json\n' + j + '\n```\n```json\n' + j2 + '\n```').nom, 'Test');
+  ok.equal(I.lireReponse('```json\n' + j + '\n').nom, 'Test');
+
+  const alDe = (v) => I.analyser(progI([ex('Course à pied', { unite: 'secondes', series: [{ min: 600, max: 600 }], allure: v })], { version: 2 })).seances[0].ex[0].al;
+  for (const [v, exp] of [['5:30', 330], [" 5'30 /km ", 330], ['5.5 min/km', 330], ['5,5', 330], [5.5, 330], [null, null], ['5:30 km', null]]) ok.equal(alDe(v), exp, String(v));
+
+  const rawAllure = JSON.stringify({
+    format: I.FORMAT, version: 2, nom: 'Test',
+    seances: [{ nom: 'S1', exercices: [{ nom: 'Course', series: [{ min: 1, max: 1 }], allure: '0' + ' '.repeat(1500) + '/km!' }] }]
+  });
+  const t0 = performance.now();
+  const rAllure = I.analyser(I.lireReponse(rawAllure));
+  const dAllure = performance.now() - t0;
+  ok.equal(rAllure.seances[0].ex[0].al, null);
+  ok.ok(rAllure.seances[0].ex[0].av.some((t) => /Allure illisible/.test(t)));
+  ok.ok(dAllure < 50, `allureLue trop lent : ${dAllure.toFixed(2)} ms`);
+
+  const t1 = performance.now();
+  const rFence = I.lireReponse('```' + ' '.repeat(40000));
+  const dFence = performance.now() - t1;
+  ok.equal(rFence, null);
+  ok.ok(dFence < 50, `lireReponse trop lent : ${dFence.toFixed(2)} ms`);
+});
