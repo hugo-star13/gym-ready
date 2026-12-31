@@ -10,7 +10,20 @@ const servir = () => new Promise((fini) => { const s = http.createServer((q, r) 
 const PROGRAMME = JSON.stringify({ format: 'programme-muscu', version: 1, nom: 'Essai', seances: [{ nom: 'Haut', jour: 'lundi', exercices: [{ nom: 'Développé couché barre', unite: 'reps', series: [{ min: 8, max: 12 }, { min: 8, max: 12 }, { min: 8, max: 12 }], pause: 60, charge: 'meme' }] }], remarques: [] });
 
 let serveur, nav, saute = 'Playwright ou Chrome absent';
-test.before(async () => { if (!pw) return; nav = await lance(); if (!nav) return; serveur = await servir(); saute = false; });
+test.before(async () => {
+  const exige = Boolean(process.env.REQUIRE_E2E && process.env.REQUIRE_E2E !== '0');
+  if (!pw) {
+    if (exige) throw new Error('REQUIRE_E2E est défini mais Playwright est introuvable (vérifier NODE_PATH).');
+    return;
+  }
+  nav = await lance();
+  if (!nav) {
+    if (exige) throw new Error('REQUIRE_E2E est défini mais Chrome/Chromium n’a pas pu démarrer (vérifier CHROME ou les navigateurs Playwright).');
+    return;
+  }
+  serveur = await servir();
+  saute = false;
+});
 test.after(async () => { if (nav) await nav.close(); if (serveur) serveur.close(); });
 
 async function ouvrirApp() {
