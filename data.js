@@ -61,4 +61,5 @@ const EX = {
   upright:{"n":"Upright row","c":"haltere","m":"Épaules (côté), trapèzes","alt":[],"t":["Laisse les haltères glisser devant le corps, mains écartées.","Monte les coudes sur les côtés, et arrête-les à hauteur d’épaules.","Arrête si l’épaule pince et élargis la prise."]},
   uprightpenche:{"n":"Upright row penché haltères","c":"haltere","m":"Trapèzes, arrière d’épaule","alt":["row","tirage_h_large"],"t":["Haltères sous les épaules, coudes qui montent sur les côtés à hauteur du dos.","Tire les coudes vers le haut et sur les côtés, puis laisse les bras se tendre.","Garde le dos plat et le buste fixe : si tu te redresses à chaque reps, allège."]}
 };
-if (typeof module !== 'undefined') module.exports = { EX };
+const BASE = new Set(Object.keys(EX));
+if (typeof module !== 'undefined') module.exports = { EX, BASE };
