@@ -70,10 +70,15 @@ bool tissu() {
   return z > .74 && z - vR.y * .10 < 1.075 && ax < .30 || z > 1.155 && ax < .155 && (z < 1.362 + ax * ax * .6 || ax > .075 && ax < .105 && z < 1.62);
 }
 /* part de lumière reçue, de 0 (à l'ombre) à 1 ; les deux lampes partagent une texture, une moitié chacune */
+const vec2 VOGEL[12] = vec2[12](
+  vec2(0.002245,0.000000),vec2(-0.002868,0.005254),vec2(0.000439,-0.010003),vec2(0.003615,0.009429),
+  vec2(-0.006633,-0.002347),vec2(0.006283,-0.007994),vec2(-0.002102,0.015636),vec2(-0.004008,-0.015435),
+  vec2(0.008696,0.006352),vec2(-0.009047,0.007469),vec2(0.004361,-0.018639),vec2(0.003223,0.020550)
+);
 float jour(mat4 v, vec3 n, float moitie) {
-  vec3 c = (v * vec4(vP + n * .02, 1.)).xyz * .5 + .5; float s = 0.;
-  for (int i = 0; i < 24; i++) { float a = float(i) * 2.399963, r = sqrt((float(i) + .5) / 24.) * .022; vec2 q = c.xy + r * vec2(cos(a), sin(a)); s += step(c.z - .006, texture(ombre, vec2(q.x * .5 + moitie, q.y)).r); }
-  return s / 24.;
+  vec3 c = (v * vec4(vP + n * .02, 1.)).xyz * .5 + .5; vec2 b = vec2(c.x * .5 + moitie, c.y); float s = 0., z = c.z - .006;
+  for (int i = 0; i < 12; i++) s += step(z, texture(ombre, b + VOGEL[i]).r);
+  return s / 12.;
 }
 void main() {
   vec3 n = normalize(vN); if (dot(n, oeil) < 0.) n = -n;
@@ -83,8 +88,9 @@ void main() {
     else if (id == 3.) fam = 4.;
     else fam = vL.y == 2. || tissu() ? 3. : 1.;
   } else if (id == 4.) fam = 5.;
-  float s = jour(vueOmbre, n, 0.), s2 = jour(vueOmbre2, n, .5);
-  float e = .34 * (.72 + .28 * n.z) + .987 * max(0., dot(n, cle)) * s + .477 * max(0., dot(n, contre)) * s2, z = gl_FragCoord.z * 255.;
+  float d1 = max(0., dot(n, cle)), d2 = max(0., dot(n, contre));
+  float s = d1 > 0. ? jour(vueOmbre, n, 0.) : 0., s2 = d2 > 0. ? jour(vueOmbre2, n, .5) : 0.;
+  float e = .34 * (.72 + .28 * n.z) + .987 * d1 * s + .477 * d2 * s2, z = gl_FragCoord.z * 255.;
   sortie = vec4(id / 255., clamp(e / 2., 0., 1.), floor(z) / 255., fract(z)); famille = vec4(fam / 255., 0., 0., 1.);
 }`;
 
@@ -113,9 +119,22 @@ void main() {
   }
 
   /* vue droite, sans perspective : d = du sujet vers l'oeil */
-  function vueDe(P, d, demi, ox, oy) {
-    let x = [-d[1], d[0], 0]; const l = Math.hypot(...x) || 1; x = x.map((v) => v / l); const y = [d[1] * x[2] - d[2] * x[1], d[2] * x[0] - d[0] * x[2], d[0] * x[1] - d[1] * x[0]], p = (v) => v[0] * P[0] + v[1] * P[1] + v[2] * P[2];
-    return new Float32Array([x[0] / demi, y[0] / demi, -d[0] / 4, 0, x[1] / demi, y[1] / demi, -d[1] / 4, 0, x[2] / demi, y[2] / demi, -d[2] / 4, 0, -(p(x) + ox) / demi, -(p(y) + oy) / demi, p(d) / 4, 1]);
+  function vueDe(out, P, d, demi, ox, oy) {
+    const d0 = d[0], d1 = d[1], d2 = d[2], P0 = P[0], P1 = P[1], P2 = P[2];
+    const l = Math.hypot(-d1, d0) || 1, x0 = -d1 / l, x1 = d0 / l;
+    const y0 = -d2 * x1, y1 = d2 * x0, y2 = d0 * x1 - d1 * x0;
+    const px = x0 * P0 + x1 * P1, py = y0 * P0 + y1 * P1 + y2 * P2, pd = d0 * P0 + d1 * P1 + d2 * P2;
+    out[0] = x0 / demi; out[1] = y0 / demi; out[2] = -d0 / 4; out[3] = 0;
+    out[4] = x1 / demi; out[5] = y1 / demi; out[6] = -d1 / 4; out[7] = 0;
+    out[8] = 0; out[9] = y2 / demi; out[10] = -d2 / 4; out[11] = 0;
+    out[12] = -(px + ox) / demi; out[13] = -(py + oy) / demi; out[14] = pd / 4; out[15] = 1;
+    return out;
+  }
+  const hum = (k) => k >= 1 && k < MATERIEL && k !== SOL;
+  function lum(out, inc, t, az) {
+    inc *= Math.PI / 180; t = t * Math.PI / 180 + az - Math.PI / 4;
+    const si = Math.sin(inc);
+    out[0] = si * Math.sin(t); out[1] = -si * Math.cos(t); out[2] = Math.cos(inc);
   }
 
   function creer({ lire }) {
@@ -148,7 +167,8 @@ void main() {
     const COTES = 10, TOURS = 16;
     function preparerCorps(J) {
       const L = []; for (const n in J.peaux) { const m = J.peaux[n], b = new Int8Array(octets(m.N)); L.push({ P: reels(m.P, J.echelle), R: reels(m.R, J.echelle), N: Float32Array.from(b, (v) => v / 127), I: new Uint16Array(octets(m.I)), O: new Uint8Array(octets(m.B)), W: new Uint8Array(octets(m.W)), lab: new Uint8Array(octets(m.lab)), genre: n === 'maillot' ? 1 : n === 'chauss' ? 2 : 0 }); }
-      const n = J.os.length, C = { m: maillage(L), n, par: J.par, H: J.H, pose: new Float32Array(n * 8), D: Array.from({ length: n }, () => [0, 0, 0, 1]), h: Array.from({ length: n }, () => [0, 0, 0]), tete: J.os.indexOf('head') };
+      const n = J.os.length, D = new Float32Array(n * 4), C = { m: maillage(L), n, par: J.par, H: J.H, pose: new Float32Array(n * 8), D, h: new Float32Array(n * 3), tete: J.os.indexOf('head') };
+      for (let k = 0; k < n; k++) D[k * 4 + 3] = 1;
       const I = []; for (let k = 0; k < TOURS - 1; k++) for (let i = 0; i < COTES; i++) { const a = k * COTES + i, b = k * COTES + (i + 1) % COTES; I.push(a, b, b + COTES, a, b + COTES, a + COTES); }
       const z = new Float32Array(TOURS * COTES * 3); C.queue = maillage([{ P: z, N: z, I, os: C.tete, num: 3 }], true); return C;
     }
@@ -165,7 +185,7 @@ void main() {
         const rouge = mat === 'rouge' || mat === 'vert', noir = mat === 'noir', t = J.tons ? J.tons[k] : null; S.regles[num] = { base: BASE[rouge ? 'rouge' : noir ? 'fonte' : 'gris'], fixe: rouge ? 2 : t == null ? undefined : t, s: SEUILS[mat] || SEUILS.cadre };
       });
       S.m = maillage(L); S.t = J.trajets.map(([, e, b]) => reels(b, e)); S.piste = new Float32Array(S.nt * 12); S.piste.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]);
-      S.qf = reels(J.qf, 1); S.qm = reels(J.qm, 1); S.p = reels(J.p, 4); S.fixes = []; if (J.queue) S.queue = reels(J.queue, 2); return S;
+      S.qf = reels(J.qf, 1); S.qm = reels(J.qm, 1); S.p = reels(J.p, 4); S.fixes = []; S.creux = new Float32Array(6); if (J.queue) S.queue = reels(J.queue, 2); return S;
     }
     const cle = (exo, sexe) => exo + '_' + sexe;
     function charger(exo, sexe) {
@@ -174,38 +194,91 @@ void main() {
         delete attente[k]; const S = preparerScene(J); scenes.set(k, S); if (scenes.size > 8) { const [v, s] = scenes.entries().next().value; s.m.liberer(); scenes.delete(v); }
       })]).then(() => true);
     }
-    const qmul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
-    const tourner = (q, v) => { const [x, y, z, w] = q, a = y * v[2] - z * v[1] + w * v[0], b = z * v[0] - x * v[2] + w * v[1], c = x * v[1] - y * v[0] + w * v[2]; return [v[0] + 2 * (y * c - z * b), v[1] + 2 * (z * a - x * c), v[2] + 2 * (x * b - y * a)]; };
     function poser(S, C, x) {
       const J = S.J, n = S.n; let i, j, f; if (J.boucle) { x = ((x % n) + n) % n; i = Math.floor(x); j = (i + 1) % n; f = x - i; } else { x = Math.min(Math.max(x, 0), n - 1); i = Math.min(n - 2, Math.floor(x)); j = i + 1; f = x - i; }
-      const nm = J.mob.length, np = J.pos.length; let a = 0, b = 0, c = 0;
+      const nm = J.mob.length, np = J.pos.length, f1 = 1 - f, CD = C.D, Ch = C.h, CH = C.H, CP = C.pose, par = C.par, qm = S.qm, qf = S.qf, sp = S.p;
+      let a = 0, b = 0, c = 0;
       for (let k = 0; k < C.n; k++) {
-        let q; if (J.mob[a] === k) { const u = (i * nm + a) * 4, v = (j * nm + a) * 4; a++; let s = 0; for (let e = 0; e < 4; e++) s += S.qm[u + e] * S.qm[v + e]; s = s < 0 ? -1 : 1; q = [0, 1, 2, 3].map((e) => S.qm[u + e] * (1 - f) + s * S.qm[v + e] * f); } else { q = [0, 1, 2, 3].map((e) => S.qf[b * 4 + e]); b++; }
-        const l = Math.hypot(...q); q = q.map((v) => v / l); const p = C.par[k], D = C.D[k] = p < 0 ? q : qmul(C.D[p], q), H = C.H[k]; let h;
-        if (J.pos[c] === k) { const u = (i * np + c) * 3, v = (j * np + c) * 3; c++; h = [0, 1, 2].map((e) => S.p[u + e] * (1 - f) + S.p[v + e] * f); } else { const r = tourner(C.D[p], [H[0] - C.H[p][0], H[1] - C.H[p][1], H[2] - C.H[p][2]]), o = C.h[p]; h = [r[0] + o[0], r[1] + o[1], r[2] + o[2]]; }
-        C.h[k] = h; const r = tourner(D, H), t = [h[0] - r[0], h[1] - r[1], h[2] - r[2]], [X, Y, Z, W] = D, o = k * 8, P = C.pose; P[o] = X; P[o + 1] = Y; P[o + 2] = Z; P[o + 3] = W;
-        P[o + 4] = .5 * (t[0] * W + t[1] * Z - t[2] * Y); P[o + 5] = .5 * (-t[0] * Z + t[1] * W + t[2] * X); P[o + 6] = .5 * (t[0] * Y - t[1] * X + t[2] * W); P[o + 7] = -.5 * (t[0] * X + t[1] * Y + t[2] * Z);
+        let qx, qy, qz, qw;
+        if (J.mob[a] === k) {
+          const u = (i * nm + a) * 4, v = (j * nm + a) * 4; a++;
+          const u0 = qm[u], u1 = qm[u + 1], u2 = qm[u + 2], u3 = qm[u + 3], v0 = qm[v], v1 = qm[v + 1], v2 = qm[v + 2], v3 = qm[v + 3];
+          const sf = u0 * v0 + u1 * v1 + u2 * v2 + u3 * v3 < 0 ? -f : f;
+          qx = u0 * f1 + v0 * sf; qy = u1 * f1 + v1 * sf; qz = u2 * f1 + v2 * sf; qw = u3 * f1 + v3 * sf;
+        } else { const o = b * 4; b++; qx = qf[o]; qy = qf[o + 1]; qz = qf[o + 2]; qw = qf[o + 3]; }
+        const invL = 1 / Math.hypot(qx, qy, qz, qw); qx *= invL; qy *= invL; qz *= invL; qw *= invL;
+        const p = par[k]; let X, Y, Z, W;
+        if (p < 0) { X = qx; Y = qy; Z = qz; W = qw; } else {
+          const po = p * 4, ax = CD[po], ay = CD[po + 1], az = CD[po + 2], aw = CD[po + 3];
+          X = aw * qx + ax * qw + ay * qz - az * qy; Y = aw * qy - ax * qz + ay * qw + az * qx;
+          Z = aw * qz + ax * qy - ay * qx + az * qw; W = aw * qw - ax * qx - ay * qy - az * qz;
+        }
+        const ko4 = k * 4; CD[ko4] = X; CD[ko4 + 1] = Y; CD[ko4 + 2] = Z; CD[ko4 + 3] = W;
+        const H = CH[k], H0 = H[0], H1 = H[1], H2 = H[2]; let hx, hy, hz;
+        if (J.pos[c] === k) {
+          const u = (i * np + c) * 3, v = (j * np + c) * 3; c++;
+          hx = sp[u] * f1 + sp[v] * f; hy = sp[u + 1] * f1 + sp[v + 1] * f; hz = sp[u + 2] * f1 + sp[v + 2] * f;
+        } else {
+          const po4 = p * 4, po3 = p * 3, Hp = CH[p], px = CD[po4], py = CD[po4 + 1], pz = CD[po4 + 2], pw = CD[po4 + 3];
+          const vx = H0 - Hp[0], vy = H1 - Hp[1], vz = H2 - Hp[2];
+          const ra = py * vz - pz * vy + pw * vx, rb = pz * vx - px * vz + pw * vy, rc = px * vy - py * vx + pw * vz;
+          hx = vx + 2 * (py * rc - pz * rb) + Ch[po3]; hy = vy + 2 * (pz * ra - px * rc) + Ch[po3 + 1]; hz = vz + 2 * (px * rb - py * ra) + Ch[po3 + 2];
+        }
+        const ko3 = k * 3; Ch[ko3] = hx; Ch[ko3 + 1] = hy; Ch[ko3 + 2] = hz;
+        const ra = Y * H2 - Z * H1 + W * H0, rb = Z * H0 - X * H2 + W * H1, rc = X * H1 - Y * H0 + W * H2;
+        const tx = hx - (H0 + 2 * (Y * rc - Z * rb)), ty = hy - (H1 + 2 * (Z * ra - X * rc)), tz = hz - (H2 + 2 * (X * rb - Y * ra));
+        const o = k * 8; CP[o] = X; CP[o + 1] = Y; CP[o + 2] = Z; CP[o + 3] = W;
+        CP[o + 4] = .5 * (tx * W + ty * Z - tz * Y); CP[o + 5] = .5 * (-tx * Z + ty * W + tz * X); CP[o + 6] = .5 * (tx * Y - ty * X + tz * W); CP[o + 7] = -.5 * (tx * X + ty * Y + tz * Z);
       }
-      S.t.forEach((t, k) => { for (let e = 0; e < 12; e++) S.piste[(k + 1) * 12 + e] = t[i * 12 + e] * (1 - f) + t[j * 12 + e] * f; });
+      const i12 = i * 12, j12 = j * 12, piste = S.piste;
+      for (let k = 0; k < S.t.length; k++) { const t = S.t[k], dst = (k + 1) * 12; for (let e = 0; e < 12; e++) piste[dst + e] = t[i12 + e] * f1 + t[j12 + e] * f; }
       /* pièces qui repartent au début (barreaux, marches) : elles continuent sur leur lancée jusqu'à l'image suivante, sans revenir en arrière à l'écran ; troisième nombre à 1 : grande rotation, la pièce passe d'un coup à l'image la plus proche */
-      for (const [k, im, net] of J.sauts || []) if (im === i) { const t = S.t[k]; if (net) { for (let e = 0; e < 12; e++) S.piste[(k + 1) * 12 + e] = t[(f < .5 ? i : j) * 12 + e]; continue; } /* vitesse prise sur le pas d'avant, ou sur le pas d'après si celui d'avant est lui-même un retour */
-        const av = (J.boucle ? (i + n - 1) % n : Math.max(0, i - 1)), casse = J.sauts.some(([a, b]) => a === k && b === av), u = casse ? j : av, w = casse ? (J.boucle ? (j + 1) % n : Math.min(n - 1, j + 1)) : i;
-        for (let e = 0; e < 12; e++) S.piste[(k + 1) * 12 + e] = t[i * 12 + e] + (t[w * 12 + e] - t[u * 12 + e]) * f; }
+      const sauts = J.sauts;
+      if (sauts) for (let s = 0; s < sauts.length; s++) {
+        const saut = sauts[s]; if (saut[1] !== i) continue;
+        const k = saut[0], t = S.t[k], dst = (k + 1) * 12;
+        if (saut[2]) { const src = (f < .5 ? i : j) * 12; for (let e = 0; e < 12; e++) piste[dst + e] = t[src + e]; continue; } /* vitesse prise sur le pas d'avant, ou sur le pas d'après si celui d'avant est lui-même un retour */
+        const av = J.boucle ? (i + n - 1) % n : Math.max(0, i - 1); let casse = false;
+        for (let q = 0; q < sauts.length; q++) if (sauts[q][0] === k && sauts[q][1] === av) { casse = true; break; }
+        const u = (casse ? j : av) * 12, w = (casse ? (J.boucle ? (j + 1) % n : Math.min(n - 1, j + 1)) : i) * 12;
+        for (let e = 0; e < 12; e++) piste[dst + e] = t[i12 + e] + (t[w + e] - t[u + e]) * f;
+      }
       if (S.queue) meche(S, C, i, j, f);
-      S.creux = new Float32Array([-1, 0, 0, -1, 0, 0]); (J.creux || []).slice(0, 2).forEach(([k, y, v], e) => S.creux.set([k, y, v[i] * (1 - f) + v[j] * f], e * 3));
+      const cr = S.creux; cr[0] = -1; cr[1] = 0; cr[2] = 0; cr[3] = -1; cr[4] = 0; cr[5] = 0;
+      if (J.creux) { const nc = Math.min(2, J.creux.length); for (let e = 0; e < nc; e++) { const item = J.creux[e], o = e * 3; cr[o] = item[0]; cr[o + 1] = item[1]; cr[o + 2] = item[2][i] * f1 + item[2][j] * f; } }
     }
     /* queue de cheval : 13 points posés à l'avance, tube reconstruit autour */
     const RAYON = [[0, .013], [.07, .0165], [.22, .0235], [.45, .0245], [.75, .0185], [.93, .0095], [1, .002]], rayon = (q) => { for (let i = 1; i < RAYON.length; i++) if (q <= RAYON[i][0]) { const [a, u] = RAYON[i - 1], [b, v] = RAYON[i]; return u + (v - u) * (q - a) / (b - a); } return .002; };
+    const mA = new Float32Array(13 * 3), mCe = new Float32Array(TOURS * 3), mP = new Float32Array(TOURS * COTES * 3), mN = new Float32Array(TOURS * COTES * 3);
+    const mCos = new Float32Array(COTES), mSin = new Float32Array(COTES), mRay = new Float32Array(TOURS);
+    for (let c = 0; c < COTES; c++) { const h = 2 * Math.PI * c / COTES; mCos[c] = Math.cos(h); mSin[c] = Math.sin(h); }
+    for (let k = 0; k < TOURS; k++) mRay[k] = rayon(k / (TOURS - 1));
     function meche(S, C, i, j, f) {
-      const n = 13, pt = (k) => [0, 1, 2].map((e) => S.queue[(i * n + k) * 3 + e] * (1 - f) + S.queue[(j * n + k) * 3 + e] * f), A = Array.from({ length: n }, (_, k) => pt(k)), Ce = [], P = new Float32Array(TOURS * COTES * 3), N = new Float32Array(P.length);
-      for (let k = 0; k < TOURS; k++) { const u = k / (TOURS - 1) * (n - 1), q = Math.min(n - 2, Math.floor(u)), r = u - q; Ce.push([0, 1, 2].map((e) => A[q][e] * (1 - r) + A[q + 1][e] * r)); }
-      let x = [1, 0, 0]; for (let k = 0; k < TOURS; k++) {
-        const a = Ce[Math.max(0, k - 1)], b = Ce[Math.min(TOURS - 1, k + 1)]; let t = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...t) || 1; t = t.map((v) => v / l); const d = x[0] * t[0] + x[1] * t[1] + x[2] * t[2]; x = x.map((v, e) => v - t[e] * d); l = Math.hypot(...x) || 1; x = x.map((v) => v / l);
-        const y = [t[1] * x[2] - t[2] * x[1], t[2] * x[0] - t[0] * x[2], t[0] * x[1] - t[1] * x[0]], r = rayon(k / (TOURS - 1)); for (let c = 0; c < COTES; c++) { const h = 2 * Math.PI * c / COTES, u = Math.cos(h), v = Math.sin(h), o = (k * COTES + c) * 3; for (let e = 0; e < 3; e++) { N[o + e] = u * x[e] + v * y[e]; P[o + e] = Ce[k][e] + r * (u * 1.06 * x[e] + v * .9 * y[e]); } }
+      const n = 13, f1 = 1 - f, sq = S.queue, bi = i * n * 3, bj = j * n * 3;
+      for (let k = 0; k < n * 3; k++) mA[k] = sq[bi + k] * f1 + sq[bj + k] * f;
+      for (let k = 0; k < TOURS; k++) {
+        const u = k / (TOURS - 1) * (n - 1), q = Math.min(n - 2, Math.floor(u)), r = u - q, r1 = 1 - r, q3 = q * 3, k3 = k * 3;
+        mCe[k3] = mA[q3] * r1 + mA[q3 + 3] * r; mCe[k3 + 1] = mA[q3 + 1] * r1 + mA[q3 + 4] * r; mCe[k3 + 2] = mA[q3 + 2] * r1 + mA[q3 + 5] * r;
       }
-      g.bindBuffer(g.ARRAY_BUFFER, C.queue.B[0]); g.bufferSubData(g.ARRAY_BUFFER, 0, P); g.bindBuffer(g.ARRAY_BUFFER, C.queue.B[1]); g.bufferSubData(g.ARRAY_BUFFER, 0, N);
+      let xx = 1, xy = 0, xz = 0;
+      for (let k = 0; k < TOURS; k++) {
+        const ka = (k > 0 ? k - 1 : 0) * 3, kb = (k + 1 < TOURS ? k + 1 : TOURS - 1) * 3, kk = k * 3;
+        let tx = mCe[kb] - mCe[ka], ty = mCe[kb + 1] - mCe[ka + 1], tz = mCe[kb + 2] - mCe[ka + 2], l = Math.hypot(tx, ty, tz) || 1;
+        tx /= l; ty /= l; tz /= l;
+        const d = xx * tx + xy * ty + xz * tz; xx -= tx * d; xy -= ty * d; xz -= tz * d;
+        l = Math.hypot(xx, xy, xz) || 1; xx /= l; xy /= l; xz /= l;
+        const yx = ty * xz - tz * xy, yy = tz * xx - tx * xz, yz = tx * xy - ty * xx, r = mRay[k], cx = mCe[kk], cy = mCe[kk + 1], cz = mCe[kk + 2];
+        for (let c = 0; c < COTES; c++) {
+          const u = mCos[c], v = mSin[c], o = (k * COTES + c) * 3, u1 = u * 1.06, v1 = v * .9;
+          mN[o] = u * xx + v * yx; mN[o + 1] = u * xy + v * yy; mN[o + 2] = u * xz + v * yz;
+          mP[o] = cx + r * (u1 * xx + v1 * yx); mP[o + 1] = cy + r * (u1 * xy + v1 * yy); mP[o + 2] = cz + r * (u1 * xz + v1 * yz);
+        }
+      }
+      g.bindBuffer(g.ARRAY_BUFFER, C.queue.B[0]); g.bufferSubData(g.ARRAY_BUFFER, 0, mP); g.bindBuffer(g.ARRAY_BUFFER, C.queue.B[1]); g.bufferSubData(g.ARRAY_BUFFER, 0, mN);
     }
     const tPiste = texture(1, 1, g.RGBA32F, g.RGBA, g.FLOAT), N2 = T * T, a = new Uint8Array(N2 * 4), b = new Uint8Array(N2 * 4), I = new Uint8Array(N2), F = new Uint8Array(N2), E = new Float32Array(N2), D = new Float32Array(N2), Q = new Uint8Array(N2), vu = new Uint8Array(N2), bord = new Uint8Array(N2), im = new ImageData(T, T);
+    const file = new Int32Array(N2), compte = new Uint16Array(PAL.length), touches = new Uint8Array(PAL.length);
+    const mVue = new Float32Array(16), mOmbre = new Float32Array(16), mOmbre2 = new Float32Array(16), vOeil = new Float32Array(3), vP = new Float32Array(3), vL1 = new Float32Array(3), vL2 = new Float32Array(3);
     function passe(pr, S, C) {
       g.activeTexture(g.TEXTURE0); g.uniform1i(pr.u.pose, 0);
       g.uniform1i(pr.u.corps, 0); g.bindTexture(g.TEXTURE_2D, tPiste); g.bindVertexArray(S.m.vao); g.drawElements(g.TRIANGLES, S.m.n, g.UNSIGNED_INT, 0);
@@ -214,10 +287,14 @@ void main() {
     function dessiner(ctx, exo, sexe, x, tour = 0, haut = Math.PI / 6) {
       const S = scenes.get(cle(exo, sexe)), C = corps[sexe]; if (!vivant || !S || !C) return false;
       poser(S, C, x); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, tPose); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA32F, 2, C.n, 0, g.RGBA, g.FLOAT, C.pose); g.bindTexture(g.TEXTURE_2D, tPiste); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA32F, 3, S.nt, 0, g.RGBA, g.FLOAT, S.piste);
-      const J = S.J, az = J.az * Math.PI / 180 + tour, ce = Math.cos(haut), d = [Math.sin(az) * ce, -Math.cos(az) * ce, Math.sin(haut)], P = [0, J.sol[2], 0], lum = (inc, t) => { inc *= Math.PI / 180; t = t * Math.PI / 180 + az - Math.PI / 4; return [Math.sin(inc) * Math.sin(t), -Math.sin(inc) * Math.cos(t), Math.cos(inc)]; }, l1 = lum(48, -28), l2 = lum(60, 150);
-      const vue = vueDe(P, d, J.ortho / 2 * (1 + (J.recul || .3) * Math.min(1, Math.max(Math.abs(Math.sin(tour / 2)) * 2.6, Math.abs(haut - Math.PI / 6) * 1.5))), J.centre[0] * (1 + Math.cos(tour)) / 2, J.centre[1] * ce / Math.cos(Math.PI / 6)), vO = vueDe(P, l1, 2.2, 0, .5), vO2 = vueDe(P, l2, 2.2, 0, .5);
-      g.bindFramebuffer(g.FRAMEBUFFER, cOmbre); g.viewport(0, 0, 512, 512); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, null); g.clear(g.DEPTH_BUFFER_BIT); g.useProgram(ombrage.p); g.uniformMatrix4fv(ombrage.u.vue, false, vO); passe(ombrage, S, C); g.viewport(512, 0, 512, 512); g.uniformMatrix4fv(ombrage.u.vue, false, vO2); passe(ombrage, S, C);
-      g.bindFramebuffer(g.FRAMEBUFFER, cible); g.viewport(0, 0, T, T); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); g.useProgram(dessin.p); const u = dessin.u; g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, tOmbre); g.uniform1i(u.ombre, 1); g.uniformMatrix4fv(u.vue, false, vue); g.uniformMatrix4fv(u.vueOmbre, false, vO); g.uniformMatrix4fv(u.vueOmbre2, false, vO2); g.uniform3fv(u.cle, l1); g.uniform3fv(u.contre, l2); g.uniform3fv(u.oeil, d); g.uniform1i(u.femme, sexe === 'f' ? 1 : 0); passe(dessin, S, C);
+      const J = S.J, az = J.az * Math.PI / 180 + tour, ce = Math.cos(haut);
+      vOeil[0] = Math.sin(az) * ce; vOeil[1] = -Math.cos(az) * ce; vOeil[2] = Math.sin(haut);
+      vP[0] = 0; vP[1] = J.sol[2]; vP[2] = 0;
+      lum(vL1, 48, -28, az); lum(vL2, 60, 150, az);
+      vueDe(mVue, vP, vOeil, J.ortho / 2 * (1 + (J.recul || .3) * Math.min(1, Math.max(Math.abs(Math.sin(tour / 2)) * 2.6, Math.abs(haut - Math.PI / 6) * 1.5))), J.centre[0] * (1 + Math.cos(tour)) / 2, J.centre[1] * ce / Math.cos(Math.PI / 6));
+      vueDe(mOmbre, vP, vL1, 2.2, 0, .5); vueDe(mOmbre2, vP, vL2, 2.2, 0, .5);
+      g.bindFramebuffer(g.FRAMEBUFFER, cOmbre); g.viewport(0, 0, 512, 512); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, null); g.clear(g.DEPTH_BUFFER_BIT); g.useProgram(ombrage.p); g.uniformMatrix4fv(ombrage.u.vue, false, mOmbre); passe(ombrage, S, C); g.viewport(512, 0, 512, 512); g.uniformMatrix4fv(ombrage.u.vue, false, mOmbre2); passe(ombrage, S, C);
+      g.bindFramebuffer(g.FRAMEBUFFER, cible); g.viewport(0, 0, T, T); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); g.useProgram(dessin.p); const u = dessin.u; g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, tOmbre); g.uniform1i(u.ombre, 1); g.uniformMatrix4fv(u.vue, false, mVue); g.uniformMatrix4fv(u.vueOmbre, false, mOmbre); g.uniformMatrix4fv(u.vueOmbre2, false, mOmbre2); g.uniform3fv(u.cle, vL1); g.uniform3fv(u.contre, vL2); g.uniform3fv(u.oeil, vOeil); g.uniform1i(u.femme, sexe === 'f' ? 1 : 0); passe(dessin, S, C);
       g.readBuffer(g.COLOR_ATTACHMENT0); g.readPixels(0, 0, T, T, g.RGBA, g.UNSIGNED_BYTE, a); g.readBuffer(g.COLOR_ATTACHMENT1); g.readPixels(0, 0, T, T, g.RGBA, g.UNSIGNED_BYTE, b); if (g.isContextLost()) { vivant = false; return false; }
       composer(S); ctx.putImageData(im, 0, 0); return true;
     }
@@ -227,7 +304,7 @@ void main() {
       for (let p = 0; p < N2; p++) { if (!F[p]) { Q[p] = 0; continue; } const z = F[p] === 6 ? S.regles[I[p]] : FAM[F[p]]; if (z.fixe !== undefined) { Q[p] = z.base + z.fixe; continue; } let k = 0; while (k < z.s.length && E[p] >= z.s[k]) k++; Q[p] = z.base + k; }
       miettes();
       /* contours : le pixel situé derrière devient noir */
-      bord.fill(0); const hum = (k) => k >= 1 && k < MATERIEL && k !== SOL;
+      bord.fill(0);
       for (let y = 0; y < t; y++) for (let x = 0; x < t; x++) {
         const p = y * t + x, c = cab[I[p]], i = c ? 0 : I[p], d = c ? 99 : D[p];
         for (let v = 0; v < 4; v++) {
@@ -235,17 +312,52 @@ void main() {
           if (j !== i) { if (i === 0 || i === SOL && pas > 0 || (hum(i) || hum(j)) && pas > .022 && !(i <= 2 && j <= 2) || i >= MATERIEL && j >= MATERIEL && pas > .05 || (i === 5 && j === 6 || i === 6 && j === 5) && pas > 0) bord[p] = 1; } else if (i !== SOL && pas > .055) bord[p] = 1;
         }
       }
-      vu.fill(0); for (let p = 0; p < N2; p++) if (bord[p] && !vu[p]) { const L = [p]; vu[p] = 1; for (let k = 0; k < L.length; k++) autour(L[k], (u) => { if (bord[u] && !vu[u]) { vu[u] = 1; L.push(u); } }); if (L.length < 5) for (const u of L) bord[u] = 0; }
+      vu.fill(0);
+      for (let p = 0; p < N2; p++) if (bord[p] && !vu[p]) {
+        let deb = 0, fin = 0; file[fin++] = p; vu[p] = 1;
+        while (deb < fin) {
+          const c = file[deb++], y0 = c / t | 0, x0 = c - y0 * t;
+          const yMin = y0 > 0 ? y0 - 1 : 0, yMax = y0 + 1 < t ? y0 + 1 : t - 1;
+          const xMin = x0 > 0 ? x0 - 1 : 0, xMax = x0 + 1 < t ? x0 + 1 : t - 1;
+          for (let y = yMin; y <= yMax; y++) {
+            const row = y * t;
+            for (let x = xMin; x <= xMax; x++) { const u = row + x; if (bord[u] && !vu[u]) { vu[u] = 1; file[fin++] = u; } }
+          }
+        }
+        if (fin < 5) for (let k = 0; k < fin; k++) bord[file[k]] = 0;
+      }
       const o = im.data; for (let p = 0; p < N2; p++) { const q = p * 4; if (bord[p] || F[p]) { const c = bord[p] ? NOIR : cab[I[p]] ? FIL : PAL[Q[p]]; o[q] = c[0]; o[q + 1] = c[1]; o[q + 2] = c[2]; o[q + 3] = 255; } else o[q] = o[q + 1] = o[q + 2] = o[q + 3] = 0; }
     }
-    const autour = (p, f) => { const y0 = p / T | 0, x0 = p % T; for (let y = Math.max(0, y0 - 1); y < Math.min(T, y0 + 2); y++) for (let x = Math.max(0, x0 - 1); x < Math.min(T, x0 + 2); x++) f(y * T + x); };
     /* points isolés d'un autre ton sur le sol et le matériel : repris au ton voisin */
     function miettes() {
       for (let p = 0; p < N2; p++) vu[p] = I[p] !== SOL && I[p] < MATERIEL ? 1 : 0;
-      for (let p = 0; p < N2; p++) if (!vu[p]) { const L = [p], i = I[p], q = Q[p], B = new Map(); vu[p] = 1; for (let k = 0; k < L.length; k++) autour(L[k], (u) => { if (I[u] !== i) return; if (Q[u] === q) { if (!vu[u]) { vu[u] = 1; L.push(u); } } else B.set(Q[u], (B.get(Q[u]) || 0) + 1); }); if (L.length < 5 && B.size) { let m = 0, c = q; for (const [k, v] of B) if (v > m) { m = v; c = k; } for (const u of L) Q[u] = c; } }
+      for (let p = 0; p < N2; p++) if (!vu[p]) {
+        let deb = 0, fin = 0, nt = 0; const i = I[p], q = Q[p];
+        file[fin++] = p; vu[p] = 1;
+        while (deb < fin) {
+          const c = file[deb++], y0 = c / T | 0, x0 = c - y0 * T;
+          const yMin = y0 > 0 ? y0 - 1 : 0, yMax = y0 + 1 < T ? y0 + 1 : T - 1;
+          const xMin = x0 > 0 ? x0 - 1 : 0, xMax = x0 + 1 < T ? x0 + 1 : T - 1;
+          for (let y = yMin; y <= yMax; y++) {
+            const row = y * T;
+            for (let x = xMin; x <= xMax; x++) {
+              const u = row + x; if (I[u] !== i) continue;
+              const qu = Q[u];
+              if (qu === q) { if (!vu[u]) { vu[u] = 1; file[fin++] = u; } }
+              else { if (compte[qu] === 0) touches[nt++] = qu; compte[qu]++; }
+            }
+          }
+        }
+        if (fin < 5 && nt > 0) {
+          let m = 0, best = q;
+          for (let k = 0; k < nt; k++) { const tone = touches[k], v = compte[tone]; if (v > m) { m = v; best = tone; } }
+          for (let k = 0; k < fin; k++) Q[file[k]] = best;
+        }
+        for (let k = 0; k < nt; k++) compte[touches[k]] = 0;
+      }
     }
     const info = (exo, sexe) => { const S = scenes.get(cle(exo, sexe)); return S ? { images: S.n, boucle: !!S.J.boucle, duree: S.J.duree, tire: !!S.J.tire, nom: S.J.nom } : null; };
-    return { charger, dessiner, info, pret: (exo, sexe) => vivant && scenes.has(cle(exo, sexe)) && !!corps[sexe], get vivant() { return vivant; }, essai: { I, F, E, bord, scenes } };
+    return { charger, dessiner, info, pret: (exo, sexe) => vivant && scenes.has(cle(exo, sexe)) && !!corps[sexe], get vivant() { return vivant; }, essai: { I, F, E, Q, bord, scenes } };
   }
   return { creer, TAILLE: T };
 })();
