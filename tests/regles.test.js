@@ -165,3 +165,12 @@ test('durée tapée : un chiffre après la virgule est une fraction de minute, d
 });
 
 test('« Tapis incliné » propose la marche inclinée sur tapis en premier', () => { for (const n of ['Tapis incliné', 'Marche inclinée', 'Incline treadmill']) { const q = I.reconnaitre(n); ok.equal(q.id || q.sug[0], 'tapis_incl', n); } });
+
+test('animations réduites : valeur par défaut et conservation dans la sauvegarde', () => {
+  ok.equal(L.REGLAGES.calme, false);
+  ok.equal(L.lireSauvegarde(JSON.stringify({ hist: [] })).reg.calme, false);
+  ok.equal(L.lireSauvegarde(JSON.stringify({ hist: [], reg: { calme: true } })).reg.calme, true);
+  ok.equal(L.lireSauvegarde(JSON.stringify({ hist: [], reg: { calme: false } })).reg.calme, false);
+  const bad = L.lireSauvegarde(JSON.stringify({ hist: [], reg: { calme: 'oui' } }));
+  ok.equal(bad.reg.calme, false); ok.equal(bad.ecarte.reglages, 1);
+});

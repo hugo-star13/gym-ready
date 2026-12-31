@@ -18,7 +18,7 @@ const EncartFin = (() => {
   }
   function montrer({ avant, apres }) {
     if (finir) return Promise.resolve();
-    const calme = matchMedia('(prefers-reduced-motion:reduce)').matches;
+    const calme = typeof estCalme === 'function' ? estCalme() : !!(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
     d = document.createElement('dialog'); d.className = 'encart-fin'; d.setAttribute('aria-labelledby', 'ef-t'); d.setAttribute('aria-describedby', 'ef-d');
     /* le lecteur d'écran a tout de suite le résultat final ; ce qui bouge lui est caché */
     d.innerHTML = `<div class="ef"><h2 id="ef-t">${L`Séance terminée`}</h2><p id="ef-d" class="ef-lu">${L`Cette semaine`}${DP}${semaine(apres)}. ${L`Ton streak`}${DP}${apres.semaines} ${unite(apres.semaines)}. ${phrase(apres)}.</p>

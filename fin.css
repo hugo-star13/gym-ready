@@ -20,4 +20,5 @@
 @media(max-height:600px){.ef{padding-block:16px}.ef-barre{margin:8px 0 4px}}
 @media(max-width:309px){.ef-barre{--g:1}}
 @media(prefers-reduced-motion:reduce){.encart-fin,.encart-fin::backdrop,.encart-fin *{animation:none!important}}
+.calme .encart-fin,.calme .encart-fin::backdrop,.calme .encart-fin *{animation:none!important}
 @media(max-width:340px){.ef h2{font-size:22px}.ef-streak span{white-space:nowrap}.ef-streak b{font-size:14px;white-space:nowrap}}

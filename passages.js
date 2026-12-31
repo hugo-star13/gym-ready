@@ -83,7 +83,7 @@ function blocs() {
 }
 /* une fenêtre qui se ferme redescend au lieu de disparaître */
 function rangerFeuille(d) {
-  if (calme || d.hidden || document.hidden || !d.animate) return;
+  if (estCalme() || d.hidden || document.hidden || !d.animate) return;
   const c = d.cloneNode(true); c.id = ''; c.className = 'voile'; c.inert = true; c.querySelectorAll('[id]').forEach((e) => e.removeAttribute('id')); document.body.append(c);
   c.firstElementChild.animate([{ transform: 'none' }, { transform: 'translateY(100%)' }], { duration: 190, easing: 'cubic-bezier(.4,0,.7,.6)', fill: 'both' }); c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 190, fill: 'both' }); setTimeout(() => c.remove(), 200);
 }

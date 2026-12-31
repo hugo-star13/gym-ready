@@ -1,5 +1,5 @@
 /* Règles du programme, sans interface : testables seules. */
-const REGLAGES = { sexe:'h', barre:2.5, haltere:1, machine:5, aide:2.5, poids:0, nom:'', ech:true, son:true, fort:false, eveil:true };
+const REGLAGES = { sexe:'h', barre:2.5, haltere:1, machine:5, aide:2.5, poids:0, nom:'', ech:true, son:true, fort:false, eveil:true, calme:false };
 const PLATES = [25,20,15,10,5,2.5,1.25];
 const BARRE = 20;
 const r2 = (n) => Math.round(n * 100) / 100;
@@ -119,7 +119,7 @@ function lireSauvegarde(txt){
     const y = { sid:h.sid, n:PGS().propre(h.n, 18) || L`Séance importée`, t:h.t, dur: temps(h.dur, 1e6) ? h.dur : 0 }; for (const k of ['tw','tp']) if (temps(h[k], 1e6)) y[k] = h[k]; if (num(h.pv, 1, 7)) y.pv = Math.round(h.pv); y.ex = ex; if (/^[a-z0-9]{2,20}$/.test(h.pg)) y.pg = h.pg; if (h.f === 2) y.f = 2; hist.push(y);
   }
   const g = Object.assign({}, REGLAGES), q = o.reg || {}, reg = (k, ok) => { if (ok) g[k] = q[k]; else if (q[k] != null && q[k] !== REGLAGES[k]) E.reglages++; };
-  reg('sexe', q.sexe === 'f' || q.sexe === 'h'); for (const k of ['barre','haltere','machine','aide']) reg(k, num(q[k], .5, 20)); reg('poids', num(q.poids, 30, 250)); g.nom = PGS().propre(q.nom, 20); for (const k of ['ech','son','fort','eveil']) reg(k, typeof q[k] === 'boolean');
+  reg('sexe', q.sexe === 'f' || q.sexe === 'h'); for (const k of ['barre','haltere','machine','aide']) reg(k, num(q[k], .5, 20)); reg('poids', num(q.poids, 30, 250)); g.nom = PGS().propre(q.nom, 20); for (const k of ['ech','son','fort','eveil','calme']) reg(k, typeof q[k] === 'boolean');
   return { hist: ranger(migrer(hist, X).sort((a, b) => a.t - b.t)), reg: g, ecarte: E };
 }
 /* avant la 0.1.8, élastique et saut sur caisse se notaient en kilos : ces kilos sont mis de côté (kga), pour ne pas les lire comme un niveau ou des centimètres.

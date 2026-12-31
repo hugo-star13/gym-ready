@@ -107,6 +107,7 @@ i.pt{width:16px;height:16px;border-radius:50%;background:var(--c);flex:none}
 .feuille ol{padding-left:22px;line-height:1.45;margin:0 0 8px}.feuille li{margin-bottom:6px;padding-left:4px}
 @media (max-width:374px){.tete h1{font-size:30px;white-space:nowrap}.tete .dr small{font-size:14px;white-space:nowrap}.vis{grid-template-columns:120px minmax(0,1fr)}.vis img{width:120px}.avant b{font-size:17px}.bande h1{font-size:30px}.champ input{font-size:32px}.compte button{width:44px}.tr,.tp{font-size:14px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.calme *{transition:none!important;animation:none!important}
 .encours{font-weight:600;color:var(--gris)}.encours b{font-weight:800;font-variant-numeric:tabular-nums}
 .depuis{text-align:center;padding-top:8px;font-weight:550;color:var(--gris)}.depuis b{color:var(--texte);font-weight:750;font-variant-numeric:tabular-nums}
 .temps{padding:16px 20px 14px;border-bottom:1px solid var(--trait)}.barre{display:flex;height:16px;border-radius:4px;overflow:hidden;background:var(--trait)}.barre i{min-width:0}.temps .t{background:var(--c)}.temps .p{background:var(--plein)}
