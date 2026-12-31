@@ -32,6 +32,15 @@ test('hors ligne : même version partout, tous les fichiers de la page sont gard
   const sw = lire('sw.js'), v = /VERSION = '([\d.]+)'/.exec(sw)[1]; ok.equal(v, /VERSION = '([\d.]+)'/.exec(lire('app.js'))[1]); const l = eval(/FICHIERS = (\[.*?\]);/s.exec(sw)[1]);
   for (const f of l) if (f !== './') ok.ok(fs.existsSync(path.join(R, f)), f); for (const m of lire('index.html').matchAll(/(?:src|href)="([^"]+)"/g)) ok.ok(l.includes(m[1]), m[1]);
 });
+test('sécurité : politique CSP stricte dans index.html et aucun script en ligne', () => {
+  const html = lire('index.html'), csp = /<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)"/i.exec(html);
+  ok.ok(csp, 'balise meta Content-Security-Policy absente');
+  ok.match(csp[1], /(?:^|;\s*)script-src 'self'(?:;|$)/);
+  ok.doesNotMatch(csp[1], /frame-ancestors/i);
+  const scripts = [...html.matchAll(/<script\b([^>]*)>/gi)];
+  ok.ok(scripts.length > 0);
+  for (const [, attrs] of scripts) ok.match(attrs, /\bsrc="[^"]+"/i, 'script en ligne interdit');
+});
 test('série faite en avance : on finit l’exercice avant de passer au suivant', () => {
   const f = (...l) => ({ data: [l.map((done) => ({ done: !!done }))] });
   ok.deepEqual(L.suivante([f(1, 0, 1), f(0, 0)], 0, 0, 2), { s: 0, x: 0, i: 1, done: false });
