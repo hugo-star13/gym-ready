@@ -482,7 +482,20 @@ t: {
 "Astuce : fais glisser un doigt sur le personnage pour le voir sous un autre angle.":"Tip: drag a finger across the character to see it from another angle.",
 "Le personnage reste à l’angle où tu le laisses et s’incline dans la fiche technique ; sur l’accueil, il ne se tourne plus.":"The character stays at the angle you leave it and can be tilted on the technique sheet; on the home screen it no longer turns.",
 "L’app compte cet exercice autrement : objectif à vérifier":"The app counts this exercise differently: check the target",
-"Deux exercices qui ne comptent pas la même chose ne s’enchaînent pas : exercices séparés, objectif du deuxième à vérifier":"Two exercises that don’t count the same thing can’t be chained: they are kept separate, check the second target",
+"Dégressive":"Drop set",
+"Échec":"Failure",
+"Normale":"Normal",
+"Type de série":"Set type",
+"en circuit":"as a circuit",
+"Série d’échauffement : enregistrée dans l’historique, exclue des progrès.":"Warm-up set: saved in history, excluded from progress.",
+"Série dégressive : baisse la charge et enchaîne sans repos.":"Drop set: lower the weight and continue with no rest.",
+"Ajouter une dégressive":"Add drop set",
+"circuit, repos {0}":"circuit, rest {0}",
+"En circuit":"Circuit",
+"Circuit":"Circuit",
+"Superset":"Superset",
+"Enchaîner avec {0}":"Chain with {0}",
+"Ajouter un exercice au circuit":"Add an exercise to the circuit",
 "Aide donnée par la machine : plus elle est grande, plus c’est facile":"Assistance from the machine: the higher it is, the easier",
 "Charge indiquée par la machine":"Load shown by the machine",
 "Charge indiquée sur la pile de la poulie":"Load shown on the cable stack",
@@ -3797,6 +3810,7 @@ Exact shape:
           "echauffement": false,
           "degressive": false,
           "superset": null,
+          "groupe": null,
           "note": ""
         }
       ]
@@ -3820,12 +3834,12 @@ Rules:
 - "allure": for running only, the target pace in minutes per kilometre, written "5:30", otherwise null. “30 min at 5:30/km” gives "unite": "secondes", min and max 1800, "allure": "5:30". A speed in km/h is converted into a pace.
 - Intervals such as “8 × 500 m” make eight sets of 500 m, with the recovery in "pause". A cardio warm-up or cool-down is an exercise with a single set.
 - Reps “per leg” or “per arm”: write the reps for one side only, with “Each side” in "note".
-- "series" (sets): one element per working set, ${LIM.series} at most, with "min" and "max" in the chosen unit. “3x10” gives { "min": 10, "max": 10 } three times. “To the max” gives { "min": 1, "max": 30 }, with “Max reps” in "note". Don't count warm-up sets.
+- "series" (sets): one element per set, ${LIM.series} at most, with "min" and "max" in the chosen unit, and optional "type" ("w" warm-up, "d" drop set, "f" failure). “3x10” gives { "min": 10, "max": 10 } three times. “To the max” gives { "min": 1, "max": 30 }, with “Max reps” in "note".
 - "pause" (rest): in seconds, from 0 to 600. If it isn't given, put 90 and say so in "remarques".
 - "charge" (weight): "meme" (same weight on every set), "lourd_puis_leger" (heavy first, then lighter) or "croissante" (heavier every set). Put "meme" if nothing is said.
 - "echauffement": true if warm-up sets are planned before this exercise.
-- "degressive": true if the last set is a drop set.
-- "superset": null, or { "nom": "...", "texte_origine": "...", "materiel": "...", "muscle": "..." } for the second exercise done with no rest in between. It follows the same sets and reps, and doesn't appear a second time in "exercices". From three exercises in a row, or if their reps differ, write them separately and say so in "remarques".
+- "degressive": true if the set is followed by drop sets.
+- "groupe": null, or the same short code (e.g. "A", "B") on 2, 3 or more consecutive exercises chained as a superset or circuit with no rest in between (even if their reps or units differ). "superset" is still accepted for 2 identical exercises.
 - "note": 60 characters at most. Put the tempo, RPE or planned weight there if there is one.
 - Weights: the app doesn't import any weight as a number. If my program plans one, write it in "note" and say what it counts. Plate-loaded machine: the plates on one side only (“40 kg per side”); if my program says it is the total of the plates, halve it. Dumbbells or kettlebells: the weight of one. Barbell: the total, bar included. If my program doesn't say, copy the number unchanged.
 - "jour": a day of the week in lowercase, or null.

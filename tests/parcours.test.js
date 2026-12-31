@@ -95,3 +95,66 @@ test('alerte de charge restée ouverte 48 h : « Oui » ne valide pas, la questi
     ok.deepEqual(erreurs, []); await c.close();
   }
 });
+
+test('types de série W/D/F, 3 drops sur la 1re série et correction historique', async (t) => {
+  if (saute) return t.skip(saute);
+  const { c, g, appui, lire, demarrer, erreurs } = await ouvrirApp();
+  const val = async (kg) => {
+    if (await g.locator('[data-a=finpause]').count()) await appui('[data-a=finpause]');
+    else if (await g.locator('[data-a=commencer]').count()) await appui('[data-a=commencer]');
+    await g.fill('#kg', String(kg)); await g.clock.fastForward(40000); await appui('[data-a=valider]');
+  };
+  await demarrer();
+  await appui('[data-a=commencer]');
+  await appui('.panneau [data-a=typeset]'); /* N -> W */
+  await val(20);
+  await val(40);
+  for (const kg of [30, 25, 20]) {
+    if (await g.locator('[data-a=finpause]').count()) await appui('[data-a=finpause]');
+    await appui('[data-a=ajdrop]');
+    await val(kg);
+  }
+  if (await g.locator('[data-a=finpause]').count()) await appui('[data-a=finpause]');
+  await appui('.panneau [data-a=typeset]'); await appui('.panneau [data-a=typeset]'); await appui('.panneau [data-a=typeset]'); /* N -> W -> D -> F */
+  await val(40);
+  if (await g.locator('.encart-fin[open]').count()) await appui('.encart-fin button >> nth=-1');
+  else { await appui('[data-a=finir]'); await appui('#modale [data-a=mok]'); }
+  let h = (await lire()).hist[0];
+  ok.deepEqual(h.ex[0].s.map((s) => s.t || 'n'), ['w', 'n', 'd', 'd', 'd', 'f']);
+  await appui('[data-a=hcorr]'); await appui('[data-a=htype]'); await appui('[data-a=htype]'); await appui('[data-a=henr]');
+  h = (await lire()).hist[0];
+  ok.equal(h.ex[0].s[0].t, 'f');
+  ok.deepEqual(erreurs, []); await c.close();
+});
+
+test('circuit de 3 exercices mixtes dans l’éditeur puis en séance', async (t) => {
+  if (saute) return t.skip(saute);
+  const { c, g, appui, lire, erreurs } = await ouvrirApp();
+  await appui('[data-a=nav][data-v=prog]');
+  await appui('[data-a=creerprog]');
+  await appui('[data-a=prendreE][data-v=couche]');
+  await g.locator('input').first().fill('Planche avant-bras'); await g.clock.runFor(200);
+  await appui('[data-a=prendreE][data-v=planche]');
+  await g.locator('input').first().fill('Rowing barre'); await g.clock.runFor(200);
+  await appui('[data-a=prendreE]');
+  await appui('[data-a=ajsel]');
+  await appui('[data-a=placeE]'); await appui('[data-a=lier]'); await appui('[data-a=lier]'); await appui('[data-a=remonter]');
+  await appui('[data-a=finiS]');
+  if (await g.locator('[data-a=utiliser]').count()) await appui('[data-a=utiliser]');
+  await appui('[data-a=nav][data-v=acc]');
+  await appui('[data-a=demarrer], [data-a=voir]');
+  if (await g.locator('[data-a=demarrer]').count()) await appui('[data-a=demarrer]');
+  if (await g.locator('[data-a=passerech]').count()) await appui('[data-a=passerech]');
+  if (await g.locator('[data-a=commencer]').count()) await appui('[data-a=commencer]');
+  for (let i = 0; i < 3; i++) {
+    if (await g.locator('#kg').count()) await g.fill('#kg', '20');
+    await g.clock.fastForward(40000); await appui('[data-a=valider]');
+    if (i < 2) ok.equal(await g.locator('[data-a=finpause]').count(), 0);
+    else ok.equal(await g.locator('[data-a=finpause]').count(), 1);
+  }
+  await appui('[data-a=finpause]');
+  await appui('[data-a=finir]'); await appui('#modale [data-a=mok]');
+  const h = (await lire()).hist[0];
+  ok.equal(h.ex.length, 3);
+  ok.deepEqual(erreurs, []); await c.close();
+});

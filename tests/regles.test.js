@@ -81,8 +81,8 @@ test('aucune balise importée', () => {
 });
 test('programme construit : conforme à la sauvegarde, identifiants neufs, supersets et secondes', () => {
   const d = Object.keys(EX).find((k) => EX[k].d), nd = EX[d].n, r = I.analyser(progI([ex('Dips aux barres parallèles', { superset: { nom: 'Développé couché haltères' }, degressive: true }), ex(nd, { echauffement: true }), ex(nd, { unite: 'secondes', series: [{ min: 30, max: 45 }] }), ex('Dips aux barres parallèles', { superset: { nom: nd } })])); ok.equal(I.aChoisir(r), 0);
-  const c = I.construire(r), l = c.seances[0].places; ok.equal(l.length, 5); ok.ok(l[0].ss && !l[0].fin); ok.deepEqual(l[1].s[0], [20, 40]); ok.equal(l[1].warm, 0); ok.deepEqual(l[2].s, [[30, 45]]); ok.equal(l[3].ss, ''); ok.equal(l[4].id, d); ok.ok(r.seances[0].ex.filter((e) => I.ecartsI(e).length).length === 3);
-  ok.equal(new Set(l.map((q) => q.k)).size, 5); ok.deepEqual(P.lireProgrammes(JSON.parse(JSON.stringify({ progs: [c] }))).progs[0], c); P.installerProgrammes([c], c.id); ok.equal(P.SEANCES[0].slots.length, 5); P.installerProgrammes([], 'base');
+  const c = I.construire(r), l = c.seances[0].places; ok.equal(l.length, 5); ok.ok(l[0].ss && l[0].fin === 'drop'); ok.deepEqual(l[1].s[0], [20, 40]); ok.equal(l[1].warm, 0); ok.deepEqual(l[2].s, [[30, 45]]); ok.equal(l[3].ss, ''); ok.equal(l[4].id, d); ok.ok(l[3].groupe && l[3].groupe === l[4].groupe); ok.equal(r.seances[0].ex.filter((e) => I.ecartsI(e).length).length, 1);
+  ok.equal(new Set(l.map((q) => q.k)).size, 5); ok.deepEqual(P.lireProgrammes(JSON.parse(JSON.stringify({ progs: [c] }))).progs[0], c); P.installerProgrammes([c], c.id); ok.equal(P.SEANCES[0].slots.length, 4); ok.equal(P.SEANCES[0].slots[3].exos.length, 2); P.installerProgrammes([], 'base');
 });
 test('fiche en secondes gardée dans la sauvegarde', () => { const q = P.lireProgrammes({ exos: { xabcdef: { n: 'L-sit', c: 'lest', mu: 'abdos', d: 1 }, xabcdeg: { n: 'B', c: 'lest', mu: 'abdos', d: 'x' } } }).exos; ok.equal(q.xabcdef.d, 1); ok.ok(!('d' in q.xabcdeg)); });
 test('noms d’usage, français et anglais : reconnus ou proposés, jamais confondus', () => {
@@ -140,7 +140,7 @@ test('version 2 : distances, temps, calories, hauteur, élastique, côtés et pa
     ok.equal(I.aChoisir(r), 0); const c = I.construire(r), l = c.seances[0].places;
     ok.deepEqual(l.slice(0, 4).map((q) => [q.u, q.s[0][0], q.int]), [['m', 500, 7], [undefined, 1200, undefined], ['m', 1500, undefined], ['cal', 15, undefined]]);
     ok.deepEqual([l[4].kg0, l[4].int, l[4].u], [60, undefined, undefined]); ok.deepEqual([l[5].kg0, l[5].cote, l[5].pb], [4, 'alterne', 2]);
-    ok.deepEqual([l[6].mode, l[6].warm, l[6].fin, l[6].ss, l[7].id], ['class', 0, '', '', 'tstbox']); /* mètres et reps ne s’enchaînent pas */
+    ok.deepEqual([l[6].mode, l[6].warm, l[6].fin, l[6].ss, l[7].id], ['class', 0, '', '', 'tstbox']); ok.ok(l[6].groupe && l[6].groupe === l[7].groupe); /* mètres et reps s’enchaînent en circuit */
     ok.deepEqual([l[8].id, l[8].s[0]], [I.reconnaitre('Dips aux barres parallèles').id, [8, 12]]); ok.ok(I.ecartsI(r.seances[0].ex[7]).length);
     ok.deepEqual(P.lireProgrammes(JSON.parse(JSON.stringify({ progs: [c] }))).progs[0], c, 'gardé dans la sauvegarde');
     P.installerProgrammes([c], c.id); ok.equal(P.SEANCES[0].slots[0].u, 'm'); P.installerProgrammes([], 'base');
@@ -165,3 +165,86 @@ test('durée tapée : un chiffre après la virgule est une fraction de minute, d
 });
 
 test('« Tapis incliné » propose la marche inclinée sur tapis en premier', () => { for (const n of ['Tapis incliné', 'Marche inclinée', 'Incline treadmill']) { const q = I.reconnaitre(n); ok.equal(q.id || q.sug[0], 'tapis_incl', n); } });
+
+test('types de série (W, D, F, N) : exclus de conseil, classeOk et parMuscle sauf F', () => {
+  const sl = place(3, 8, 12);
+  const s = [{ kg: 20, reps: 10, t: 'w' }, { kg: 40, reps: 5, t: 'w' }, { kg: 60, reps: 10 }, { kg: 60, reps: 10 }, { kg: 60, reps: 10, t: 'f' }, { kg: 45, reps: 8, t: 'd' }, { kg: 35, reps: 10, t: 'd' }, { kg: 25, reps: 12, t: 'd' }];
+  ok.equal(L.classeOk(sl, s), true);
+  const c = L.conseil(sl, 'barre', s, 0, G);
+  ok.deepEqual([c.kg, c.up], [62.5, true]);
+  ok.equal(L.conseil(sl, 'barre', [{ kg: 20, reps: 10, t: 'w' }, { kg: 40, reps: 8, t: 'd' }], 0, G), null);
+  const m = L.parMuscle([{ id: 'couche', s }], { couche: { p: ['pec'], s: ['triceps'] } });
+  ok.deepEqual(m, { pec: { d: 3, i: 0 }, triceps: { d: 0, i: 3 } });
+});
+
+test('ordre et suivante : circuit à 3 exercices et dégressives enchaînées', () => {
+  const sl3 = { data: [[{ done: false }, { done: false }], [{ done: false }, { done: false }], [{ done: false }, { done: false }]] };
+  ok.deepEqual(L.ordre(sl3), [{ x: 0, i: 0 }, { x: 1, i: 0 }, { x: 2, i: 0 }, { x: 0, i: 1 }, { x: 1, i: 1 }, { x: 2, i: 1 }]);
+  sl3.data[0][0].done = true;
+  ok.deepEqual(L.suivante([sl3], 0, 0, 0), { s: 0, x: 1, i: 0, done: false });
+  sl3.data[1][0].done = true;
+  ok.deepEqual(L.suivante([sl3], 0, 1, 0), { s: 0, x: 2, i: 0, done: false });
+  sl3.data[2][0].done = true;
+  ok.deepEqual(L.suivante([sl3], 0, 2, 0), { s: 0, x: 0, i: 1, done: false });
+  /* dégressives après la série 1 du premier exercice : faites tout de suite avant le deuxième exercice */
+  const slDrop = { data: [[{ done: false }, { done: false, t: 'd' }, { done: false, t: 'd' }, { done: false }], [{ done: false }, { done: false }], [{ done: false }, { done: false }]] };
+  ok.deepEqual(L.ordre(slDrop), [{ x: 0, i: 0 }, { x: 0, i: 1 }, { x: 0, i: 2 }, { x: 1, i: 0 }, { x: 2, i: 0 }, { x: 0, i: 3 }, { x: 1, i: 1 }, { x: 2, i: 1 }]);
+});
+
+test('import IA : circuit de 3 exercices à unités mixtes, tags par série et dégressive en superset', () => {
+  const r = I.analyser(progI([
+    ex('Pompes', { groupe: 'A', degressive: true, series: [{ min: 10, max: 12, type: 'w' }, { min: 10, max: 12 }, { min: 10, max: 12, type: 'f' }] }),
+    ex('Rowing haltère à un bras', { groupe: 'A', series: [{ min: 10, max: 12 }, { min: 10, max: 12 }] }),
+    ex('Planche avant-bras', { groupe: 'A', unite: 'secondes', series: [{ min: 30, max: 45 }, { min: 30, max: 45 }] })
+  ], { version: 2 }));
+  ok.equal(I.aChoisir(r), 0);
+  const c = I.construire(r), pl = c.seances[0].places;
+  ok.equal(pl.length, 3);
+  ok.ok(pl.every((q) => q.groupe === 'ga'));
+  ok.equal(pl[0].fin, 'drop');
+  ok.deepEqual(pl[0].st, ['w', '', 'f']);
+  P.installerProgrammes([c], c.id);
+  ok.equal(P.SEANCES[0].slots.length, 1);
+  ok.equal(P.SEANCES[0].slots[0].exos.length, 3);
+  ok.deepEqual(P.SEANCES[0].slots[0].exos.map((m) => P.uniteDe(EX[m.alt[0]], m.u)), ['reps', 'reps', 's']);
+  P.installerProgrammes([], 'base');
+});
+
+test('sauvegarde aller-retour : tags t, circuits groupe, anciens ss et anciennes dégressives a.d', () => {
+  const brut = {
+    hist: [{
+      sid: 's1', n: 'Circuit', t: 1e12, dur: 1200, f: 2,
+      ex: [{
+        id: 'couche', k: 'k1', o: [8, 12],
+        s: [
+          { kg: 20, reps: 10, t: 'w' },
+          { kg: 60, reps: 10 },
+          { kg: 60, reps: 10, t: 'f', d: [{ kg: 45, reps: 8 }] },
+          { kg: 40, reps: 12, t: 'd' },
+          { kg: 60, reps: 10, t: 'invalid' }
+        ]
+      }]
+    }],
+    progs: [{
+      id: 'p1', n: 'Circuits',
+      seances: [{
+        id: 's1', n: 'Haut', j: 1,
+        places: [
+          { k: 'k1', id: 'pompe', s: [[10, 12], [10, 12]], r: 60, mode: 'class', note: '', warm: 0, fin: 'drop', ss: '', groupe: 'ga', st: ['w', 'f'] },
+          { k: 'k2', id: 'rowing_halt', s: [[10, 12], [10, 12]], r: 60, mode: 'class', note: '', warm: 0, fin: '', ss: '', groupe: 'ga' },
+          { k: 'k3', id: 'planche', s: [[30, 45], [30, 45]], r: 60, mode: 'class', note: '', warm: 0, fin: '', ss: '', groupe: 'ga' },
+          { k: 'k4', id: 'dips', s: [[8, 12]], r: 90, mode: 'class', note: '', warm: 0, fin: 'drop', ss: 'couche_h' }
+        ]
+      }]
+    }]
+  };
+  const h = L.lireSauvegarde(JSON.stringify(brut));
+  const sets = h.hist[0].ex[0].s;
+  ok.deepEqual(sets.map((q) => q.t), ['w', undefined, 'f', 'd', undefined]);
+  ok.deepEqual(sets[2].d, [{ kg: 45, reps: 8 }]);
+  const pr = P.lireProgrammes(JSON.parse(JSON.stringify(brut))).progs[0].seances[0].places;
+  ok.deepEqual(pr.map((q) => q.groupe), ['ga', 'ga', 'ga', undefined]);
+  ok.deepEqual(pr[0].st, ['w', 'f']);
+  ok.equal(pr[3].ss, 'couche_h');
+  ok.equal(pr[3].fin, 'drop');
+});

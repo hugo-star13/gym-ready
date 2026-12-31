@@ -52,18 +52,30 @@ const seuil = (slot, i) => { const [lo, hi] = plage(slot, i); return Math.max(lo
 /* une charge passée vaut-elle pour cet objectif ? vu : la plage prévue ce jour-là. Même plage : oui, même après une mauvaise séance.
    Sinon les plages se touchent et les reps faites suffisent presque. large : mètres, calories ou longues durées, à un quart près. */
 const memeObjectif = (vu, reps, [lo, hi], large) => vu && vu[0] === lo && vu[1] === hi || (large ? reps >= lo * .75 && (vu ? vu[0] <= hi * 1.25 && lo <= vu[1] * 1.25 : reps <= hi * 1.25) : reps >= lo - 2 && (vu ? vu[0] <= hi && lo <= vu[1] : reps <= hi + 2));
+/* types de série : 'w' échauffement, 'd' dégressive, 'f' échec ; omis = série normale. Seules normales et 'f' comptent comme séries de travail. */
+const estTravail = (q) => !!q && q.t !== 'w' && q.t !== 'd';
+function seriesTravail(sets){
+  if (!sets) return [];
+  const out = [];
+  for (let j = 0; j < sets.length; j++) {
+    if (!(j in sets) || sets[j] == null) { out.length = Math.max(out.length, j + 1); continue; }
+    if (estTravail(sets[j])) out.push(sets[j]);
+  }
+  return out;
+}
 /* objectif atteint ? classique : toutes les séries prévues au seuil, même charge */
-function classeOk(slot, sets){ const n = slot.s.length; if (sets.length < n) return false; const k = sets[0].kg; return sets.slice(0, n).every((x, i) => x.kg === k && x.reps >= seuil(slot, i)); }
+function classeOk(slot, sets){ const w = seriesTravail(sets), n = slot.s.length; if (w.length < n) return false; const k = w[0].kg; return w.slice(0, n).every((x, i) => x && x.kg === k && x.reps >= seuil(slot, i)); }
 /* conseil pour la série i d'après la dernière fois ; null sans historique */
 function conseil(slot, c, sets, i, g, fixe){
-  if (!sets || !sets.length) return null;
+  const w = seriesTravail(sets);
+  if (!w.length) return null;
   /* rien à monter : on reprend la dernière valeur, de la même série ou de la plus proche */
-  if (fixe || !c || sansKg(c)) { let s = sets[i]; if (!s) for (let j = 0; j < sets.length; j++) if (sets[j] && (!s || Math.abs(j - i) < Math.abs(s.j - i))) s = { ...sets[j], j }; return s ? { kg: s.kg, up: false, last: sets[i] || null } : null; }
-  if (slot.mode === 'class') { const s = sets[Math.min(i, sets.length-1)]; const ok = classeOk(slot, sets); return { kg: ok ? monter(s.kg, c, g) : s.kg, up: ok, last: sets[i] || null }; }
+  if (fixe || !c || sansKg(c)) { let s = w[i]; if (!s) for (let j = 0; j < w.length; j++) if (w[j] && (!s || Math.abs(j - i) < Math.abs(s.j - i))) s = { ...w[j], j }; return s ? { kg: s.kg, up: false, last: w[i] || null } : null; }
+  if (slot.mode === 'class') { const s = w[Math.min(i, w.length-1)]; const ok = classeOk(slot, w); return { kg: ok ? monter(s.kg, c, g) : s.kg, up: ok, last: w[i] || null }; }
   /* série jamais faite avec cette variante : on part de la plus proche */
-  if (!sets[i]) { let s = null; for (let j = 0; j < sets.length; j++) if (sets[j] && (!s || Math.abs(j - i) < Math.abs(s.j - i))) s = { j, kg: sets[j].kg }; return s && { kg: s.kg, up:false, last:null }; }
-  const ok = sets[i].reps >= plage(slot, i)[1];
-  return { kg: ok ? monter(sets[i].kg, c, g) : sets[i].kg, up: ok, last: sets[i] };
+  if (!w[i]) { let s = null; for (let j = 0; j < w.length; j++) if (w[j] && (!s || Math.abs(j - i) < Math.abs(s.j - i))) s = { j, kg: w[j].kg }; return s && { kg: s.kg, up:false, last:null }; }
+  const ok = w[i].reps >= plage(slot, i)[1];
+  return { kg: ok ? monter(w[i].kg, c, g) : w[i].kg, up: ok, last: w[i] };
 }
 /* première fois : part de la série précédente de la séance */
 function depart(slot, c, prec, g){
@@ -76,8 +88,13 @@ function depart(slot, c, prec, g){
 const baisse = (kg, c, g) => { if (!c || sansKg(c)) return kg; const p = c === 'barre' ? 5 : pas(c, g); const k = arrondi(kg * .75, p); const m = c === 'barre' ? BARRE : 0; return Math.max(m, k >= kg ? r2(kg - p) : k); };
 /* saisie suspecte : plus de 30 % d'écart, ou hors norme sans historique */
 function suspect(kg, ref, c){ if (!c || c === 'elastique') return false; if (c === 'hauteur') return ref > 0 ? Math.abs(kg - ref) > 20 : kg > 120; if (ref > 0) { const d = Math.abs(kg - ref); return d / ref > .3 && d > (c === 'haltere' || c === 'kb' ? 4 : 10); } return kg > ({ barre:200, haltere:50, machine:150, lest:60, disques:250, disques_cote:150, aide:90, kb:48, total:200 })[c]; }
-/* ordre des séries d'un exercice (superset : on alterne) */
-function ordre(sl){ const o = []; const n = Math.max(...sl.data.map((d) => d.length)); for (let i = 0; i < n; i++) sl.data.forEach((d, x) => { if (i < d.length) o.push({ x, i }); }); return o; }
+/* ordre des séries d'un exercice (superset ou circuit : on alterne par tour ; les dégressives 'd' suivent aussitôt leur série) */
+function ordre(sl){
+  const tours = sl.data.map((d) => { const r = []; d.forEach((q, i) => { if (q && q.t === 'd' && r.length) r[r.length - 1].push(i); else r.push([i]); }); return r; });
+  const o = [], n = Math.max(0, ...tours.map((r) => r.length));
+  for (let k = 0; k < n; k++) tours.forEach((r, x) => { if (k < r.length) r[k].forEach((i) => o.push({ x, i })); });
+  return o;
+}
 /* prochaine série à faire après (s,x,i) : finir d'abord cet exercice, même fait dans le désordre, puis la suite, puis la première oubliée */
 function suivante(slots, s, x, i){
   const all = []; slots.forEach((sl, a) => ordre(sl).forEach((o) => all.push({ s:a, x:o.x, i:o.i, done: sl.data[o.x][o.i].done })));
@@ -101,6 +118,7 @@ function lireSauvegarde(txt){
     if (u !== uniteSimple(e)) y.u = u;
     if (num(x.lv, 1, 200)) y.lv = Math.round(x.lv); if (num(x.kga, 0, 999)) y.kga = x.kga;
     if (num(x.sec, 1, 86400)) y.sec = Math.round(x.sec); if (num(x.m, 1, 200000)) y.m = Math.round(x.m); if (num(x.int, 0, 10)) y.int = Math.round(x.int);
+    if (x.t === 'w' || x.t === 'd' || x.t === 'f') y.t = x.t;
     if (Array.isArray(x.d)) y.d = x.d.filter((z) => { const ok = z && num(z.kg,0,999) && num(z.reps,0,600); if (!ok) E.series++; return ok; }).map((z) => ({ kg:z.kg, reps:Math.round(z.reps) })); else if (x.d != null) E.series++;
     if (num(x.i, 0, 50)) y.i = Math.round(x.i);
     for (const k of ['w','p']) if (temps(x[k], 86400)) y[k] = x[k];
@@ -137,7 +155,7 @@ function anciennesCharges(s, x){
 function migrerSeance(w, X){
   if (!w || w.f === 2 || !w.def) return;
   w.slots.forEach((sl, i) => {
-    sl.data.forEach((d, x) => d.forEach((q) => { const e = X[x ? w.def.slots[i].ss : q.v || sl.alt]; if (q.kg != null) for (const s of [q, ...(q.d || [])]) anciennesCharges(s, e); }));
+    sl.data.forEach((d, x) => d.forEach((q) => { const z = w.def.slots[i], id = z.exos ? (q.v || (sl.alts ? sl.alts[x] : z.exos[x].alt[0])) : (x ? z.ss : q.v || sl.alt), e = X[id]; if (q.kg != null) for (const s of [q, ...(q.d || [])]) anciennesCharges(s, e); }));
     const e = X[sl.alt], m = sl.warm; if (m && e && e.c === 'disques_cote') { if (m.cible) m.cible = r2(m.cible / 2); for (const q of m.list || []) q.kg = r2(q.kg / 2); }
   });
   delete w.buf; delete w.retour; w.f = 2;
@@ -152,8 +170,8 @@ function direEcarts(E){
   if (E.reglages) l.push(plur(E.reglages, 'réglage remis par défaut', 'réglages remis par défaut'));
   return l;
 }
-/* séries par muscle : directes quand il est principal, indirectes quand il aide */
-function parMuscle(ex, travail){ const o = {}; for (const e of ex) { const t = travail[e.id]; if (!t) continue; for (const [k, l] of [['d', t.p], ['i', t.s]]) for (const m of l) { o[m] = o[m] || { d:0, i:0 }; o[m][k] += e.s.length; } } return o; }
+/* séries par muscle : directes quand il est principal, indirectes quand il aide (échauffements et dégressives exclus) */
+function parMuscle(ex, travail){ const o = {}; for (const e of ex) { const t = travail[e.id], n = e.s.filter(estTravail).length; if (!t || !n) continue; for (const [k, l] of [['d', t.p], ['i', t.s]]) for (const m of l) { o[m] = o[m] || { d:0, i:0 }; o[m][k] += n; } } return o; }
 /* séance suivante : celle qui suit, dans la liste, la dernière faite de ce programme */
 function apresSeance(hist){ const l = PRG().SEANCES; const d = hist.filter((h) => l.some((s) => s.id === h.sid)).pop(), i = d ? l.findIndex((s) => s.id === d.sid) : -1; return i < 0 ? null : l[(i + 1) % l.length].id; }
 /* remise en ordre d'un ancien historique, propre au programme */
@@ -161,4 +179,4 @@ const ranger = (hist) => { const p = PRG().PROGRAMME; return p.ranger ? p.ranger
 function EXR(){ return typeof EX !== 'undefined' ? EX : require('./data.js').EX; }
 const PGS = () => typeof lireProgrammes !== 'undefined' ? { lireProgrammes, propre } : require('./programmes.js');
 function PRG(){ return typeof SEANCES !== 'undefined' ? { SEANCES, PROGRAMME } : require('./programmes.js'); }
-if (typeof module !== 'undefined') module.exports = { sansKg, uniteSimple, uSerie, vueSerie, monte, allureFaite, enKm, dureeTxt, distTxt, valTxt, niveauTxt, pasValeur, lireDuree, migrer, migrerSeance, REGLAGES, lireKg, fmtKg, disques, corps, monter, plage, seuil, memeObjectif, montees, classeOk, conseil, depart, baisse, suspect, ordre, suivante, lireSauvegarde, parMuscle, apresSeance, ranger, direEcarts };
+if (typeof module !== 'undefined') module.exports = { sansKg, uniteSimple, uSerie, vueSerie, monte, allureFaite, enKm, dureeTxt, distTxt, valTxt, niveauTxt, pasValeur, lireDuree, migrer, migrerSeance, REGLAGES, lireKg, fmtKg, disques, corps, monter, plage, seuil, memeObjectif, montees, estTravail, seriesTravail, classeOk, conseil, depart, baisse, suspect, ordre, suivante, lireSauvegarde, parMuscle, apresSeance, ranger, direEcarts };

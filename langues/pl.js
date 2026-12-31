@@ -482,7 +482,20 @@ t: {
 "Astuce : fais glisser un doigt sur le personnage pour le voir sous un autre angle.":"Wskazówka: przesuń palcem po postaci, aby zobaczyć ją pod innym kątem.",
 "Le personnage reste à l’angle où tu le laisses et s’incline dans la fiche technique ; sur l’accueil, il ne se tourne plus.":"Postać zostaje pod kątem, pod którym ją zostawisz, a w opisie techniki można ją też pochylić; na ekranie głównym już się nie obraca.",
 "L’app compte cet exercice autrement : objectif à vérifier":"Aplikacja liczy to ćwiczenie inaczej: sprawdź cel",
-"Deux exercices qui ne comptent pas la même chose ne s’enchaînent pas : exercices séparés, objectif du deuxième à vérifier":"Dwóch ćwiczeń liczonych inaczej nie da się połączyć: są osobno, sprawdź cel drugiego",
+"Dégressive":"Drop set",
+"Échec":"Upadek",
+"Normale":"Zwykła",
+"Type de série":"Typ serii",
+"en circuit":"w obwodzie",
+"Série d’échauffement : enregistrée dans l’historique, exclue des progrès.":"Seria rozgrzewkowa: zapisana w historii, wyłączona z postępów.",
+"Série dégressive : baisse la charge et enchaîne sans repos.":"Drop set: zmniejsz ciężar i ćwicz dalej bez przerwy.",
+"Ajouter une dégressive":"Dodaj drop set",
+"circuit, repos {0}":"obwód, przerwa {0}",
+"En circuit":"Obwód",
+"Circuit":"Obwód",
+"Superset":"Superseria",
+"Enchaîner avec {0}":"Połącz z {0}",
+"Ajouter un exercice au circuit":"Dodaj ćwiczenie do obwodu",
 "Aide donnée par la machine : plus elle est grande, plus c’est facile":"Wspomaganie maszyny: im większe, tym łatwiej",
 "Charge indiquée par la machine":"Obciążenie podane na maszynie",
 "Charge indiquée sur la pile de la poulie":"Obciążenie ze stosu wyciągu",
@@ -3922,6 +3935,7 @@ Dokładna postać:
           "echauffement": false,
           "degressive": false,
           "superset": null,
+          "groupe": null,
           "note": ""
         }
       ]
@@ -3945,12 +3959,12 @@ Zasady:
 - "allure": tylko dla biegu, docelowe tempo w minutach na kilometr, zapisane "5:30", inaczej null. „30 min w tempie 5:30/km” to "unite": "secondes", min i max 1800, "allure": "5:30". Prędkość w km/h przelicz na tempo.
 - Interwały typu „8 × 500 m” to osiem serii po 500 m, a odpoczynek w "pause". Rozgrzewka albo schłodzenie cardio to ćwiczenie z jedną serią.
 - Powtórzenia „na nogę” lub „na rękę”: wpisz powtórzenia dla jednej strony, a w "note" dodaj „Na stronę”.
-- "series" (serie): jeden element na każdą serię roboczą, najwyżej ${LIM.series}, z "min" i "max" w wybranej jednostce. „3x10” to trzy razy { "min": 10, "max": 10 }. „Do maksimum” to { "min": 1, "max": 30 }, a w "note" wpisz „Maks. powtórzeń”. Nie licz serii rozgrzewkowych.
+- "series" (serie): jeden element na serię, najwyżej ${LIM.series}, z "min" i "max" w wybranej jednostce oraz opcjonalnym "type" ("w" rozgrzewka, "d" drop set, "f" upadek). „3x10” to trzy razy { "min": 10, "max": 10 }. „Do maksimum” to { "min": 1, "max": 30 }, a w "note" wpisz „Maks. powtórzeń”.
 - "pause" (przerwa): w sekundach, od 0 do 600. Jeśli jej nie podano, wpisz 90 i zaznacz to w "remarques".
 - "charge" (ciężar): "meme" (ten sam w każdej serii), "lourd_puis_leger" (najpierw ciężko, potem lżej) albo "croissante" (coraz ciężej). Jeśli nic nie podano, wpisz "meme".
 - "echauffement": true, jeśli przed ćwiczeniem zaplanowano serie rozgrzewkowe.
-- "degressive": true, jeśli ostatnia seria to drop set.
-- "superset": null albo { "nom": "...", "texte_origine": "...", "materiel": "...", "muscle": "..." } dla drugiego ćwiczenia wykonywanego bez przerwy. Ma te same serie i powtórzenia i nie pojawia się drugi raz w "exercices". Od trzech ćwiczeń z rzędu albo gdy powtórzenia się różnią, wpisz je osobno i zaznacz to w "remarques".
+- "degressive": true, jeśli po serii następują drop sety.
+- "groupe": null albo ten sam krótki kod (np. "A", "B") przy 2, 3 lub więcej kolejnych ćwiczeniach łączonych w superserię lub obwód bez przerwy między nimi (nawet jeśli ich powtórzenia lub jednostki się różnią). "superset" jest nadal akceptowany dla 2 takich samych ćwiczeń.
 - "note": najwyżej 60 znaków. Wpisz tu tempo, RPE lub zaplanowany ciężar, jeśli są podane.
 - Ciężary: aplikacja nie importuje żadnej liczby jako ciężaru. Jeśli mój plan go przewiduje, wpisz go w "note" i zaznacz, czego dotyczy. Maszyna na talerze: talerze tylko z jednej strony („40 kg na stronę”); jeśli mój plan mówi, że to suma talerzy, podziel ją na pół. Hantle lub kettlebelle: ciężar jednej sztuki. Sztanga: całość, razem z gryfem. Jeśli mój plan tego nie precyzuje, przepisz liczbę bez zmian.
 - "jour": dzień tygodnia małymi literami albo null.

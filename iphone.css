@@ -53,3 +53,14 @@ html{touch-action:manipulation}
 .feuille h3{font-size:17px;font-weight:750;margin-top:4px}.feuille ul{line-height:1.45;margin:0 0 8px;padding-left:20px}.feuille ul li{list-style:disc}
 .puces{display:flex;flex-wrap:wrap;gap:6px;padding:10px 0 4px}.puces button{flex:1;min-width:48px;min-height:44px;border:2px solid var(--texte);border-radius:4px;font-weight:700}.puces button[aria-pressed=true]{background:var(--texte);color:var(--fond)}
 .coche{display:grid;place-items:center;width:28px;height:28px;margin-left:auto;border:2px solid var(--texte);border-radius:4px;color:transparent;flex:none}[aria-pressed=true] .coche{background:var(--c);border-color:var(--c);color:var(--ct)}.bas .aide{margin:0 0 8px}
+/* types de série (W, N, D, F) et circuits dans l'éditeur */
+.rang-row{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--trait)}.rangs .rang-row:last-child{border-bottom:0}.rang-row .rang{flex:1;min-width:0;border-bottom:0}
+.rang-row.ici{background:var(--cl);margin:0 -20px;padding:0 20px;border-bottom:0}.rang-row.ici .rang.ici{margin:0;padding:0;background:none}
+.tag-btn{flex:none;width:36px;height:36px;border-radius:6px;border:2px solid var(--trait);font-size:14px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;color:var(--gris);background:var(--fond)}
+.tag{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 4px;border-radius:4px;font-style:normal;font-size:12px;font-weight:800;vertical-align:middle;line-height:1}
+.tag-w{background:#fef3c7;color:#92400e;border-color:#d97706}.nuit .tag-w{background:#451a03;color:#fcd34d;border-color:#b45309}
+.tag-d{background:#dbeafe;color:#1e40af;border-color:#2563eb}.nuit .tag-d{background:#172554;color:#93c5fd;border-color:#3b82f6}
+.tag-f{background:var(--c);color:#fff;border-color:var(--c)}
+.pt>.pt-t{display:inline-flex;align-items:center;gap:8px;min-width:0;flex:1 1 auto;white-space:normal;text-align:left}.pt-t b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.panneau .pt{align-items:center}
+.htype-bar{display:flex;align-items:center;gap:10px;padding:10px 0 4px;font-weight:650}.htype-bar span{flex:1}.htype-bar em{font-style:normal;color:var(--gris);font-size:15px}
+.edit>.grp{position:relative;padding-left:18px;margin-bottom:4px}.edit>.grp::before{left:0;top:10px;bottom:10px}

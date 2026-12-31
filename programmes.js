@@ -33,9 +33,23 @@ const propre = (t, n) => String(t == null ? '' : t).replace(/[<>"`\u0000-\u001f]
 /* champs facultatifs d'une place : u unité (si ce n'est pas celle par défaut), int intensité visée (cardio), kg0 niveau ou hauteur de départ, cote 'un_cote' ou 'alterne', pb secondes de pause en bas, al allure visée */
 const PLUS = ['u', 'int', 'kg0', 'cote', 'pb', 'al'];
 const plusDe = (q) => Object.fromEntries(PLUS.filter((k) => q[k] != null).map((k) => [k, q[k]]));
-/* superset : les deux exercices comptent la même chose */
-const memeCompte = (a, b, u) => uniteDe(EX[a], u) === uniteDe(EX[b], u);
-const compilerSeance = (z) => ({ id: z.id, n: z.n, j: z.j, jour: z.j ? JOURS[z.j - 1] : '', slots: z.places.filter((q) => EX[q.id]).map((q) => { const u = uniteDe(EX[q.id], q.u); return { k: q.k, alt: [q.id, ...(EX[q.id].alt || []).filter((a) => a !== q.ss && EX[a] && cibles(EX[a]).includes(u))], s: q.s, r: q.r, mode: q.mode, note: q.note || MODES[q.mode][1], warm: q.warm, fin: q.ss || u !== 'reps' ? undefined : q.fin, ss: EX[q.ss] && memeCompte(q.id, q.ss, q.u) ? q.ss : undefined, ...plusDe(q) }; }) });
+/* circuit : deux places consécutives ou plus avec le même identifiant groupe s'enchaînent en un seul slot */
+const compilerPlace = (q) => {
+  const u = uniteDe(EX[q.id], q.u);
+  return { k: q.k, alt: [q.id, ...(EX[q.id].alt || []).filter((a) => a !== q.ss && EX[a] && cibles(EX[a]).includes(u))], s: q.s, r: q.r, mode: q.mode, note: q.note || MODES[q.mode][1], warm: q.warm, fin: u !== 'reps' ? undefined : q.fin, ss: EX[q.ss] ? q.ss : undefined, ...(q.st && q.st.length ? { st: q.st } : {}), ...(q.groupe ? { groupe: q.groupe } : {}), ...plusDe(q) };
+};
+function compilerSeance(z) {
+  const bruts = z.places.filter((q) => EX[q.id]).map(compilerPlace), slots = [];
+  for (let i = 0; i < bruts.length; i++) {
+    const g = bruts[i].groupe;
+    if (g && i + 1 < bruts.length && bruts[i + 1].groupe === g) {
+      const exos = [bruts[i]];
+      while (i + 1 < bruts.length && bruts[i + 1].groupe === g) exos.push(bruts[++i]);
+      slots.push({ ...exos[0], exos });
+    } else slots.push(bruts[i]);
+  }
+  return { id: z.id, n: z.n, j: z.j, jour: z.j ? JOURS[z.j - 1] : '', slots };
+}
 const compiler = (p) => p.seances.map(compilerSeance).filter((z) => z.slots.length);
 /* à rappeler après chaque changement de programme */
 function installerProgrammes(progs, actif) {
@@ -45,7 +59,7 @@ function installerProgrammes(progs, actif) {
   TOUTES = progs.flatMap(compiler); return p;
 }
 /* copie avec de nouveaux identifiants : l'historique de l'original ne bouge pas */
-const copierProgramme = (p, n) => ({ id: neufId('p'), n, seances: p.seances.map((z) => Object.assign({}, z, { id: neufId('s'), places: z.places.map((q) => Object.assign({}, q, { k: neufId('k'), s: q.s.map((x) => x.slice()) })) })) });
+const copierProgramme = (p, n) => ({ id: neufId('p'), n, seances: p.seances.map((z) => Object.assign({}, z, { id: neufId('s'), places: z.places.map((q) => Object.assign({}, q, { k: neufId('k'), s: q.s.map((x) => x.slice()), ...(q.st ? { st: q.st.slice() } : {}) })) })) });
 /* programmes et exercices lus dans un fichier : tout ce qui n'est pas conforme est laissé de côté */
 function lireProgrammes(o) {
   const ent = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, id = (v) => typeof v === 'string' && /^[a-z0-9]{2,20}$/.test(v), cle = (l, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(l, k), exos = {}, progs = [];
@@ -53,10 +67,12 @@ function lireProgrammes(o) {
   const connu = (k) => cle(EX, k) || cle(exos, k), ficheDe = (k) => cle(EX, k) ? EX[k] : exos[k];
   const bornes = (q) => { const max = BORNES[uniteDe(ficheDe(q.id), q.u)]; return q.s.every((x) => Array.isArray(x) && ent(x[0], 1, max) && ent(x[1], x[0], max)); };
   const facultatifs = (q) => { const e = ficheDe(q.id), p = {}; if (cibles(e).includes(q.u) && q.u !== cibles(e)[0]) p.u = q.u; if (e.ms === 'cardio' && ent(q.int, 0, 10)) p.int = q.int; if (KG0[e.c] && ent(q.kg0, 1, KG0[e.c])) p.kg0 = q.kg0; if (q.cote === 'un_cote' || q.cote === 'alterne') p.cote = q.cote; if (ent(q.pb, 1, 10)) p.pb = q.pb; if (e.al && uniteDe(e, q.u) !== 'cal' && ent(q.al, ...ALLURE)) p.al = q.al; return p; };
+  const grp = (v) => typeof v === 'string' && /^[a-z0-9]{1,20}$/.test(v) ? v : '';
+  const typesDe = (q) => Array.isArray(q.st) && q.st.length === q.s.length && q.st.some((t) => t === 'w' || t === 'd' || t === 'f') ? q.st.map((t) => t === 'w' || t === 'd' || t === 'f' ? t : '') : null;
   if (o && Array.isArray(o.progs)) for (const p of o.progs.slice(0, 1000)) {
     if (!p || !id(p.id) || !propre(p.n, 30) || !Array.isArray(p.seances)) continue;
     const seances = p.seances.slice(0, LIM.seances).filter((z) => z && id(z.id) && Array.isArray(z.places)).map((z) => ({ id: z.id, n: propre(z.n, 18) || L`Séance`, j: ent(z.j, 1, 7) ? z.j : 0, places: z.places.slice(0, LIM.places).filter((q) => q && id(q.k) && connu(q.id) && Array.isArray(q.s) && q.s.length && q.s.length <= LIM.series && bornes(q))
-      .map((q) => ({ k: q.k, id: q.id, s: q.s.map((x) => [x[0], x[1]]), r: ent(q.r, 0, 600) ? q.r : 90, mode: cle(MODES, q.mode) ? q.mode : 'class', note: propre(q.note, 60), warm: q.warm ? 1 : 0, fin: q.fin === 'drop' ? 'drop' : '', ss: connu(q.ss) ? q.ss : '', ...facultatifs(q) })) }));
+      .map((q) => { const g = grp(q.groupe), st = typesDe(q); return { k: q.k, id: q.id, s: q.s.map((x) => [x[0], x[1]]), r: ent(q.r, 0, 600) ? q.r : 90, mode: cle(MODES, q.mode) ? q.mode : 'class', note: propre(q.note, 60), warm: q.warm ? 1 : 0, fin: q.fin === 'drop' ? 'drop' : '', ss: connu(q.ss) ? q.ss : '', ...(g ? { groupe: g } : {}), ...(st ? { st } : {}), ...facultatifs(q) }; }) }));
     progs.push({ id: p.id, n: propre(p.n, 30), seances });
   }
   return { progs, exos };

@@ -12,7 +12,9 @@ const tete = (titre, sous, ret) => `<header class="bande seance ed"><div class="
 const ligneE = (a, v, corps, n, nom) => `<div class="li" data-glisse="${a}"><button data-a="${a}" data-v="${v}">${corps}</button>${n > 1 ? `<button class="mt poignee" data-a="deplacer" data-v="${v}" data-g="${a}" aria-label="${L`Déplacer ${nom}`}">${Glisser.ico}</button>` : ''}</div>`;
 /* l'ordre d'une liste (séances d'un programme ou exercices d'une séance) : en glissant la poignée, ou par la feuille « Monter / Descendre » */
 const listeE = (g) => g === 'seanceE' ? prog(V.id).seances : seanceE().places;
-function deplacerE(g, de, vers) { const l = listeE(g); l.splice(vers, 0, l.splice(de, 1)[0]); maj2(); dessiner(false); }
+function nettoyerGroupes(z) { z.places.forEach((q, i) => { if (q.groupe && (!z.places[i - 1] || z.places[i - 1].groupe !== q.groupe) && (!z.places[i + 1] || z.places[i + 1].groupe !== q.groupe)) delete q.groupe; }); }
+function membresGroupe(z, q) { if (!q || !q.groupe) return []; const i = z.places.indexOf(q); if (i < 0) return []; let a = i, b = i; while (a > 0 && z.places[a - 1].groupe === q.groupe) a--; while (b + 1 < z.places.length && z.places[b + 1].groupe === q.groupe) b++; return z.places.slice(a, b + 1); }
+function deplacerE(g, de, vers) { const l = listeE(g); l.splice(vers, 0, l.splice(de, 1)[0]); if (g !== 'seanceE') nettoyerGroupes(seanceE()); maj2(); dessiner(false); }
 function feuilleDeplacer(g, v) {
   const l = listeE(g), i = l.findIndex((q) => (g === 'seanceE' ? q.id : q.k) === v), nom = g === 'seanceE' ? l[i].n : EX[l[i].id].n, b = (sens, t, classe, non) => `<button class="${classe}" data-a="bouge" data-g="${g}" data-v="${v}" data-s="${sens}" ${non ? 'disabled' : ''}>${t}</button>`;
   ouvrir({ html: `<h2>${L`Déplacer ${nom}`}</h2><p class="aide" role="status">${L`Place ${i + 1} sur ${l.length}`}</p>${b(-1, L`Monter`, 'gris', !i)}${b(1, L`Descendre`, 'gris', i === l.length - 1)}<button class="gros" data-a="mno">${L`Terminé`}</button>` });
@@ -34,8 +36,18 @@ const vignette = (id) => `<img src="${img(id)}" alt="" loading="lazy">`;
 const nomSeance = (p) => L`Séance ${'ABCDEFG'[p.seances.length]}`;
 function pSeanceE() {
   const p = prog(V.id), z = seanceE(), n = z.places.length, plein = n >= LIM.places;
-  const corps = (q) => `${vignette(q.id)}<div><b>${EX[q.id].n}</b><span>${resume(q.id, q.s, uniteDe(EX[q.id], q.u), q.al)}, ${L`repos ${texteRepos(q.r)}`}</span>${precisTxt(q, q.id).length ? `<span>${precisTxt(q, q.id).join(', ')}</span>` : ''}${q.ss ? `<span>${L`En superset`}${DP}${EX[q.ss].n}</span>` : ''}</div>`;
-  return `<div class="scr">${tete(z.n, p.n)}<div class="edit">${COPIE && COPIE.z === z ? noteCopie() : ''}${n ? `<p class="aide">${L`Touche un exercice pour régler séries, reps et pause.`}</p>` : ''}${z.places.map((q, i) => ligneE('placeE', q.k, corps(q), n, EX[q.id].n)).join('') || `<p class="aide">${L`Aucun exercice pour l’instant.`}</p>`}${n ? `<button class="gris" data-a="ajplace" ${plein ? 'disabled' : ''}>${L`Ajouter des exercices`}</button>` : ''}
+  const tagGrp = (q) => { const m = membresGroupe(z, q); return m.length > 2 ? L`En circuit` : m.length === 2 ? L`En superset` : ''; };
+  const corps = (q) => `${vignette(q.id)}<div><b>${EX[q.id].n}</b><span>${resume(q.id, q.s, uniteDe(EX[q.id], q.u), q.al)}, ${L`repos ${texteRepos(q.r)}`}</span>${precisTxt(q, q.id).length ? `<span>${precisTxt(q, q.id).join(', ')}</span>` : ''}${q.ss ? `<span>${L`En superset`}${DP}${EX[q.ss].n}</span>` : tagGrp(q) ? `<span>${tagGrp(q)}</span>` : ''}</div>`;
+  const lignes = () => {
+    const out = [];
+    for (let i = 0; i < z.places.length; i++) {
+      const q = z.places[i], m = membresGroupe(z, q);
+      if (m.length > 1) { out.push(`<div class="grp">${m.map((x) => ligneE('placeE', x.k, corps(x), n, EX[x.id].n)).join('')}</div>`); i += m.length - 1; }
+      else out.push(ligneE('placeE', q.k, corps(q), n, EX[q.id].n));
+    }
+    return out.join('');
+  };
+  return `<div class="scr">${tete(z.n, p.n)}<div class="edit">${COPIE && COPIE.z === z ? noteCopie() : ''}${n ? `<p class="aide">${L`Touche un exercice pour régler séries, reps et pause.`}</p>` : ''}${lignes() || `<p class="aide">${L`Aucun exercice pour l’instant.`}</p>`}${n ? `<button class="gris" data-a="ajplace" ${plein ? 'disabled' : ''}>${L`Ajouter des exercices`}</button>` : ''}
   <label class="txt" style="margin-top:24px">${L`Nom de la séance`}<input data-c="seance" maxlength="18" autocomplete="off" enterkeyhint="done" value="${z.n}"></label><label class="txt">${L`Jour`}<select data-c="jour"><option value="0">${L`Pas de jour fixe`}</option>${JOURS.map((j, i) => `<option value="${i + 1}" ${z.j === i + 1 ? 'selected' : ''}>${j}</option>`).join('')}</select></label><button class="lien fin" data-a="supseance">${L`Supprimer cette séance`}</button></div><div class="bas colle">${n ? `<button class="gros" data-a="finiS">${L`Terminé`}</button>${p.seances.length < LIM.seances ? `<button class="lien fin" data-a="ajseance">${L`Ajouter : ${nomSeance(p)}`}</button>` : ''}` : `<button class="gros" data-a="ajplace">${L`Ajouter des exercices`}</button>`}</div></div>`;
 }
 /* ce que la case d'une série attend : reps, secondes, minutes, mètres, kilomètres ou calories */
@@ -83,7 +95,15 @@ function pPlaceE() {
   ${e.al && u !== 'cal' ? `<h2>${L`Allure visée, facultative`}</h2>${rang(L`Par kilomètre`, 'alE', 5, `<input data-c="allure" inputmode="decimal" maxlength="5" enterkeyhint="done" autocomplete="off" aria-label="${L`Allure visée, minutes et secondes par kilomètre`}" placeholder="${L`Aucune`}" value="${q.al ? mmss(q.al) : ''}">`, L`Allure : 5 secondes de moins`, L`Allure : 5 secondes de plus`)}` : ''}${e.ms === 'cardio' ? `<h2>${L`Intensité visée, facultative`}</h2>${rang(L`De 0 à 10`, 'intE', 1, q.int == null ? L`Aucune` : q.int + '/10', L`Intensité : moins`, L`Intensité : plus`)}` : ''}
   <h2>${L`Pause après chaque série`}</h2>${rang(L`Durée`, 'reposE', 15, texteRepos(q.r), L`15 secondes de moins`, L`15 secondes de plus`)}${q.pb && u === 'reps' ? rang(L`En bas de chaque rep`, 'pbE', 1, q.pb + '\u00a0s', L`Une seconde de moins en bas`, L`Une seconde de plus en bas`) : ''}${copieE(q)}
   ${sansKg(e.c) ? `<h2>${e.c === 'elastique' ? L`Élastique` : L`Hauteur de la caisse`}</h2><p class="aide">${e.c === 'elastique' ? L`Tu choisis son niveau pendant la séance, de « Très léger » à « Très fort ». L’app reprend le dernier utilisé.` : L`Tu choisis la hauteur pendant la séance, par pas de 5 cm. L’app reprend la dernière utilisée.`}</p>${rang(L`Première séance`, 'kg0E', e.c === 'elastique' ? 1 : 5, !q.kg0 ? L`Au choix` : e.c === 'elastique' ? niveauTxt(q.kg0) : q.kg0 + '\u00a0cm', e.c === 'elastique' ? L`Élastique moins fort` : L`5 centimètres de moins`, e.c === 'elastique' ? L`Élastique plus fort` : L`5 centimètres de plus`)}` : monte(e, u) ? radios(L`Charge`, 'modeE', Object.entries(MODES).map(([k, t]) => [k, t[0]]), q.mode) : ''}
-  <h2>${L`Options`}</h2>${u === 'reps' && e.c && !sansKg(e.c) ? sw('warm', L`Séries d’échauffement avant`) + (q.ss ? '' : sw('fin', L`Dégressive après la dernière série`)) : ''}<button class="opt" data-a="${q.ss ? 'ssoff' : 'sson'}"><span>${q.ss ? L`Superset : ${EX[q.ss].n}` : L`Enchaîner un deuxième exercice`}</span>${q.ss ? `<u>${L`Retirer`}</u>` : ico.sui}</button>
+  <h2>${L`Options`}</h2>${u === 'reps' && e.c && !sansKg(e.c) ? sw('warm', L`Séries d’échauffement avant`) + sw('fin', L`Dégressive après la dernière série`) : ''}${(() => {
+    const z = seanceE(), m = membresGroupe(z, q), plein = z.places.length >= LIM.places, finGrp = m.length > 1 ? z.places.indexOf(m[m.length - 1]) : z.places.indexOf(q), suiv = z.places[finGrp + 1];
+    let h = '';
+    if (m.length > 1) h += `<button class="opt" data-a="quittergrp"><span>${m.length > 2 ? L`Circuit` : L`Superset`}${DP}${m.map((x) => EX[x.id].n).join(', ')}</span><u>${L`Retirer`}</u></button>`;
+    else if (q.ss) h += `<button class="opt" data-a="ssoff"><span>${L`Superset : ${EX[q.ss].n}`}</span><u>${L`Retirer`}</u></button>`;
+    if (suiv && (!q.groupe || suiv.groupe !== q.groupe)) h += `<button class="opt" data-a="lier"><span>${L`Enchaîner avec ${EX[suiv.id].n}`}</span>${ico.sui}</button>`;
+    if (!plein) h += `<button class="opt" data-a="sson"><span>${m.length > 1 || q.ss ? L`Ajouter un exercice au circuit` : L`Enchaîner un deuxième exercice`}</span>${ico.sui}</button>`;
+    return h;
+  })()}
   <label class="txt" style="margin-top:20px">${L`Note, facultative`}<input data-c="note" maxlength="60" autocomplete="off" enterkeyhint="done" value="${q.note}"></label><button class="lien fin" data-a="supplace">${L`Retirer de la séance`}</button></div><div class="bas colle"><button class="gros" data-a="remonter">${L`Terminé`}</button></div></div>`;
 }
 /* choix d'un exercice : recherche sans accents, filtre par muscle */
@@ -99,8 +119,7 @@ function trouver(q, garde) {
 }
 function resultats() {
   const g = V.g === '' || V.g == null ? null : GR[V.g][1], non = V.but === 'ss' ? placeE().id : V.but === 'imp' && V.v.endsWith('.s') ? cibleI(V.v.slice(0, -2)).id : '';
-  const uNon = !non ? '' : V.but === 'imp' ? uniteI(V.v.slice(0, -2)) : placeE().u;
-  const garde = (id) => id !== non && !EX[id].retire && (!non || memeCompte(non, id, uNon)) && (!g || EX[id].f.some((m) => g.includes(m)));
+  const garde = (id) => id !== non && !EX[id].retire && (!g || EX[id].f.some((m) => g.includes(m)));
   const vide = !plier(V.q), r = vide ? { ids: [] } : trouver(V.q, garde), l = vide ? Object.keys(EX).filter(garde).sort((a, b) => (EX[b].perso || 0) - (EX[a].perso || 0) || EX[a].v1 - EX[b].v1 || EX[a].n.localeCompare(EX[b].n, LANGUE)) : r.ids, n = V.nb || PAGE;
   return (l.length ? `<p class="aide combien">${r.proche ? L`Est-ce que tu cherchais…` : plur(l.length, 'exercice')}</p>` : '') + l.slice(0, n).map((id) => `<div class="li"><button data-a="prendreE" data-v="${id}" ${V.sel ? `aria-pressed="${V.sel.includes(id)}"` : ''}>${vignette(id)}<div><b>${EX[id].n}</b><span>${EX[id].m}</span></div>${V.sel ? `<i class="coche" aria-hidden="true">${coche}</i>` : ''}</button></div>`).join('') + (l.length > n ? `<button class="gris suite2" data-a="suite">${L`Voir la suite`}</button>` : '') || `<p class="aide" style="padding-top:18px">${L`Aucun exercice trouvé. Tu peux créer le tien.`}</p>`;
 }
@@ -145,6 +164,15 @@ const ACTIONS_E = { ...ACTIONS_I,
   supseance() { const z = seanceE(), f = () => { const p = prog(V.id); p.seances = p.seances.filter((q) => q !== z); maj2(); V = { p: 'prog', id: V.id }; dessiner(); }; if (!z.places.length) return f(); ouvrir({ t: L`Supprimer « ${z.n} » ?`, p: L`Elle disparaît du programme. Tes séances déjà faites restent dans l’historique.`, ok: L`Supprimer`, fn: f }); },
   deplacer(v, b) { feuilleDeplacer(b.dataset.g, v); }, bouge(v, b) { const g = b.dataset.g, i = listeE(g).findIndex((q) => (g === 'seanceE' ? q.id : q.k) === v); deplacerE(g, i, i + +b.dataset.s); feuilleDeplacer(g, v); },
   ajplace() { V = { p: 'choix', id: V.id, s: V.s, sel: [] }; dessiner(); }, changerE() { V = { p: 'choix', id: V.id, s: V.s, k: V.k }; dessiner(); }, sson() { V = { p: 'choix', id: V.id, s: V.s, k: V.k, but: 'ss' }; dessiner(); }, ssoff() { placeE().ss = ''; maj2(); dessiner(false); },
+  lier() {
+    const z = seanceE(), q = placeE(), m = membresGroupe(z, q), finGrp = m.length > 1 ? z.places.indexOf(m[m.length - 1]) : z.places.indexOf(q), suiv = z.places[finGrp + 1];
+    if (!suiv) return;
+    const g = q.groupe || suiv.groupe || neufId('g');
+    (m.length > 1 ? m : [q]).forEach((x) => { x.groupe = g; });
+    const ms = membresGroupe(z, suiv); (ms.length > 1 ? ms : [suiv]).forEach((x) => { x.groupe = g; });
+    maj2(); dessiner(false);
+  },
+  quittergrp() { const z = seanceE(), q = placeE(); delete q.groupe; nettoyerGroupes(z); maj2(); dessiner(false); },
   prendreE(v, b) {
     if (V.sel) {
       const i = V.sel.indexOf(v); if (i >= 0) V.sel.splice(i, 1); else if (placesLibres() > 0) V.sel.push(v); else return;
@@ -152,9 +180,18 @@ const ACTIONS_E = { ...ACTIONS_I,
       b.setAttribute('aria-pressed', String(i < 0)); $('#bc').innerHTML = barreChoix(); const c = $('#qe'); if (document.activeElement === c) c.select(); return;
     }
     if (V.but === 'imp') { placerI(V.v, v); garder(); return retourI(); }
-    if (V.but === 'ss') Object.assign(placeE(), { ss: v, fin: '' });
+    if (V.but === 'ss') {
+      const z = seanceE(), q = placeE();
+      if (z.places.length < LIM.places) {
+        const g = q.groupe || neufId('g'), m = membresGroupe(z, q), pos = (m.length > 1 ? z.places.indexOf(m[m.length - 1]) : z.places.indexOf(q)) + 1, e = EX[v];
+        q.groupe = g;
+        if (q.ss && z.places.length + 1 < LIM.places) { const es = EX[q.ss]; z.places.splice(pos, 0, { k: neufId('k'), id: q.ss, s: q.s.map((x) => x.slice()), r: q.r, mode: uniteDe(es) === 'reps' ? q.mode : 'class', note: '', warm: 0, fin: '', ss: '', groupe: g }); q.ss = ''; }
+        const finPos = membresGroupe(z, q).length > 1 ? z.places.indexOf(membresGroupe(z, q).pop()) + 1 : z.places.indexOf(q) + 1;
+        z.places.splice(finPos, 0, { k: neufId('k'), id: v, s: (e.ms === 'cardio' ? [0] : q.s).map(() => plageDe(v)), r: q.r, mode: 'class', note: '', warm: 0, fin: '', ss: '', groupe: g });
+      }
+    }
     /* autre exercice : nouvelle place, pour ne pas mélanger deux historiques */
-    else if (V.k) { const q = placeE(); if (q.id !== v) { const avant = uniteDe(EX[q.id], q.u), u = uniteDe(EX[v], avant); if (u !== avant) { q.s = q.s.map(() => plageDe(v, u)); Object.assign(q, { ss: '', fin: '', warm: 0, mode: 'class' }); } for (const c of PLUS) delete q[c]; if (u !== cibles(EX[v])[0]) q.u = u; q.id = v; q.k = neufId('k'); if (q.ss === v) q.ss = ''; V.k = q.k; } }
+    else if (V.k) { const q = placeE(); if (q.id !== v) { const avant = uniteDe(EX[q.id], q.u), u = uniteDe(EX[v], avant); if (u !== avant) { q.s = q.s.map(() => plageDe(v, u)); Object.assign(q, { fin: '', warm: 0, mode: 'class' }); } for (const c of PLUS) delete q[c]; if (u !== cibles(EX[v])[0]) q.u = u; q.id = v; q.k = neufId('k'); if (q.ss === v) q.ss = ''; V.k = q.k; } }
     maj2(); V = { p: 'placeE', id: V.id, s: V.s, k: V.k }; dessiner();
   },
   ajsel() { const z = seanceE(); /* un cardio se fait en général d'une traite : une seule série */
@@ -168,7 +205,7 @@ const ACTIONS_E = { ...ACTIONS_I,
     const q = placeE(), e = EX[q.id]; if (v === uniteDe(e, q.u)) return;
     if (v === cibles(e)[0]) delete q.u; else q.u = v; q.s = q.s.map(() => objectifDefaut(e, v).slice()); if (v === 'cal') delete q.al;
     if (v !== 'reps') { delete q.cote; delete q.pb; Object.assign(q, { fin: '', warm: 0, mode: 'class' }); }
-    if (q.ss && !memeCompte(q.id, q.ss, q.u)) q.ss = ''; V.det = 0; maj2(); dessiner(false);
+    V.det = 0; maj2(); dessiner(false);
   },
   coteE(v) { const q = placeE(); if (v) q.cote = v; else delete q.cote; maj2(); dessiner(false); },
   kg0E(v) { const q = placeE(), c = EX[q.id].c, pas1 = c === 'elastique' ? 1 : 5, n = !q.kg0 ? +v > 0 ? c === 'elastique' ? 3 : 40 : 0 : q.kg0 + +v; if (n < pas1) delete q.kg0; else q.kg0 = Math.min(KG0[c], n); maj2(); dessiner(false); },
@@ -177,7 +214,7 @@ const ACTIONS_E = { ...ACTIONS_I,
   intE(v) { const q = placeE(), n = q.int == null ? +v > 0 ? 5 : null : q.int + +v; if (n == null || n < 0) delete q.int; else q.int = Math.min(10, n); maj2(); dessiner(false); },
   alE(v) { const q = placeE(), n = q.al ? q.al + +v : +v > 0 ? 360 : 0; if (n < ALLURE[0]) delete q.al; else q.al = Math.min(ALLURE[1], n); maj2(); dessiner(false); },
   pbE(v) { const q = placeE(), n = (q.pb || 0) + +v; if (n < 1) delete q.pb; else q.pb = Math.min(10, n); maj2(); dessiner(false); }, optE(v) { const q = placeE(); q[v] = q[v] ? '' : v === 'fin' ? 'drop' : 1; maj2(); dessiner(false); },
-  supplace() { const z = seanceE(), q = placeE(); ouvrir({ t: L`Retirer cet exercice ?`, p: L`${EX[q.id].n} ne sera plus dans cette séance. Ton historique ne change pas.`, ok: L`Retirer`, fn: () => { z.places = z.places.filter((x) => x !== q); maj2(); V = { p: 'seanceE', id: V.id, s: V.s }; dessiner(); } }); },
+  supplace() { const z = seanceE(), q = placeE(); ouvrir({ t: L`Retirer cet exercice ?`, p: L`${EX[q.id].n} ne sera plus dans cette séance. Ton historique ne change pas.`, ok: L`Retirer`, fn: () => { z.places = z.places.filter((x) => x !== q); nettoyerGroupes(z); maj2(); V = { p: 'seanceE', id: V.id, s: V.s }; dessiner(); } }); },
   editexo: ficheExo,
   gardexo(id) {
     const n = propre($('#xn').value, 40); if (!n) { $('#xn').style.borderColor = 'var(--ca)'; return $('#xn').focus(); }

@@ -86,6 +86,7 @@ Forme exacte :
           "echauffement": false,
           "degressive": false,
           "superset": null,
+          "groupe": null,
           "note": ""
         }
       ]
@@ -109,12 +110,12 @@ Règles :
 - "allure" : pour la course à pied seulement, l'allure visée en minutes par kilomètre, écrite "5:30", sinon null. « 30 min à 5:30/km » donne "unite": "secondes", min et max 1800, "allure": "5:30". Une vitesse en km/h se convertit en allure.
 - Des intervalles comme « 8 × 500 m » font huit séries de 500 m, la récupération dans "pause". Un échauffement ou un retour au calme en cardio est un exercice avec une seule série.
 - Reps « par jambe » ou « par bras » : écris les reps d'un seul côté, avec « Par côté » dans "note".
-- "series" : un élément par série de travail, ${LIM.series} au plus, "min" et "max" dans l'unité choisie. « 3x10 » donne trois fois { "min": 10, "max": 10 }. « Au maximum » donne { "min": 1, "max": 30 }, avec « Maximum de reps » dans "note". Ne compte pas les séries d'échauffement.
+- "series" : un élément par série, ${LIM.series} au plus, "min" et "max" dans l'unité choisie, avec "type" facultatif ("w" échauffement, "d" dégressive, "f" échec). « 3x10 » donne trois fois { "min": 10, "max": 10 }. « Au maximum » donne { "min": 1, "max": 30 }, avec « Maximum de reps » dans "note".
 - "pause" : en secondes, de 0 à 600. Si elle n'est pas indiquée, mets 90 et dis-le dans "remarques".
 - "charge" : "meme" (même charge à chaque série), "lourd_puis_leger" ou "croissante". Mets "meme" si rien n'est dit.
 - "echauffement" : true si des séries d'échauffement sont prévues avant cet exercice.
-- "degressive" : true si la dernière série est dégressive (drop set).
-- "superset" : null, ou { "nom": "...", "texte_origine": "...", "materiel": "...", "muscle": "..." } pour le deuxième exercice enchaîné sans pause. Il suit les mêmes séries et les mêmes reps, et ne figure pas une deuxième fois dans "exercices". À partir de trois exercices enchaînés, ou si leurs reps diffèrent, écris-les séparément et dis-le dans "remarques".
+- "degressive" : true si la série est suivie de dégressives (drop set).
+- "groupe" : null, ou un même code court (ex. "A", "B") sur 2, 3 exercices consécutifs ou plus enchaînés en superset ou circuit sans pause entre eux (même si leurs reps ou unités diffèrent). "superset" reste accepté pour 2 exercices identiques.
 - "note" : 60 caractères au plus. Mets-y le tempo, le RPE ou la charge prévue s'il y en a.
 - Charges : l'application n'importe aucun poids chiffré. Si mon programme en prévoit un, écris-le dans "note" en disant ce qu'il compte. Machine à disques : les disques d'un seul côté (« 40 kg par côté ») ; si mon programme précise que c'est le total des disques, divise par deux. Haltères ou kettlebells : le poids d'un seul. Barre : le total, barre comprise. Si mon programme ne précise pas, recopie le nombre sans le changer.
 - "jour" : un jour en minuscules, ou null.
@@ -162,11 +163,15 @@ function analyser(o) {
   const max = (l, n, quoi) => { if (l.length > n) averts.push(L`${quoi} : ${l.length} au lieu de ${n} au plus, les derniers ne sont pas repris`); return l.slice(0, n); };
   const seances = max(liste(o.seances), LIM.seances, L`Séances`).map((z0, i) => {
     const z = obj(z0), n = coupe(z.nom, 18, L`Nom de séance raccourci`, averts) || L`Séance ${'ABCDEFG'[i]}`, jt = platI(str(z.jour)), j = JOURS.findIndex((_, a) => Object.values(JOURS_TOUS).some((q) => platI(q[a]) === jt)) + 1; if (jt && !j) averts.push(L`${n} : jour non reconnu`);
-    return { n, j, ex: max(liste(z.exercices), LIM.places, L`${n}, exercices`).map((e0) => {
+    const typeLu = (v) => { const t = platI(str(v)); return t === 'w' || t === 'echauffement' || t === 'warmup' || t === 'warm up' ? 'w' : t === 'd' || t === 'degressive' || t === 'drop' || t === 'drop set' ? 'd' : t === 'f' || t === 'echec' || t === 'failure' ? 'f' : ''; };
+    const grpLu = (v) => { const g = platI(str(v)).replace(/[^a-z0-9]/g, '').slice(0, 16); return g ? 'g' + g : ''; };
+    return { n, j, ex: max(liste(z.exercices), LIM.places, L`${n}, exercices`).flatMap((e0) => {
       const e = obj(e0), av = [], un = platI(str(e.unite)), lue = uniteLue(un), [, u, fois] = lue || UNITES_LUES[0], maxi = BORNES[u], l0 = liste(e.series); if (l0.length > LIM.series) av.push(L`${l0.length} séries prévues, ${LIM.series} gardées`);
       /* 1,5 km s'écrit avec une virgule : arrondi après la conversion */
       const valeur = (v) => fois === 1 ? nombre(v) : typeof v === 'number' || typeof v === 'string' && /^\s*\d+([.,]\d+)?\s*$/.test(v) ? Math.round(Number(String(v).replace(',', '.')) * fois) : NaN;
-      let s = l0.slice(0, LIM.series).map((x) => [valeur(obj(x).min), valeur(obj(x).max)]).map(([a, b]) => { if (!dans(a, 1, maxi)) a = b; if (!dans(b, 1, maxi)) b = a; return a > b ? [b, a] : [a, b]; });
+      const brutes = l0.slice(0, LIM.series);
+      let s = brutes.map((x) => [valeur(obj(x).min), valeur(obj(x).max)]).map(([a, b]) => { if (!dans(a, 1, maxi)) a = b; if (!dans(b, 1, maxi)) b = a; return a > b ? [b, a] : [a, b]; });
+      const st0 = brutes.map((x) => typeLu(obj(x).type || obj(x).t)), st = st0.some(Boolean) ? st0 : null;
       if (s.some((x) => !dans(x[0], 1, maxi))) { av.push(L`Objectif illisible, à vérifier`); s = s.map((x) => dans(x[0], 1, maxi) ? x : null); } const vide = !s.length; if (vide) { av.push(L`Séries absentes, 3 séries mises par défaut`); s = [null, null, null]; }
       let r = nombre(e.pause); if (dans(r, 601, 3600)) { r = 600; av.push(L`Pause ramenée à 10 min, le maximum`); } else if (!dans(r, 0, 600)) { r = 90; av.push(L`Pause absente ou illisible, 1 min 30 mise par défaut`); }
       if (!lue) av.push(L`Unité non reconnue, comptée en reps`);
@@ -176,29 +181,35 @@ function analyser(o) {
       if (str(e.allure).trim() && plus.al == null) av.push(L`Allure illisible, non reprise`);
       /* une précision écrite mais hors de ce que l'app accepte est dite, pas jetée en silence */
       for (const [brut, lu1, dit] of [[e.intensite, plus.int, L`Intensité illisible, non reprise`], [e.hauteur_cm, plus.haut, L`Hauteur illisible, non reprise`], [e.elastique, plus.force, L`Élastique illisible, non repris`], [e.cote, plus.cote, L`Côtés illisibles, non repris`], [e.pause_bas, plus.pb, L`Pause en bas illisible, non reprise`]]) if (brut != null && str(String(brut)).trim() && lu1 == null && brut !== 0) av.push(dit);
-      const ch = str(e.charge), mode = Object.prototype.hasOwnProperty.call(CHARGES, ch) ? CHARGES[ch] : 'class', nom = propre(str(e.nom), 60), sup = typeof e.superset === 'string' ? { nom: e.superset } : obj(e.superset), nss = propre(str(sup.nom), 60);
+      const ch = str(e.charge), mode = Object.prototype.hasOwnProperty.call(CHARGES, ch) ? CHARGES[ch] : 'class', nom = propre(str(e.nom), 60);
       if (ch && !Object.prototype.hasOwnProperty.call(CHARGES, ch)) av.push(L`Type de charge non reconnu, même charge partout`);
       const cible = (nm, x) => Object.assign({ nom: nm || L`Exercice sans nom`, orig: propre(str(x.texte_origine), 80), c: Object.prototype.hasOwnProperty.call(MATERIELS, str(x.materiel)) ? MATERIELS[str(x.materiel)] : '', mu: Object.keys(MUSCLES).find((k) => Object.values(MUSCLES_TOUS).some((q) => platI(q[k]) === platI(str(x.muscle)))) || '' }, reconnaitre(nm));
-      return Object.assign(cible(nom, e), { s, u, ...(vide ? { vide: 1 } : {}), ...plus, r, mode, note: coupe(e.note, 60, L`Note raccourcie`, av), warm: e.echauffement === true ? 1 : 0, fin: e.degressive === true ? 'drop' : '', ss: nss ? cible(nss, sup) : null, av });
-    }) };
+      const g = grpLu(e.groupe || e.circuit);
+      if (Array.isArray(e.superset) && e.superset.length) {
+        const gArr = g || neufId('g');
+        const base = Object.assign(cible(nom, e), { s, ...(st ? { st } : {}), u, ...(vide ? { vide: 1 } : {}), ...plus, r, mode, note: coupe(e.note, 60, L`Note raccourcie`, av), warm: e.echauffement === true ? 1 : 0, fin: e.degressive === true ? 'drop' : '', ss: null, groupe: gArr, av });
+        const suite = e.superset.map((x0) => { const x = typeof x0 === 'string' ? { nom: x0 } : obj(x0), nx = propre(str(x.nom), 60); return nx ? Object.assign(cible(nx, x), { s: s.map((q) => q ? q.slice() : null), u, ...(vide ? { vide: 1 } : {}), int: null, haut: null, force: 0, cote: null, pb: null, al: null, r, mode, note: '', warm: 0, fin: '', ss: null, groupe: gArr, av: [] }) : null; }).filter(Boolean);
+        return [base, ...suite];
+      }
+      const sup = typeof e.superset === 'string' ? { nom: e.superset } : obj(e.superset), nss = propre(str(sup.nom), 60);
+      return [Object.assign(cible(nom, e), { s, ...(st ? { st } : {}), u, ...(vide ? { vide: 1 } : {}), ...plus, r, mode, note: coupe(e.note, 60, L`Note raccourcie`, av), warm: e.echauffement === true ? 1 : 0, fin: e.degressive === true ? 'drop' : '', ss: nss ? cible(nss, sup) : null, ...(g ? { groupe: g } : {}), av })];
+    }).slice(0, LIM.places) };
   });
   if (!seances.some((z) => z.ex.length)) return { erreur: L`Ce programme ne contient aucun exercice.` };
   return { n: coupe(o.nom, 30, L`Nom du programme raccourci`, averts) || L`Programme importé`, seances, averts, rem: liste(o.remarques).filter((x) => typeof x === 'string').slice(0, 20).map((x) => propre(x, 200)).filter(Boolean) };
 }
 
 /* écarts qui dépendent de l'exercice choisi, à montrer sous sa ligne */
-const memeUnite = (a, b, u) => uniteDe(EX[a], u) === uniteDe(EX[b], u);
-const lieI = (e) => !!(e.ss && !e.ss.non && e.ss.id && e.ss.id !== e.id && memeUnite(e.id, e.ss.id, e.u));
+const lieI = (e) => !!(e.ss && !e.ss.non && e.ss.id && e.ss.id !== e.id);
 function ecartsI(e) {
   const une = e.vide && e.id && EX[e.id].ms === 'cardio', l = e.av.map((t) => une && t === L`Séries absentes, 3 séries mises par défaut` ? L`Séries absentes, 1 série mise par défaut` : t); if (!e.id) return l;
   const u = uniteDe(EX[e.id], e.u), x = EX[e.id];
   if (u !== e.u) l.push(u === 's' && x.ms !== 'cardio' ? L`Compté en secondes dans l’app : objectif remis à 20-40 s` : u === 'reps' ? L`Compté en reps dans l’app : objectif remis à 8-12 reps` : L`L’app compte cet exercice autrement : objectif à vérifier`);
-  if (e.ss && e.ss.id && !memeUnite(e.id, e.ss.id, e.u)) l.push(L`Deux exercices qui ne comptent pas la même chose ne s’enchaînent pas : exercices séparés, objectif du deuxième à vérifier`);
   if (e.ss && e.ss.id === e.id) l.push(L`Superset avec le même exercice : mis à la suite`);
   if (e.al && !(x.al && u !== 'cal')) l.push(L`Allure non reprise pour cet exercice`);
   if (e.int != null && x.ms !== 'cardio') l.push(L`Intensité non reprise pour cet exercice`); if (e.haut && x.c !== 'hauteur') l.push(L`Hauteur non reprise pour cet exercice`); if (e.force && x.c !== 'elastique') l.push(L`Élastique non repris pour cet exercice`);
   if (e.cote && !coteAdmis(x, e.cote, u) && !(x.cote && e.cote === 'un_cote' && u === 'reps')) l.push(L`Côtés non repris pour cet exercice`); if (e.pb && u !== 'reps') l.push(L`Pause en bas non reprise pour cet exercice`);
-  if (e.fin && (u !== 'reps' || lieI(e))) l.push(L`Dégressive non reprise pour cet exercice`); if (e.warm && u !== 'reps') l.push(L`Échauffement non repris pour cet exercice`);
+  if (e.fin && u !== 'reps') l.push(L`Dégressive non reprise pour cet exercice`); if (e.warm && u !== 'reps') l.push(L`Échauffement non repris pour cet exercice`);
   return l;
 }
 const aChoisir = (p) => p.seances.reduce((a, z) => a + z.ex.reduce((b, e) => b + (e.non ? 0 : (e.id ? 0 : 1) + (e.ss && !e.ss.non && !e.ss.id ? 1 : 0)), 0), 0);
@@ -214,10 +225,22 @@ function precisionsI(e, id) {
 /* le programme prêt à enregistrer, avec des identifiants neufs : ni l'historique ni les autres programmes ne sont touchés */
 function construire(p) {
   const pris = new Set(), neuf = (q) => { let k; do k = neufId(q); while (pris.has(k)); pris.add(k); return k; };
-  return { id: neuf('p'), n: p.n, seances: p.seances.map((z) => ({ id: neuf('s'), n: z.n, j: z.j, places: z.ex.filter((e) => !e.non && e.id).flatMap((e) => {
-    const ss = e.ss && !e.ss.non && e.ss.id, lie = lieI(e), place = (id, plus) => { const q = { k: neuf('k'), id, s: seriesI(e, id), r: e.r, mode: uniteDe(EX[id], e.u) === 'reps' ? e.mode : 'class', note: e.note, warm: 0, fin: '', ss: '' }; return Object.assign(q, plus, precisionsI(e, id)); }, reps = uniteDe(EX[e.id], e.u) === 'reps';
-    return [place(e.id, { warm: reps ? e.warm : 0, fin: lie || !reps ? '' : e.fin, ss: lie ? ss : '' }), ...(ss && !lie ? [place(ss)] : [])];
-  }) })) };
+  return { id: neuf('p'), n: p.n, seances: p.seances.map((z) => {
+    const places = z.ex.filter((e) => !e.non && e.id).flatMap((e) => {
+      const ss = e.ss && !e.ss.non && e.ss.id, lie = lieI(e), reps = uniteDe(EX[e.id], e.u) === 'reps';
+      const st = e.st && e.st.length === seriesI(e, e.id).length ? e.st.slice() : null;
+      const place = (id, plus) => { const q = { k: neuf('k'), id, s: seriesI(e, id), r: e.r, mode: uniteDe(EX[id], e.u) === 'reps' ? e.mode : 'class', note: e.note, warm: 0, fin: '', ss: '' }; return Object.assign(q, plus, precisionsI(e, id)); };
+      const memeU = ss && uniteDe(EX[e.id], e.u) === uniteDe(EX[ss], e.u);
+      if (lie && (!memeU || e.groupe)) {
+        const g = e.groupe || neuf('g');
+        return [place(e.id, { warm: reps ? e.warm : 0, fin: reps ? e.fin : '', ss: '', groupe: g, ...(st ? { st } : {}) }), place(ss, { groupe: g })];
+      }
+      return [place(e.id, { warm: reps ? e.warm : 0, fin: reps ? e.fin : '', ss: lie ? ss : '', ...(e.groupe ? { groupe: e.groupe } : {}), ...(st ? { st } : {}) }), ...(ss && !lie ? [place(ss)] : [])];
+    });
+    /* un groupe isolé d'un seul exercice n'est pas un circuit */
+    places.forEach((q, i) => { if (q.groupe && (!places[i - 1] || places[i - 1].groupe !== q.groupe) && (!places[i + 1] || places[i + 1].groupe !== q.groupe)) delete q.groupe; });
+    return { id: neuf('s'), n: z.n, j: z.j, places };
+  }) };
 }
 /* un superset séparé prend deux places : la séance peut dépasser la limite, on le dit au lieu de couper */
 const tropI = (p) => construire(p).seances.find((z) => z.places.length > LIM.places);
@@ -249,7 +272,7 @@ function pApercu() {
   const mot = n ? L`${plur(n, 'exercice')} à choisir` : trop ? L`${trop.n} : ${LIM.places} exercices au plus` : vide ? L`Aucun exercice à ajouter` : L`Ajouter ce programme`;
   return `<div class="scr">${tete(L`Vérifie le programme`, L`Rien n’est encore enregistré`)}<div class="edit"><label class="txt">${L`Nom du programme`}<input id="impn" maxlength="30" autocomplete="off" enterkeyhint="done" value="${p.n}"></label>${info.length ? `<h2>${L`À savoir`}</h2><ul class="info">${info.map((t) => `<li>${t}</li>`).join('')}</ul>` : ''}
   ${nus > 1 ? `<p class="aide" style="margin-top:20px">${L`${nus} exercices sont absents de l’app. Gardés tels quels, ils auront un historique et des muscles comptés, sans image.`}</p><button class="gris" data-a="gardertousI">${L`Garder ces ${nus} exercices tels quels`}</button>` : ''}
-  ${p.seances.map((z, i) => `<h2>${z.n}${z.j ? ', ' + JOURS[z.j - 1].toLowerCase() : ''}</h2>${z.ex.map((e, j) => `<div class="bi${e.ss && !e.non ? ' grp' : ''}${aChoisir({ seances: [{ ex: [e] }] }) ? ' faire' : ''}">` + ligneI(e, i + '.' + j, e) + (e.non ? '' : (e.ss ? ligneI(e.ss, i + '.' + j + '.s', e, 1) : '') + [...ecartsI(e), ...(e.note ? [L`Note : ${e.note}`] : []), ...(e.mode !== 'class' ? [MODES[e.mode][0]] : [])].map((t) => `<p class="ec">${t}</p>`).join('')) + '</div>').join('') || `<p class="aide">${L`Aucun exercice dans cette séance.`}</p>`}`).join('')}<p class="aide fin2">${L`Touche un exercice pour le changer. Séries, reps et pauses se modifient ensuite dans le programme.`}</p></div><div class="bas colle"><button class="gros" data-a="${n ? 'suivantI' : 'ajouterI'}" ${!n && (trop || vide) ? 'disabled' : ''}>${mot}</button></div></div>`;
+  ${p.seances.map((z, i) => `<h2>${z.n}${z.j ? ', ' + JOURS[z.j - 1].toLowerCase() : ''}</h2>${z.ex.map((e, j) => { const enGrp = (e.ss && !e.non) || (e.groupe && !e.non && ((z.ex[j - 1] && !z.ex[j - 1].non && z.ex[j - 1].groupe === e.groupe) || (z.ex[j + 1] && !z.ex[j + 1].non && z.ex[j + 1].groupe === e.groupe))); return `<div class="bi${enGrp ? ' grp' : ''}${aChoisir({ seances: [{ ex: [e] }] }) ? ' faire' : ''}">` + ligneI(e, i + '.' + j, e) + (e.non ? '' : (e.ss ? ligneI(e.ss, i + '.' + j + '.s', e, 1) : '') + [...ecartsI(e), ...(e.note ? [L`Note : ${e.note}`] : []), ...(e.mode !== 'class' ? [MODES[e.mode][0]] : [])].map((t) => `<p class="ec">${t}</p>`).join('')) + '</div>'; }).join('') || `<p class="aide">${L`Aucun exercice dans cette séance.`}</p>`}`).join('')}<p class="aide fin2">${L`Touche un exercice pour le changer. Séries, reps et pauses se modifient ensuite dans le programme.`}</p></div><div class="bas colle"><button class="gros" data-a="${n ? 'suivantI' : 'ajouterI'}" ${!n && (trop || vide) ? 'disabled' : ''}>${mot}</button></div></div>`;
 }
 /* t : texte collé ou contenu d'un fichier */
 function recevoirI(t) {
