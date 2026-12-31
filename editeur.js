@@ -87,7 +87,6 @@ function pPlaceE() {
   <label class="txt" style="margin-top:20px">${L`Note, facultative`}<input data-c="note" maxlength="60" autocomplete="off" enterkeyhint="done" value="${q.note}"></label><button class="lien fin" data-a="supplace">${L`Retirer de la séance`}</button></div><div class="bas colle"><button class="gros" data-a="remonter">${L`Terminé`}</button></div></div>`;
 }
 /* choix d'un exercice : recherche sans accents, filtre par muscle */
-const plat = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').replace(/ł/g, 'l').replace(/[^a-z0-9]+/g, ' ');
 const GR = [[L`Pectoraux`, ['pec', 'dentele']], [L`Dos`, ['dos', 'trap', 'lombaires']], [L`Épaules`, ['delt_ant', 'delt_lat', 'delt_post', 'coiffe']], [L`Bras`, ['biceps', 'triceps', 'avant_bras']], [L`Cuisses`, ['quadris', 'ischios', 'adducteurs', 'flechisseurs_hanche']], [L`Fessiers`, ['fessiers', 'moyen_fessier']], [L`Mollets et tibias`, ['mollets', 'tibial']], [L`Abdos`, ['abdos', 'obliques']], [L`Cou`, ['cou']]];
 const PAGE = 60; /* les exercices courants d'abord, puis la suite à la demande */
 /* index refait quand un exercice personnel change ; ceux déjà pratiqués montent un peu */

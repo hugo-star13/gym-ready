@@ -1,5 +1,5 @@
 /* Un seul rouge sur fond blanc, titres et chiffres en Archivo large */
-:root{--f:#c9261b;--c:#c9261b;--cd:#8f150d;--ca:#c9261b;--fond:#fff;--feuille:#fff;--texte:#111;--gris:#575757;--trait:#dcdcdc;--cl:#f3f4f5;--cr:#e3e6e8;--plein:#161616;--trame:#161616;--band:#161616;--repos:#c4c8ce;--pile:#161616;--l:Large,Archivo,Roboto,sans-serif}
+:root{--c:#c9261b;--ca:#c9261b;--fond:#fff;--feuille:#fff;--texte:#111;--gris:#575757;--trait:#dcdcdc;--cl:#f3f4f5;--cr:#e3e6e8;--plein:#161616;--trame:#161616;--band:#161616;--repos:#c4c8ce;--pile:#161616;--l:Large,Archivo,Roboto,sans-serif}
 .nuit{--c:#d0342a;--ca:#ff6a5c;--pile:#c4c8cb;--fond:#171717;--feuille:#202020;--texte:#f1f1f1;--gris:#b3b7ba;--trait:#363636;--cl:#242424;--cr:#3a3a3a;--plein:#50565a;--trame:#3a3a3a;--band:#000;--repos:#50565a}
 .gros{font-family:var(--l);font-weight:800;font-size:17px;letter-spacing:-.02em}
 .bande h1,.page h1,.tete h1,.repos h1,.feuille h2{font-family:var(--l);font-weight:900;letter-spacing:-.045em}

@@ -62,8 +62,8 @@ function chercheur(fiches, mots = MOTS_CLES, cles = CLES_EXOS) {
   const noter = (q, entierQ, rep, plus, min, precis) => {
     const s = q.join(' '), colle = q.join(''), l = [];
     for (const x of index) {
-      let t = 0, n = 0; const forts = [];
-      rep.forEach((r) => { let b = 0; for (const [w, k] of r) { const p = x.poids.get(w); if (p && p * k > b) b = p * k; } if (b) n++; t += b; forts.push(b); });
+      let t = 0, n = 0;
+      rep.forEach((r) => { let b = 0; for (const [w, k] of r) { const p = x.poids.get(w); if (p && p * k > b) b = p * k; } if (b) n++; t += b; });
       if (n < min) continue;
       let bonus = 0;
       let zone = 0, sien = false, exact = false;

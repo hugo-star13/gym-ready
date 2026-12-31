@@ -165,7 +165,7 @@ void main() {
         const rouge = mat === 'rouge' || mat === 'vert', noir = mat === 'noir', t = J.tons ? J.tons[k] : null; S.regles[num] = { base: BASE[rouge ? 'rouge' : noir ? 'fonte' : 'gris'], fixe: rouge ? 2 : t == null ? undefined : t, s: SEUILS[mat] || SEUILS.cadre };
       });
       S.m = maillage(L); S.t = J.trajets.map(([, e, b]) => reels(b, e)); S.piste = new Float32Array(S.nt * 12); S.piste.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]);
-      S.qf = reels(J.qf, 1); S.qm = reels(J.qm, 1); S.p = reels(J.p, 4); S.fixes = []; if (J.queue) S.queue = reels(J.queue, 2); return S;
+      S.qf = reels(J.qf, 1); S.qm = reels(J.qm, 1); S.p = reels(J.p, 4); if (J.queue) S.queue = reels(J.queue, 2); return S;
     }
     const cle = (exo, sexe) => exo + '_' + sexe;
     function charger(exo, sexe) {
@@ -245,8 +245,8 @@ void main() {
       for (let p = 0; p < N2; p++) if (!vu[p]) { const L = [p], i = I[p], q = Q[p], B = new Map(); vu[p] = 1; for (let k = 0; k < L.length; k++) autour(L[k], (u) => { if (I[u] !== i) return; if (Q[u] === q) { if (!vu[u]) { vu[u] = 1; L.push(u); } } else B.set(Q[u], (B.get(Q[u]) || 0) + 1); }); if (L.length < 5 && B.size) { let m = 0, c = q; for (const [k, v] of B) if (v > m) { m = v; c = k; } for (const u of L) Q[u] = c; } }
     }
     const info = (exo, sexe) => { const S = scenes.get(cle(exo, sexe)); return S ? { images: S.n, boucle: !!S.J.boucle, duree: S.J.duree, tire: !!S.J.tire, nom: S.J.nom } : null; };
-    return { charger, dessiner, info, pret: (exo, sexe) => vivant && scenes.has(cle(exo, sexe)) && !!corps[sexe], get vivant() { return vivant; }, essai: { I, F, E, bord, scenes } };
+    return { charger, dessiner, info, pret: (exo, sexe) => vivant && scenes.has(cle(exo, sexe)) && !!corps[sexe], get vivant() { return vivant; } };
   }
-  return { creer, TAILLE: T };
+  return { creer };
 })();
 if (typeof module !== 'undefined') module.exports = Perso3D;
