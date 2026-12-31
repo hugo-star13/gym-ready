@@ -199,9 +199,9 @@ const exId = (s, x, i) => { if (x) return slotW(s).ss; const sl = W().slots[s], 
 const serie = (o) => W().slots[o.s].data[o.x][o.i];
 function vide(z) { return (z.ss ? [0, 1] : [0]).map(() => z.s.map(() => ({ done: false }))); }
 function demarrer(sid) {
-  const z = sea(sid);
-  S.w = { sid, f: 2, def: JSON.parse(JSON.stringify(z)), t: Date.now(), slots: z.slots.map((q) => ({ k: q.k, alt: q.alt.includes(S.alts[q.k]) ? S.alts[q.k] : q.alt[0], data: vide(q), warm: null })), cur: { s: 0, x: 0, i: 0 }, fin: false, rest: null };
-  remplir(); V = { p: 'set' }; garder(); dessiner();
+  const z = sea(sid), t = Date.now();
+  S.w = { sid, f: 2, def: JSON.parse(JSON.stringify(z)), t, deb: t, slots: z.slots.map((q) => ({ k: q.k, alt: q.alt.includes(S.alts[q.k]) ? S.alts[q.k] : q.alt[0], data: vide(q), warm: null })), cur: { s: 0, x: 0, i: 0 }, fin: false, rest: null };
+  Pont.serie(); remplir(); V = { p: 'set' }; garder(); dessiner();
 }
 function conseilDe(o) { const id = exId(o.s, o.x, o.i), z = slotW(o.s), d = dernierIci(id, z); return conseil(z, EX[id].c, d && d.s, o.i, S.reg, !monte(EX[id], uPlace(z, id))); }
 function proposition(o) {
@@ -294,7 +294,7 @@ function valider(sur) {
   const w = W(), o = w.cur, sl = w.slots[o.s], z = slotW(o.s), id = exId(o.s, o.x, o.i), e = EX[id], c = e.c, u = uPlace(z, id), kg = c ? lireKg(w.buf.kg) : 0, h = echauffe(o.s);
   if (kg == null || (kg <= 0 && !zero(c))) { const f = $('#kg'); if (f) { refuser(f, zero(c) ? L`Entre une charge, ou 0.` : L`Entre une charge au-dessus de 0 kg.`); f.focus(); visible(); } return; }
   if (!h && !(w.buf.reps > 0)) { const f = $('#v-reps'); if (f) { refuser(f, refusValeur(f, id)); f.focus(); visible(); } return; }
-  if (h && !h.list) { h.cible = kg; preparer(sl); remplir(); garder(); return dessiner(); }
+  if (h && !h.list) { h.cible = kg; preparer(sl); w.deb = Date.now(); remplir(); garder(); return dessiner(); }
   if (h) {
     const m = h.list.find((q) => !q.done); m.kg = kg; m.reps = w.buf.reps; m.done = true; validee(); w.vu = Date.now(); w.ap = 0;
     const j = h.list.indexOf(m), der = j === h.list.length - 1; if (der) h.fini = true;
@@ -328,7 +328,7 @@ function oubliee() {
   return true;
 }
 function repartir() {
-  const w = W(); if (!w) return; const m = Date.now(); w.absent = (w.absent || 0) + m - activite(w); w.repris = m; w.rest = null; w.deb = null; w.pp = null; Pont.stop(); V = { p: 'set' }; garder(); dessiner();
+  const w = W(); if (!w) return; const m = Date.now(); w.absent = (w.absent || 0) + m - activite(w); w.repris = m; w.rest = null; w.deb = m; w.pp = null; Pont.stop(); V = { p: 'set' }; garder(); dessiner();
 }
 /* fete : faux quand une autre séance démarre aussitôt, pas d'encart entre les deux */
 function terminer(fete = true) {
@@ -336,7 +336,8 @@ function terminer(fete = true) {
   if (oubli) w.tp = Math.max(0, (w.tp || 0) - (w.ap || 0)); else if (w.rest) w.tp = (w.tp || 0) + borne(Date.now() - w.rest.deb, PAUSE_MAX); else travail();
   const ex = []; w.slots.forEach((sl, s) => sl.data.forEach((d, x) => { const par = {}; d.forEach((q, i) => { if (!q.done) return; const id = exId(s, x, i), l = par[id] = par[id] || [], note = (m) => sansKg(EX[id].c) ? { kg: 0, lv: m.kg, reps: m.reps } : { kg: m.kg, reps: m.reps }, y = note(q); for (const k of ['u', 'sec', 'm', 'int']) if (q[k] != null) y[k] = q[k]; if (l.length !== i) y.i = i; if (q.d && q.d.length) y.d = q.d.map(note); if (q.w != null) y.w = q.w; if (q.p != null) y.p = q.p; l.push(y); }); Object.keys(par).forEach((id) => ex.push({ id, k: sl.k, o: plage(w.def.slots[s], 0), s: par[id] })); }));
   const nom = w.def.n; S.w = null; if (!ex.length) { V = { p: DEPART }; garder(); return dessiner(); }
-  const h = { sid: w.sid, n: nom, t: w.t, dur: Math.round(ecoule(w, oubli ? der : Date.now()) / 1000), tw: Math.round(w.tw || 0), tp: Math.round(w.tp || 0), pv: prevuesDe(w.sid) || undefined, ex, f: 2 }; S.hist.push(h); ranger(S.hist); garder();
+  const d = Math.max(0, Math.round(ecoule(w, oubli ? der : Date.now()) / 1000)), tp = Math.min(d, Math.round(w.tp || 0)), tw = Math.min(d - tp, Math.round(w.tw || 0));
+  const h = { sid: w.sid, n: nom, t: w.t, dur: d, tw, tp, pv: prevuesDe(w.sid) || undefined, ex, f: 2 }; S.hist.push(h); ranger(S.hist); garder();
   /* le streak à l'heure de début : une séance finie après minuit le dimanche compte dans sa semaine */
   V = { p: 'bilan', i: S.hist.indexOf(h), neuf: true, fete: fete && { avant: streak(S.hist.filter((x) => x !== h), w.t), apres: streak(S.hist, w.t) } }; dessiner();
 }
@@ -450,8 +451,8 @@ function pVoir() {
 }
 const cote = (e, kg) => { const d = e.c === 'barre' ? disques(kg) : e.c === 'disques' ? disques(kg, 0) : e.c === 'disques_cote' ? disques(kg * 2, 0) : null; return d && d.length && d.length < 8 ? d : null; };
 const pilule = () => { const x = (W().rest.end - Date.now()) / 1000; return L`Pause ${x > 0 ? mmss(x) : '+' + mmss(Math.floor(-x))}`; };
-/* bouton principal : pendant une pause il la termine ; sans chrono lancé il démarre la série */
-const bouton = (txt) => W().rest ? `<button class="gros" data-a="finpause">${L`Fin de pause, je commence`}</button>` : !W().deb ? `<button class="gros" data-a="commencer">${L`Commencer`}</button>` : `<p class="encours">${L`En cours depuis`} <b id="trv">${mmss(Math.floor((Date.now() - W().deb) / 1000))}</b></p><button class="gros" data-a="valider">${txt}</button>`;
+/* bouton principal : pendant une pause il la termine ; sinon il valide la série */
+const bouton = (txt) => W().rest ? `<button class="gros" data-a="finpause">${L`Fin de pause, je commence`}</button>` : `<p class="encours">${L`En cours depuis`} <b id="trv">${mmss(Math.floor((Date.now() - (W().deb || Date.now())) / 1000))}</b></p><button class="gros" data-a="valider">${txt}</button>`;
 function entete(titre, sous) {
   const w = W();
   return `<header class="bande seance"><div class="hl"><button class="ret" data-a="nav" data-v="home" aria-label="${L`Retour aux séances`}">${ico.ret}</button>${w.rest ? `<button class="pill" data-a="versrepos" id="pill">${pilule()}</button>` : `<span>${L`Exercice ${w.cur.s + 1}/${w.slots.length}`}, <span id="chr">${mmss(Math.floor(ecoule(w) / 1000))}</span></span>`}<button class="tout" data-a="plan">${L`Voir tout`}</button></div><h1>${titre}</h1><p>${sous}</p></header>`;
@@ -677,7 +678,7 @@ const A = Object.assign({}, ACTIONS_E, {
   nav(v) { V = { p: v }; dessiner(); },
   voir(v) { if (W() && W().sid === v) return A.reprendre(); V = { p: 'voir', v, ...(V.p === 'acc' ? { de: 'acc' } : {}) }; dessiner(); },
   demarrer(v) { if (W()) { const n = W().def.n; return ouvrir({ t: L`${n} est en cours`, p: L`Si tu commences une autre séance, celle-ci s’arrête là. Ses séries déjà validées sont gardées dans l’historique.`, ok: L`Terminer et commencer l’autre`, fn: () => { terminer(false); demarrer(v); } }); } demarrer(v); },
-  reprendre() { V = { p: W().rest ? 'rest' : 'set' }; dessiner(); oubliee(); },
+  reprendre() { const w = W(); if (!w.rest && !w.deb) { w.deb = Date.now(); garder(); } V = { p: w.rest ? 'rest' : 'set' }; dessiner(); oubliee(); },
   reprise() { fermer(); repartir(); },
   oubfin() { fermer(); terminer(); },
   corr() { V.corr = !V.corr; if (V.corr) { const a = serie(W().rest.ref); V.avant = { kg: a.kg, reps: a.reps }; for (const k of ['sec', 'm', 'int']) if (a[k] != null) V.avant[k] = a[k]; } dessiner(false); if (V.corr) { const c = $('.corr'); if (c) c.scrollIntoView({ block: 'center' }); } },
@@ -720,7 +721,6 @@ const A = Object.assign({}, ACTIONS_E, {
   finir() { const n = reste(); ouvrir({ t: L`Terminer la séance ?`, p: n ? L`Il reste ${plur(n, 'série')}. Seules les séries validées seront gardées.` : L`Toutes les séries sont faites.`, ok: L`Terminer et enregistrer`, alt: L`Abandonner sans rien garder`, no: L`Continuer la séance`, fn: terminer, falt: () => { const f = () => { Pont.stop(); S.w = null; V = { p: DEPART }; garder(); dessiner(); }, k = W().slots.reduce((t, sl) => t + sl.data.reduce((u, d) => u + d.filter((q) => q.done).length, 0), 0); if (!k) return f(); ouvrir({ t: L`Tout effacer ?`, p: k > 1 ? L`Tes ${k} séries validées seront perdues.` : L`Ta série validée sera perdue.`, ok: L`Effacer la séance`, no: L`Continuer la séance`, fn: f }); } }); },
   sec(v) { const r = W().rest; r.end = v > 0 ? Math.max(Date.now(), r.end) + v * 1000 : Math.max(Date.now(), r.end + v * 1000); r.total = Math.max(r.total, (r.end - Date.now()) / 1000); alarme(); garder(); battre(); },
   finpause() { finPause(Date.now()); },
-  commencer() { const w = W(); w.deb = Date.now(); Pont.serie(); garder(); dessiner(false); },
   essai() { Pont.essai(S.reg.fort); }, pose() { S.pose = 1; garder(); dessiner(false); },
   suiteH(v, b) { V[v] = (V[v] || +b.dataset.i) + +b.dataset.i; dessiner(false); },
   bilan(v) { V = { p: 'bilan', i: +v }; dessiner(); },
