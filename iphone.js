@@ -4,12 +4,12 @@
    Écran verrouillé, une page web est mise en sommeil : l'alarme ne peut pas sonner. */
 const LOT = '13149f7a'; /* le même que dans sw.js */
 const Pont = window.Pont = (() => {
-  const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+  const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
   const installee = () => !!navigator.standalone || matchMedia('(display-mode:standalone)').matches;
   let son = null, minuteur = 0, boucle = 0, wake = null, veut = false;
   /* mélange avec la musique ; « fort » passe outre le mode silencieux mais peut la couper le temps de l'alarme */
   const genre = (t) => { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch (e) {} };
-  const reveiller = () => { try { son = son || new (window.AudioContext || window.webkitAudioContext)(); if (son.state !== 'running') son.resume().catch(() => {}); } catch (e) {} };
+  const reveiller = () => { try { son = son || new window.AudioContext(); if (son.state !== 'running') son.resume().catch(() => {}); } catch (e) {} };
   function bip() {
     try { navigator.vibrate && navigator.vibrate([400, 150, 400]); } catch (e) {}
     if (!son) return; if (son.state !== 'running') son.resume().catch(() => {});
