@@ -1,6 +1,6 @@
 /* Un seul rouge sur fond blanc, titres et chiffres en Archivo large */
-:root{--f:#c9261b;--c:#c9261b;--cd:#8f150d;--ca:#c9261b;--fond:#fff;--feuille:#fff;--texte:#111;--gris:#575757;--trait:#dcdcdc;--cl:#f3f4f5;--cr:#e3e6e8;--plein:#161616;--trame:#161616;--band:#161616;--repos:#c4c8ce;--pile:#161616;--l:Large,Archivo,Roboto,sans-serif}
-.nuit{--c:#d0342a;--ca:#ff6a5c;--pile:#c4c8cb;--fond:#171717;--feuille:#202020;--texte:#f1f1f1;--gris:#b3b7ba;--trait:#363636;--cl:#242424;--cr:#3a3a3a;--plein:#50565a;--trame:#3a3a3a;--band:#000;--repos:#50565a}
+:root{--f:#c9261b;--c:#c9261b;--cd:#8f150d;--ca:#c9261b;--fond:#fff;--feuille:#fff;--texte:#111;--gris:#575757;--trait:#dcdcdc;--cl:#f3f4f5;--cr:#e3e6e8;--plein:#161616;--trame:#161616;--band:#161616;--repos:#858b94;--ms:#b36b00;--pile:#161616;--l:Large,Archivo,Roboto,sans-serif}
+.nuit{--c:#d0342a;--ca:#ff6a5c;--pile:#c4c8cb;--fond:#171717;--feuille:#202020;--texte:#f1f1f1;--gris:#b3b7ba;--trait:#363636;--cl:#242424;--cr:#3a3a3a;--plein:#50565a;--trame:#3a3a3a;--band:#000;--repos:#6c7378;--ms:#f2a81d}
 .gros{font-family:var(--l);font-weight:800;font-size:17px;letter-spacing:-.02em}
 .bande h1,.page h1,.tete h1,.repos h1,.feuille h2{font-family:var(--l);font-weight:900;letter-spacing:-.045em}
 .tete{padding:20px 20px 14px;align-items:baseline;flex-wrap:wrap;gap:2px 12px;background:var(--band);color:#fff}.tete h1{font-size:28px;white-space:nowrap}.tete p{font-size:15px;font-weight:500;color:#c3cad0;white-space:nowrap}
@@ -34,7 +34,7 @@ nav [aria-current]{color:var(--ca)}.opt>b{width:100px;font-size:18px}
 .repos .suite{padding:14px 20px 12px;background:var(--cl)}.repos .suite strong{font-family:var(--l);font-weight:900;font-size:clamp(34px,13vw,54px);line-height:1;letter-spacing:-.065em}.sv .an{width:112px;margin:-26px -6px -8px 0}
 /* séance complète, bilan, historique */
 .bande.haut h1{font-size:27px;max-width:none}.temps .p,.tl span .p{background:var(--gris)}.barre,.tl span i{background:var(--repos)}.tl span .t{background:var(--c)}.tl span .p{background:var(--gris)}
-.graph .n{font:800 15px var(--l);fill:var(--texte);letter-spacing:-.03em}.grand b{font-family:var(--l);font-weight:900;font-size:44px;letter-spacing:-.065em}.aide.sous{margin-top:8px}
+.graph .n{font:800 15px var(--l);fill:var(--texte);letter-spacing:-.03em}.grand b{font-family:var(--l);font-weight:900;font-size:44px;letter-spacing:-.065em}.aide.sous{margin-top:8px}.leg-gain{display:flex;align-items:center;gap:8px}.leg-gain svg{flex:none}
 @media(max-width:374px){.sol .bande h1{font-size:24px}.champ input,.compte b{font-size:36px}}
 @media(max-height:680px){.vis{grid-template-columns:132px minmax(0,1fr)}.vis .an{width:132px;height:132px}.vis span{display:none}}
 /* audit : le rouge est réservé à l'action principale, à la séance ou série en cours et aux progrès */
