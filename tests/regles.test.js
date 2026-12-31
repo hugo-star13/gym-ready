@@ -30,7 +30,16 @@ test('sauvegarde : une séance d’un programme absent est gardée', () => {
 test('séance suivante : les autres programmes ne comptent pas', () => { P.installerProgrammes([ESSAI], ''); ok.equal(L.apresSeance([{ sid: 'base1' }, { sid: 'autre' }]), 'base2'); ok.equal(L.apresSeance([{ sid: 'base3' }]), 'base1'); ok.equal(L.apresSeance([]), null); });
 test('hors ligne : même version partout, tous les fichiers de la page sont gardés', () => {
   const sw = lire('sw.js'), v = /VERSION = '([\d.]+)'/.exec(sw)[1]; ok.equal(v, /VERSION = '([\d.]+)'/.exec(lire('app.js'))[1]); const l = eval(/FICHIERS = (\[.*?\]);/s.exec(sw)[1]);
-  for (const f of l) if (f !== './') ok.ok(fs.existsSync(path.join(R, f)), f); for (const m of lire('index.html').matchAll(/(?:src|href)="([^"]+)"/g)) ok.ok(l.includes(m[1]), m[1]);
+  const opt = eval(/OPTIONNELS = (\[.*?\]);/s.exec(sw)[1]);
+  for (const f of [...l, ...opt]) if (f !== './') ok.ok(fs.existsSync(path.join(R, f)), f);
+  const html = lire('index.html');
+  for (const m of html.matchAll(/(?:src|href)="([^"]+)"/g)) ok.ok(l.includes(m[1]), m[1]);
+  for (const m of /const suite = \[([^\n]+)\];/.exec(html)[1].matchAll(/'([^']+\.js)'/g)) if (m[1] !== 'catalogue.js') ok.ok(l.includes(m[1]), m[1]);
+  for (const f of ['langues/en.js', 'langues/pl.js', 'mots-cles.js', 'catalogue.js']) {
+    ok.ok(!html.includes(`src="${f}"`), f + ' ne doit pas être chargé statiquement');
+    ok.ok(!l.includes(f), f + ' ne doit pas être dans FICHIERS');
+    ok.ok(opt.includes(f), f + ' doit être dans OPTIONNELS');
+  }
 });
 test('série faite en avance : on finit l’exercice avant de passer au suivant', () => {
   const f = (...l) => ({ data: [l.map((done) => ({ done: !!done }))] });

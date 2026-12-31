@@ -1,10 +1,19 @@
 /* node --test : traductions complètes, noms uniques, import dans chaque langue. Aucune dépendance. */
 const test = require('node:test'), ok = require('node:assert/strict'), fs = require('fs'), path = require('path'), vm = require('vm'), R = path.join(__dirname, '..');
-const lire = (f) => fs.readFileSync(path.join(R, f), 'utf8'), LISTE = [...lire('index.html').matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]).filter((f) => !/^(passages|iphone|editeur|app|perso3d|anim3d|defile)\.js$/.test(f));
-/* la page sans ses écrans, dans la langue choisie */
-function page(langue, langues = ['de-DE']) {
+const lire = (f) => fs.readFileSync(path.join(R, f), 'utf8'), HTML = lire('index.html');
+const IGN = /^(passages|iphone|editeur|app|perso3d|anim3d|defile)\.js$/;
+const STATIQUES = [...HTML.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]).filter((f) => !IGN.test(f));
+const SUITE = [.../const suite = \[([^\n]+)\];/.exec(HTML)[1].matchAll(/'([^']+\.js)'/g)].map((m) => m[1]).filter((f) => f !== 'catalogue.js' && !IGN.test(f));
+/* la page sans ses écrans, dans la langue choisie ; ne charge que le dictionnaire actif */
+function page(langue, langues = ['de-DE'], { catalogue = true } = {}) {
   const c = vm.createContext({ localStorage: { getItem: () => JSON.stringify(langue ? { reg: { langue } } : {}) }, navigator: { languages: langues }, module: undefined, console });
-  vm.runInContext('var document = { documentElement: {}, addEventListener() {} };', c); for (const f of LISTE) vm.runInContext(lire(f), c, { filename: f }); return (code) => vm.runInContext(code, c);
+  vm.runInContext('var document = { documentElement: {}, addEventListener() {} };', c);
+  const L0 = { fr: 1, en: 1, pl: 1 };
+  const lg = Object.prototype.hasOwnProperty.call(L0, langue) ? langue : (langues.map((l) => l.slice(0, 2).toLowerCase()).find((l) => Object.prototype.hasOwnProperty.call(L0, l)) || 'en');
+  const liste = [...STATIQUES, ...(catalogue ? ['catalogue.js'] : []), ...(lg !== 'fr' ? [`langues/${lg}.js`] : []), ...SUITE];
+  for (const f of liste) vm.runInContext(lire(f), c, { filename: f });
+  if (catalogue) vm.runInContext('appliquerTrois();', c);
+  return (code) => vm.runInContext(code, c);
 }
 const FR = page('fr'), AUTRES = { en: page('en'), pl: page('pl') }, json = (p, x) => JSON.parse(p(`JSON.stringify(${x})`));
 /* clés des textes L`…` : le texte français, avec {0}, {1}… à la place des valeurs */
@@ -18,9 +27,27 @@ for (const [k, p] of Object.entries(AUTRES)) {
   test(k + ' : tous les textes des écrans, avec les mêmes valeurs', () => { ok.ok(TEXTES.size > 350); for (const t of TEXTES) { ok.ok(D.t[t], t); ok.equal(reperes(D.t[t]), reperes(t), t); } for (const t in D.t) ok.ok(TEXTES.has(t), 'inutile : ' + t); });
   test(k + ' : mots accordés', () => { const l = new Set(CODE.flatMap((f) => [...lire(f).matchAll(/plur\((?:[^,()]|\([^()]*\))+?, '([^']+)'/g)].map((m) => m[1]))); ok.ok(l.size > 8); for (const m of l) ok.equal(D.p[m].length, k === 'pl' ? 3 : 2, m); });
   test(k + ' : noms, consignes, muscles et matériel', () => {
+    p('traduireTout()');
     const a = json(FR, 'EX'), b = json(p, 'EX'), n = new Set(); ok.equal(D.c.length, new Set(Object.values(a).flatMap((e) => e.t)).size);
     for (const id in a) { ok.equal(b[id].fr, a[id].n); ok.equal(b[id].t.length, a[id].t.length, id); ok.ok(b[id].t.every((t, i) => t && t !== a[id].t[i]), id); ok.ok(!/[<>"`&]/.test(b[id].n + b[id].t.join('') + b[id].m + b[id].o), id); const q = p(`platI(${JSON.stringify(b[id].n)})`); ok.ok(!n.has(q), q); n.add(q); if (a[id].v) ok.ok(D.v[a[id].v], id); if (!json(FR, `CATALOGUE['${id}'].n || 0`)) ok.ok(D.m[a[id].m], a[id].m); }
     ok.equal(json(p, 'Object.keys(MUSCLES_TOUS).map((l) => Object.keys(MUSCLES_TOUS[l]).sort().join())').filter((x, i, l) => l.indexOf(x) === i).length, 1);
+  });
+  test(k + ' : traduction paresseuse et catalogue différé donnent exactement le même EX', () => {
+    const canon = json(p, 'EX');
+    /* 1. Au démarrage sans appel à traduireExo, aucun exercice n'est traduit d'avance */
+    const pLazy = page(k);
+    ok.equal(pLazy('EX.squat.fr'), undefined);
+    ok.equal(pLazy('EX.squat.n'), json(FR, 'EX.squat.n'));
+    /* 2. Traduction dans l'ordre inverse : même mappage D.c des consignes */
+    pLazy('for (const id of Object.keys(EX).reverse()) traduireExo(id);');
+    ok.deepEqual(json(pLazy, 'EX'), canon);
+    /* 3. Catalogue chargé après avoir déjà traduit des exercices de data.js */
+    const pDiff = page(k, ['de-DE'], { catalogue: false });
+    ok.equal(pDiff('typeof CATALOGUE'), 'undefined');
+    pDiff('traduireExo("squat"); traduireExo("couche"); traduireExo("planche");');
+    pDiff(lire('catalogue.js'));
+    pDiff('appliquerTrois(); synchroniserCatalogueLangue(); traduireTout();');
+    ok.deepEqual(json(pDiff, 'EX'), canon);
   });
   test(k + ' : texte pour l’outil d’IA', () => {
     const t = p('texteClaude()'); /* la liste porte tous les exercices de l'app, condensés : sans elle, l'outil d'IA invente des noms et l'app doit demander lequel */

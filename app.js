@@ -12,9 +12,18 @@ let plein = false;
 
 const S0 = charger();
 const S = { hist: ranger(S0.hist || []), reg: Object.assign({}, REGLAGES, S0.reg), alts: S0.alts || {}, w: S0.w || null, exp: S0.exp || 0, exos: S0.exos || {}, progs: S0.progs || [], prog: S0.prog || '', pose: S0.pose || 0, averti: S0.averti || 0, vu: S0.vu || '', mod: S0.mod || 0, plus: S0.plus || 0, imp: S0.imp || {}, ou: S0.ou || 0 };
-installerExos(); retires(); migrer(S.hist, EX); installerProgrammes(S.progs, S.prog); reglerProfondeur();
+if (typeof CATALOGUE !== 'undefined' && typeof appliquerTrois === 'function') appliquerTrois();
+installerExos(); retires(); migrer(S.hist, EX); installerProgrammes(S.progs, S.prog); traduireActifs(); reglerProfondeur();
+/* traduit seulement les exercices utilisés dans les programmes, l'historique ou la séance en cours */
+function traduireActifs() {
+  if (typeof traduireExo !== 'function' || LANGUE === 'fr') return;
+  const w = S.w && S.w.def ? S.w : null;
+  const ids = ['squat', ...S.hist.flatMap((h) => h.ex.map((e) => e.id)), ...S.progs.flatMap((p) => p.seances.flatMap((z) => z.places.flatMap((q) => [q.id, q.ss]))), ...SEANCES.flatMap((z) => z.slots.flatMap((q) => [...q.alt, q.ss])), ...(w ? [...w.def.slots.flatMap((q) => [...q.alt, q.ss]), ...w.slots.map((q) => q.alt)] : [])];
+  for (const id of ids) if (id && EX[id]) { traduireExo(id); if (EX[id].p) traduireExo(EX[id].p); }
+}
 /* un exercice absent de cette version garde sa place et son historique, sans image ni technique */
 function retires() {
+  if (!window._CATALOGUE && typeof CATALOGUE === 'undefined') return;
   const w = S.w && S.w.def ? S.w : null, l = [...S.hist.flatMap((h) => h.ex.map((e) => e.id)), ...S.progs.flatMap((p) => p.seances.flatMap((z) => z.places.flatMap((q) => [q.id, q.ss]))), ...(w ? [...w.def.slots.flatMap((q) => [...q.alt, q.ss]), ...w.slots.map((q) => q.alt)] : [])];
   for (const id of l) if (id && !EX[id]) { EX[id] = { n: L`Exercice retiré`, c: 'machine', m: '', alt: [], f: [], v1: 3, retire: 1 }; TRAVAIL[id] = { p: [], s: [] }; }
 }
@@ -140,7 +149,7 @@ const consigne = (z, id) => [coteTxt(z, id), z.pb && uPlace(z, id) === 'reps' ? 
 /* tout ce qu'une place précise en plus de ses séries : ce que montre l'aperçu avant d'ajouter un programme */
 const precisTxt = (p, id) => { const c = EX[id].c; return [p.int != null ? L`Intensité visée : ${p.int}/10` : '', p.kg0 ? c === 'hauteur' ? L`Caisse de ${p.kg0} cm` : kgTxt(c, p.kg0) : '', ...consigne(p, id)].filter(Boolean); };
 /* un seul côté ou en alternant : la même animation, faite de ce côté-là */
-const vueCote = (z, id) => z && z.cote && EX[id].ct && (ANIM_COTE[id] || {})[z.cote] || '';
+const vueCote = (z, id) => { const ac = window._ANIM_COTE || (typeof ANIM_COTE !== 'undefined' ? ANIM_COTE : null); return z && z.cote && EX[id].ct && (ac && ac[id] || {})[z.cote] || ''; };
 const unite = (e) => (e.c === 'elastique' ? L`Même niveau pour un même élastique` : e.c === 'hauteur' ? L`Hauteur de la caisse` : !e.c ? '' : e.sens || { kb: L`Poids d’une kettlebell`, total: L`Poids total, barre comprise`, barre: L`Barre de 20 kg comprise`, haltere: L`Poids d’un seul haltère`, disques: L`Total des disques`, aide: L`Aide affichée sur la machine`, lest: L`0 si tu n’ajoutes pas de poids` }[e.c] || maj(e.u || L`affiché sur la machine`)) + (e.cote && e.c ? e.d ? L`, durée de chaque côté` : L`, reps de chaque côté` : '');
 /* Séries rangées à leur place. y.i n'existe que si la variante a changé en cours d'exercice. */
 const places = (e) => { const z = slotDe(e.k), o = [], x = EX[e.id], v = (q) => vueSerie(x, q); if (z && z.mode === 'class') return e.s.map(v); e.s.forEach((q, j) => { o[q.i == null ? j : q.i] = v(q); }); return o; };
@@ -183,7 +192,7 @@ function repere(id, i, z) {
   const v = dernier(id) ? id : EX[id].p, d = v && (dernier(v, sien(z)) || dernier(v)); if (!d) return ''; const q = d.s[i] || premiere(d.s); return `<div class="rep"><span>${L`Repère, ${nomV(v).toLowerCase()} le ${jourC(q.t)}`}</span><b>${faitTxt(v, q)}</b></div>`;
 }
 function autreProg(id, i, z) { const a = ailleurs(id, z), q = a && (a.s[i] || premiere(a.s)); return a ? `<p class="aprog">${L`Autre programme, ${jourC(q.t)}`}${DP}<b>${faitTxt(id, q)}</b></p>` : ''; }
-function choisir(k, on, act, deja) { const z = slotDe(k); ouvrir({ html: `<h2>${L`Choisis ta variante`}</h2><p class="aide">${deja ? L`Tes séries déjà faites restent en « ${deja} ». Les suivantes passent à la nouvelle variante.` : L`Chacune garde son propre historique.`}</p><div class="vars">${z.alt.map((id) => `<button data-a="${act}" data-k="${k}" data-v="${id}" aria-pressed="${id === on}"><img src="${img(id)}" alt="" loading="lazy"><div><b>${EX[id].n}</b><span>${dernTxt(id)}</span></div>${id === on ? ico.ok : ''}</button>`).join('')}</div><button class="gris" data-a="mno">${L`Fermer`}</button>` }); }
+function choisir(k, on, act, deja) { const z = slotDe(k); if (typeof traduireExo === 'function') for (const id of z.alt) traduireExo(id); ouvrir({ html: `<h2>${L`Choisis ta variante`}</h2><p class="aide">${deja ? L`Tes séries déjà faites restent en « ${deja} ». Les suivantes passent à la nouvelle variante.` : L`Chacune garde son propre historique.`}</p><div class="vars">${z.alt.map((id) => `<button data-a="${act}" data-k="${k}" data-v="${id}" aria-pressed="${id === on}"><img src="${img(id)}" alt="" loading="lazy"><div><b>${EX[id].n}</b><span>${dernTxt(id)}</span></div>${id === on ? ico.ok : ''}</button>`).join('')}</div><button class="gris" data-a="mno">${L`Fermer`}</button>` }); }
 const nomV = (id) => EX[id].v || EX[id].n;
 const btnVar = (k, on, act) => `<button class="var outil" data-a="${act}" data-v="${k}" data-on="${on}">${L`Changer, ${slotDe(k).alt.length} variantes`}</button>`;
 
@@ -642,7 +651,7 @@ function ouvrir(m) { M = m; m.t0 = performance.now(); const d = $('#modale'); d.
 function montrerNouveautes(l, titre) { ouvrir({ html: `<h2>${titre}</h2>${l.map((n) => `<h3>${L`Version ${n.v}`}</h3><ul>${n.l.map((t) => `<li>${t}</li>`).join('')}</ul>`).join('')}<button class="gros" data-a="mno">${L`Compris`}</button>` }); }
 function annoncer() { if (S.vu === VERSION || W()) return; const l = nouveautesDepuis(S.vu); S.vu = VERSION; garder(); if (l.length) montrerNouveautes(l, L`L’app a été mise à jour`); }
 function fermer() { M = null; const d = $('#modale'); rangerFeuille(d); d.close(); d.hidden = true; d.innerHTML = ''; animer(); }
-function technique(id) { const e = EX[id]; ouvrir({ html: `${anim(id, 'grand3')}<h2>${e.n}</h2><p class="mus">${e.m}</p>${e.t ? `<ol>${e.t.map((q) => `<li>${q}</li>`).join('')}</ol>` : ''}<button class="gris" data-a="mno">${L`Fermer`}</button>` }); }
+function technique(id) { if (typeof traduireExo === 'function') traduireExo(id); const e = EX[id]; ouvrir({ html: `${anim(id, 'grand3')}<h2>${e.n}</h2><p class="mus">${e.m}</p>${e.t ? `<ol>${e.t.map((q) => `<li>${q}</li>`).join('')}</ol>` : ''}<button class="gris" data-a="mno">${L`Fermer`}</button>` }); }
 
 /* ---------- Chrono ---------- */
 /* 3, 2, 1 : le chrono passe au rouge ; petit tic sur Android si l'alarme est activée (l'iPhone n'a pas de vibration pour le web) */
@@ -731,17 +740,31 @@ const A = Object.assign({}, ACTIONS_E, {
   henr() { enregistrerCorrection(); },
   suppr(v) { ouvrir({ t: L`Supprimer cette séance ?`, p: L`Ses charges ne compteront plus dans ton historique ni dans les suggestions. C’est définitif.`, ok: L`Supprimer`, fn: () => { S.hist.splice(+v, 1); garder(); V = { p: 'hist' }; dessiner(); } }); },
   /* les textes sont choisis au chargement de la page ; ceux que la personne a tapés ne changent pas */
-  langue(v) { if (v === LANGUE) return; S.reg.langue = v; if (S.w) S.w.langue = 1; garder(); location.reload(); },
+  async langue(v) {
+    if (v === LANGUE) return;
+    S.reg.langue = v; if (S.w) S.w.langue = 1; garder();
+    if (v !== 'fr') {
+      try {
+        const u = `langues/${v}.js`;
+        if (window.caches && /^http/.test(location.protocol)) {
+          const c = await caches.open('gym-ready-app-' + VERSION);
+          if (!await c.match(u)) { const r = await fetch(u); if (r.ok) await c.put(u, r); }
+        } else await fetch(u);
+      } catch (e) {}
+    }
+    location.reload();
+  },
   sexe(v) { S.reg.sexe = v; garder(); dessiner(false); Pont.horsLigne(v); },
   pas(v, b) { const k = b.dataset.k; S.reg[k] = Math.min(20, Math.max(.5, r2(S.reg[k] + v * .5))); garder(); dessiner(false); },
   bascule(v) { S.reg[v] = !S.reg[v]; garder(); dessiner(false); },
   plustard() { S.plus = Date.now(); garder(); dessiner(false); },
   exporter() { const t = JSON.stringify({ app: 'gym-ready', version: 2, hist: S.hist, reg: S.reg, exos: S.exos, progs: S.progs, prog: S.prog, alts: S.alts }), n = 'gym-ready-' + new Date().toLocaleDateString('sv') + '.json'; Pont.exporter(n, t); },
-  importer() { Pont.importer(); },
+  importer() { if (!window._CATALOGUE && typeof CATALOGUE === 'undefined' && typeof chargerCatalogue === 'function') chargerCatalogue().catch(() => {}); Pont.importer(); },
   nouveautes() { montrerNouveautes(NOUVEAUTES, L`Nouveautés`); },
   mok() { const f = M.fn; fermer(); f && f(); }, malt() { const f = M.falt; fermer(); f && f(); }, mno() { const f = M && M.non; fermer(); f && f(); }
 });
 window.recuFichier = (t) => {
+  if (!window._CATALOGUE && typeof CATALOGUE === 'undefined' && typeof chargerCatalogue === 'function') return chargerCatalogue().then(() => window.recuFichier(t)).catch(() => {});
   const c = lireReponse(t); if (c ? c.format === FORMAT || V.p === 'import' && !Array.isArray(c.hist) && !Array.isArray(c.progs) : V.p === 'import') return recevoirI(t);
   let brut = null; try { brut = JSON.parse(t); } catch (e) {} const o = lireSauvegarde(t); if (!o) return ouvrir({ t: L`Fichier non reconnu`, p: L`Choisis un fichier exporté depuis cette app.`, ok: L`Compris`, no: L`Fermer` });
   const q = lireProgrammes(brut), perdus = brut && Array.isArray(brut.progs) ? brut.progs.length - q.progs.length : 0, np = q.progs.length, nh = o.hist.length, ec = [...direEcarts(o.ecarte), ...(perdus ? [plur(perdus, 'programme illisible', 'programmes illisibles')] : [])], av = ec.length ? L`Ne sera pas repris : ${ec.join(' ; ')}.` : '';
@@ -751,7 +774,7 @@ window.recuFichier = (t) => {
     const neuf = !S.hist.length && !S.progs.length;
     if (nh || neuf) { const nom = o.reg.nom || S.reg.nom; S.hist = o.hist; S.reg = S.reg.langue ? { ...o.reg, langue: S.reg.langue } : o.reg; S.reg.nom = nom; } Object.assign(S.exos, q.exos); installerExos(); for (const p of q.progs) { const i = S.progs.findIndex((x) => x.id === p.id); if (i < 0) S.progs.push(p); else S.progs[i] = p; }
     if (brut.prog && prog(brut.prog)) S.prog = brut.prog; for (const [k, v] of Object.entries(brut.alts && typeof brut.alts === 'object' ? brut.alts : {})) if (/^\w{1,20}$/.test(k) && Object.prototype.hasOwnProperty.call(EX, v)) S.alts[k] = v;
-    maj2(); if (neuf) S.exp = Date.now(); garder(); V = { p: nh ? 'hist' : 'progs' }; dessiner(); } });
+    maj2(); traduireActifs(); if (neuf) S.exp = Date.now(); garder(); V = { p: nh ? 'hist' : 'progs' }; dessiner(); } });
 };
 window.exportFini = (ok) => { if (ok) { S.exp = Date.now(); S.plus = 0; garder(); dessiner(false); } ouvrir({ t: ok ? L`Sauvegarde enregistrée` : L`Export non terminé`, p: ok ? L`Garde ce fichier ailleurs que sur ce téléphone, par exemple dans iCloud Drive.` : L`Le fichier n’a pas pu être enregistré. Réessaie.`, ok: L`Compris`, no: L`Fermer` }); };
 

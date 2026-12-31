@@ -9,4 +9,47 @@ function theme() { document.documentElement.classList.toggle('nuit', choixNuit.m
 theme(); choixNuit.addEventListener('change', theme);</script>
 <link rel="stylesheet" href="police.css"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="disque.css"><link rel="stylesheet" href="iphone.css"><link rel="stylesheet" href="accueil.css"><link rel="stylesheet" href="anim3d.css"><link rel="stylesheet" href="aide3d.css"><link rel="stylesheet" href="fin.css"><link rel="stylesheet" href="defile.css"></head>
 <body><div id="app"></div><dialog id="modale" hidden></dialog>
-<script src="perso3d.js"></script><script src="anim3d.js"></script><script src="aide3d.js"></script><script src="data.js"></script><script src="corps.js"></script><script src="catalogue.js"></script><script src="trois.js"></script><script src="langues/en.js"></script><script src="langues/pl.js"></script><script src="langue.js"></script><script src="programmes.js"></script><script src="logic.js"></script><script src="streak.js"></script><script src="disques.js"></script><script src="fin.js"></script><script src="nouveautes.js"></script><script src="passages.js"></script><script src="iphone.js"></script><script src="import.js"></script><script src="mots-cles.js"></script><script src="recherche.js"></script><script src="glisser.js"></script><script src="editeur.js"></script><script src="centre.js"></script><script src="defile.js"></script><script src="app.js"></script></body></html>
+<script src="perso3d.js"></script><script src="anim3d.js"></script><script src="aide3d.js"></script><script src="data.js"></script><script src="corps.js"></script><script src="trois.js"></script><script>
+(() => {
+  const _sc = {};
+  window.chargerScript = (src) => _sc[src] || (_sc[src] = new Promise((ok, ko) => {
+    const s = document.createElement('script'); s.src = src;
+    s.onload = () => ok(); s.onerror = () => { delete _sc[src]; ko(new Error(src)); };
+    document.head.append(s);
+  }));
+  let _cat = null, _mc = null;
+  window.chargerCatalogue = () => window._CATALOGUE || typeof CATALOGUE !== 'undefined' ? Promise.resolve() : _cat || (_cat = window.chargerScript('catalogue.js').then(() => {
+    if (typeof CATALOGUE !== 'undefined') window._CATALOGUE = CATALOGUE;
+    if (typeof ANIM_COTE !== 'undefined') window._ANIM_COTE = ANIM_COTE;
+    if (typeof appliquerTrois === 'function') appliquerTrois();
+    if (typeof synchroniserCatalogueLangue === 'function') synchroniserCatalogueLangue(window._CATALOGUE);
+    if (typeof installerExos === 'function') installerExos();
+  }, (e) => { _cat = null; throw e; }));
+  window.chargerMotsCles = () => window._MOTS_CLES || typeof MOTS_CLES !== 'undefined' ? Promise.resolve() : _mc || (_mc = window.chargerScript('mots-cles.js').then(() => {
+    if (typeof MOTS_CLES !== 'undefined') window._MOTS_CLES = MOTS_CLES;
+    if (typeof CLES_EXOS !== 'undefined') window._CLES_EXOS = CLES_EXOS;
+  }, (e) => { _mc = null; throw e; }));
+  const L0 = { fr: 1, en: 1, pl: 1 };
+  let s0 = {}; try { s0 = JSON.parse(localStorage.getItem('gym-ready')) || {}; } catch (e) {}
+  const lg = (() => {
+    const v = s0.reg && s0.reg.langue; if (Object.prototype.hasOwnProperty.call(L0, v)) return v;
+    try { for (const l of navigator.languages) { const c = l.slice(0, 2).toLowerCase(); if (Object.prototype.hasOwnProperty.call(L0, c)) return c; } } catch (e) {}
+    return 'en';
+  })();
+  const exos = s0.exos && typeof s0.exos === 'object' ? s0.exos : {};
+  const connu = (id) => !id || Object.prototype.hasOwnProperty.call(EX, id) || Object.prototype.hasOwnProperty.call(exos, id);
+  const besoinCat = (() => {
+    if (!s0.w && s0.ou && Date.now() - s0.ou < 36e5) return true;
+    const ids = [];
+    if (Array.isArray(s0.hist)) for (const h of s0.hist) if (h && Array.isArray(h.ex)) for (const e of h.ex) if (e) ids.push(e.id);
+    if (Array.isArray(s0.progs)) for (const p of s0.progs) if (p && Array.isArray(p.seances)) for (const z of p.seances) if (z && Array.isArray(z.places)) for (const q of z.places) if (q) { if (q.cote) return true; ids.push(q.id, q.ss); }
+    if (s0.w && s0.w.def && Array.isArray(s0.w.def.slots)) for (const q of s0.w.def.slots) if (q) { if (q.cote) return true; if (Array.isArray(q.alt)) ids.push(...q.alt); ids.push(q.ss); }
+    if (s0.w && Array.isArray(s0.w.slots)) for (const q of s0.w.slots) if (q) { ids.push(q.alt); if (Array.isArray(q.data)) for (const d of q.data) if (Array.isArray(d)) for (const x of d) if (x && x.v) ids.push(x.v); }
+    if (s0.alts && typeof s0.alts === 'object') ids.push(...Object.values(s0.alts));
+    if (s0.imp && s0.imp.p && Array.isArray(s0.imp.p.seances)) for (const z of s0.imp.p.seances) if (z && Array.isArray(z.ex)) for (const e of z.ex) if (e) { ids.push(e.id, ...(e.sug || [])); if (e.ss) ids.push(e.ss.id, ...(e.ss.sug || [])); }
+    return ids.some((id) => !connu(id));
+  })();
+  const suite = [...(besoinCat ? ['catalogue.js'] : []), ...(lg !== 'fr' ? [`langues/${lg}.js`] : []), 'langue.js', 'programmes.js', 'logic.js', 'streak.js', 'disques.js', 'fin.js', 'nouveautes.js', 'passages.js', 'iphone.js', 'import.js', 'recherche.js', 'glisser.js', 'editeur.js', 'centre.js', 'defile.js', 'app.js'];
+  for (const src of suite) { const s = document.createElement('script'); s.src = src; s.async = false; document.body.append(s); }
+})();
+</script></body></html>

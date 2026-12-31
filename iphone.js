@@ -40,7 +40,13 @@ const Pont = window.Pont = (() => {
     /* garde toutes les images et la 3D du personnage choisi, environ 7 Mo à télécharger : les images du programme utilisé d'abord */
     async horsLigne(sexe) {
       if (!window.caches || !('serviceWorker' in navigator) || !/^http/.test(location.protocol)) return;
-      try { const nom = 'gym-ready-images-' + LOT, c = await caches.open(nom); let tout = true; const prog = [...new Set(SEANCES.flatMap((z) => z.slots.flatMap((q) => [...q.alt, ...(q.ss ? [q.ss] : [])])))];
+      try {
+        if (typeof VERSION !== 'undefined') {
+          const ca = await caches.open('gym-ready-app-' + VERSION);
+          const opt = ['catalogue.js', 'mots-cles.js', ...(typeof LANGUE !== 'undefined' && LANGUE !== 'fr' ? [`langues/${LANGUE}.js`] : [])];
+          for (const u of opt) if (!await ca.match(u)) { const r = await fetch(u); if (r.ok) await ca.put(u, r); }
+        }
+        const nom = 'gym-ready-images-' + LOT, c = await caches.open(nom); let tout = true; const prog = [...new Set(SEANCES.flatMap((z) => z.slots.flatMap((q) => [...q.alt, ...(q.ss ? [q.ss] : [])])))];
         const liste = []; for (let p = 1; p < 8; p++) for (let n = 0; n <= p; n++) liste.push(`barres/cycle-${n}-${p}.webp`);
         for (const [d, l] of [['img', Object.keys(EX)], ['anim', new Set(['squat', 'couche', 'deadlift', ...prog, ...Object.keys(EX)])]]) for (const id of l) if (EX[id].a || d === 'img' && EX[id].fixe) liste.push(`${d}/${id}_${sexe}.webp`);
         liste.push(`gestes3d/corps_${sexe}.js`, 'gestes3d/formes.js', ...Array.from({ length: 16 }, (_, i) => `gestes3d/${sexe}${i}.js`));

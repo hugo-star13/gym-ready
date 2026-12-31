@@ -52,6 +52,7 @@ function condenser(noms) {
   return [...t.values()].map((g) => faire(g, 1)).join('\n');
 }
 function texteClaude() {
+  if (typeof traduireTout === 'function') traduireTout();
   const noms = Object.values(EX).filter((e) => !e.perso && !e.retire).map((e) => e.n).sort((a, b) => a.localeCompare(b, LANGUE)), d = DICO[LANGUE];
   if (d) return d.prompt({ FORMAT, FORMAT_V, LIM, pec: MUSCLES.pec, muscles: Object.values(MUSCLES).join(' ; '), noms: condenser(noms) });
   return `Tu prépares un programme de musculation pour l'importer dans mon application. Si mon programme n'est pas encore dans la discussion, réponds seulement : « Envoie-moi ton programme : texte, photo ou PDF. »
@@ -136,6 +137,7 @@ function lireReponse(t) {
 
 /* { id } si le nom désigne un seul exercice ; sinon les plus proches, à proposer sans choisir à la place de la personne */
 function reconnaitre(nom) {
+  if (typeof traduireTout === 'function') traduireTout();
   const p = platI(nom), m = motsI(nom), cle = cleI(m), pareils = [], proches = []; if (!m.size) return { id: '', sug: [] };
   if (ANCIENS[p] && EX[ANCIENS[p]]) return { id: ANCIENS[p], sug: [] };
   for (const [id, e] of Object.entries(EX)) {
@@ -253,16 +255,18 @@ function pApercu() {
 }
 /* t : texte collé ou contenu d'un fichier */
 function recevoirI(t) {
+  if (!globalThis._CATALOGUE && typeof CATALOGUE === 'undefined' && typeof chargerCatalogue === 'function') return chargerCatalogue().then(() => recevoirI(t)).catch(() => {});
   const r = analyser(lireReponse(t)); if (r.erreur) { erreurI = r.erreur; if (V.p !== 'import') { V = { p: 'import' }; dessiner(); } else $('#err').textContent = erreurI; const e = $('#err'); if (e) e.scrollIntoView({ block: 'center' }); return; }
   IMP = S.imp.p = r; S.imp.lu = t.slice(0, 300000); garder(); erreurI = ''; V = { p: 'apercu' }; dessiner();
 }
 const placerI = (v, id) => { for (const c of memesI(cibleI(v))) { c.id = id; c.non = 0; } };
 const retourI = () => { const y = V.y || 0; V = { p: 'apercu' }; dessiner(); window.scrollTo(0, y); };
 const ACTIONS_I = {
-  importprog() { erreurI = ''; V = { p: 'import' }; dessiner(); },
+  importprog() { if (!globalThis._CATALOGUE && typeof CATALOGUE === 'undefined' && typeof chargerCatalogue === 'function') chargerCatalogue().catch(() => {}); erreurI = ''; V = { p: 'import' }; dessiner(); },
   garderI(v) { const c = cibleI(v); if (gardable(c)) { garderI(v); garder(); return dessiner(false); } V = { p: 'choix', but: 'imp', v, y: window.scrollY, q: '' }; dessiner(); ficheExo(''); },
   gardertousI() { for (const [c, v] of toutI()) if (gardable(c) && !c.sug.length) garderI(v); garder(); dessiner(false); },
   async copiertexte() {
+    if (!globalThis._CATALOGUE && typeof CATALOGUE === 'undefined' && typeof chargerCatalogue === 'function') await chargerCatalogue();
     const t = texteClaude(); try { await navigator.clipboard.writeText(t); const b = $('#cpt'); if (b) { b.textContent = L`Texte copié`; setTimeout(() => { b.textContent = L`Copier le texte`; }, 2500); } }
     catch (e) { const m = $('#manuel'); if (!m) return; m.innerHTML = `<label class="txt">${L`Copie impossible ici : sélectionne tout ce texte et copie-le`}<textarea id="tx" rows="5" readonly></textarea></label>`; $('#tx').value = t; $('#tx').select(); }
   },

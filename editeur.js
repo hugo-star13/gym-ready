@@ -92,12 +92,21 @@ const GR = [[L`Pectoraux`, ['pec', 'dentele']], [L`Dos`, ['dos', 'trap', 'lombai
 const PAGE = 60; /* les exercices courants d'abord, puis la suite à la demande */
 /* index refait quand un exercice personnel change ; ceux déjà pratiqués montent un peu */
 let CHERCHE = null, SIGNE = '';
+function preparerChoix() {
+  const maj = () => { if (V.p === 'choix' && $('#le')) { if (typeof traduireTout === 'function') traduireTout(); SIGNE = ''; $('#le').innerHTML = resultats(); } };
+  if (!window._CATALOGUE && typeof CATALOGUE === 'undefined' && typeof chargerCatalogue === 'function') chargerCatalogue().then(maj).catch(() => {});
+  if (!window._MOTS_CLES && typeof MOTS_CLES === 'undefined' && typeof chargerMotsCles === 'function') chargerMotsCles().then(maj).catch(() => {});
+}
 function trouver(q, garde) {
+  if (typeof traduireTout === 'function') traduireTout();
+  const mc = window._MOTS_CLES || (typeof MOTS_CLES !== 'undefined' ? MOTS_CLES : null), ce = window._CLES_EXOS || (typeof CLES_EXOS !== 'undefined' ? CLES_EXOS : null);
+  if (!mc || !ce) { preparerChoix(); return { ids: [], proche: false }; }
   const s = Object.entries(EX).map(([id, e]) => id + (e.perso ? e.n : '')).join();
-  if (s !== SIGNE) { SIGNE = s; CHERCHE = chercheur(Object.entries(EX).map(([id, e]) => ({ id, n: e.n, en: e.en, m: [e.m, e.o].filter(Boolean), r: [e.r, e.fr].filter(Boolean) }))); }
+  if (s !== SIGNE) { SIGNE = s; CHERCHE = chercheur(Object.entries(EX).map(([id, e]) => ({ id, n: e.n, en: e.en, m: [e.m, e.o].filter(Boolean), r: [e.r, e.fr].filter(Boolean) })), mc, ce); }
   const faits = new Set(S.hist.flatMap((h) => h.ex.map((e) => e.id))); return CHERCHE(q, { garde, plus: (id) => (EX[id].perso ? 4 : 0) + (faits.has(id) ? 3 : 0) });
 }
 function resultats() {
+  if (typeof traduireTout === 'function') traduireTout();
   const g = V.g === '' || V.g == null ? null : GR[V.g][1], non = V.but === 'ss' ? placeE().id : V.but === 'imp' && V.v.endsWith('.s') ? cibleI(V.v.slice(0, -2)).id : '';
   const uNon = !non ? '' : V.but === 'imp' ? uniteI(V.v.slice(0, -2)) : placeE().u;
   const garde = (id) => id !== non && !EX[id].retire && (!non || memeCompte(non, id, uNon)) && (!g || EX[id].f.some((m) => g.includes(m)));
@@ -112,6 +121,7 @@ function barreChoix() {
   return `${placesLibres() ? '' : `<p class="aide">${L`Maximum atteint : ${LIM.places} exercices par séance.`}</p>`}<button class="gros" data-a="ajsel">${L`Ajouter ${plur(V.sel.length, 'exercice')}`}</button>${creer('lien fin')}`;
 }
 function pChoix() {
+  preparerChoix();
   return `<div class="scr">${tete(V.but === 'ss' ? L`Exercice à enchaîner` : V.sel ? L`Choisis tes exercices` : L`Choisis un exercice`, V.but === 'imp' ? L`Pour : ${cibleI(V.v).nom}` : seanceE().n)}<div class="cherche"><label class="txt"><input id="qe" type="search" placeholder="${L`Rechercher`}" autocomplete="off" enterkeyhint="search" aria-label="${L`Rechercher un exercice`}" value="${propre(V.q, 40)}"></label><label class="txt"><select id="ge" aria-label="${L`Muscle`}"><option value="">${L`Tous les muscles`}</option>${GR.map((q, i) => `<option value="${i}" ${String(i) === V.g ? 'selected' : ''}>${q[0]}</option>`).join('')}</select></label></div><div class="choix${V.sel ? ' multi' : ''}" id="le">${resultats()}</div><div class="bas colle" id="bc">${barreChoix()}</div></div>`;
 }
 const compte2 = (x) => x.ms === 'cardio' ? 'c' : x.ms ? 'm' : x.d ? '1' : '';
